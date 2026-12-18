@@ -1,9 +1,11 @@
 import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Car } from '../types/car'
 import type { DraftItem } from '../types/booking'
+import { useAuth } from '../hooks/useAuth'
 import { addDays, toDateTimeInput } from '../utils/formatDate'
 
 const STORAGE_KEY = 'driveease-booking-draft'
+const OWNER_KEY = 'driveease-booking-draft-owner'
 
 export interface BookingDraftValue {
   items: DraftItem[]
@@ -24,13 +26,31 @@ function load(): DraftItem[] {
   }
 }
 
+function loadOwner(): number | null {
+  const raw = localStorage.getItem(OWNER_KEY)
+  return raw ? Number(raw) : null
+}
+
 /** The "cart" of a booking request: one or more cars, each with its own dates and pickup choice. */
 export function BookingDraftProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<DraftItem[]>(load)
+  const { user, loading } = useAuth()
+  const userId = user?.id ?? null
+  const [ownerId, setOwnerId] = useState<number | null>(loadOwner)
+
+  // A draft belongs to whoever built it (saved with it, so it survives a reload).
+  // Keep a guest's draft when they log in, but empty it when someone logs out
+  // or a different account logs in.
+  if (!loading && userId !== ownerId) {
+    if (ownerId !== null) setItems([])
+    setOwnerId(userId)
+  }
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
-  }, [items])
+    if (ownerId === null) localStorage.removeItem(OWNER_KEY)
+    else localStorage.setItem(OWNER_KEY, String(ownerId))
+  }, [items, ownerId])
 
   const addCar = useCallback((car: Car, dates?: { startDate: string; endDate: string }) => {
     const start = addDays(new Date(), 1)
@@ -62,7 +82,11 @@ export function BookingDraftProvider({ children }: { children: ReactNode }) {
     setItems((current) => current.filter((item) => item.key !== key))
   }, [])
 
-  const clear = useCallback(() => setItems([]), [])
+  const clear = useCallback(() => {
+    // Save right away too, so a reload or closed tab straight after booking can't bring the old draft back.
+    localStorage.setItem(STORAGE_KEY, '[]')
+    setItems([])
+  }, [])
   const hasCar = useCallback((carId: number) => items.some((i) => i.carId === carId), [items])
 
   const value = useMemo(() => ({ items, addCar, updateItem, removeItem, clear, hasCar }), [items, addCar, updateItem, removeItem, clear, hasCar])

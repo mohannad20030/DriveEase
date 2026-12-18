@@ -1698,3 +1698,94 @@ code {
     display: none !important;
   }
 }
+
+/* ===== Small-screen fixes: let tables scroll inside their box instead of widening the page ===== */
+.dash > *,
+.grid-2 > *,
+.grid-3 > *,
+.booking-layout > * {
+  min-width: 0;
+}
+
+@media (width <= 1000px) {
+  .dash {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (width <= 700px) {
+  .grid-2,
+  .grid-3,
+  .toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-topbar {
+    padding: 12px 4%;
+    gap: 10px;
+  }
+
+  .admin-topbar .row {
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+
+  .admin-topbar .logo {
+    gap: 8px;
+  }
+
+  .admin-topbar .logo-mark {
+    width: 40px;
+    height: auto;
+  }
+
+  .admin-topbar .logo-word {
+    font-size: 19px;
+    letter-spacing: 1.5px;
+  }
+
+  .admin-topbar .icon-btn,
+  .admin-topbar .btn {
+    white-space: nowrap;
+    min-height: 40px;
+    padding: 8px 12px;
+    font-size: 12px;
+    letter-spacing: 1px;
+  }
+}
+
+@media (width <= 420px) {
+  .admin-topbar .admin-badge {
+    display: none;
+  }
+}
+
+.timeline-step {
+  min-width: 0;
+}
+
+@media (width <= 700px) {
+  .timeline-step span:not(.timeline-dot) {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    overflow-wrap: anywhere;
+  }
+
+  .search-bar input,
+  .search-bar input:hover,
+  .search-bar input:focus {
+    font-size: 15px;
+    letter-spacing: 0.5px;
+  }
+
+  .search-bar input::placeholder {
+    letter-spacing: 0.5px;
+  }
+}
+
+/* Panels placed side by side in a grid should line up at the top. */
+.grid-2 > .panel + .panel,
+.grid-3 > .panel + .panel {
+  margin-top: 0;
+}

@@ -40,7 +40,11 @@ export default function FileUpload({
           type="file"
           accept={accept}
           aria-labelledby={`${id}-label`}
-          onChange={(e) => onChange(e.target.files?.[0] ?? null)}
+          onChange={(e) => {
+            onChange(e.target.files?.[0] ?? null)
+            // Clear the native input so picking the same file again still triggers a change.
+            e.target.value = ''
+          }}
         />
         <strong>{file ? file.name : 'Drop a file or click to browse'}</strong>
         <span>{file ? `${(file.size / 1024 / 1024).toFixed(2)} MB` : 'JPG, PNG, WEBP or PDF · up to 5 MB'}</span>
