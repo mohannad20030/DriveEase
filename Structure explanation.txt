@@ -1,0 +1,26 @@
+DriveEase/react/
+├── .gitignore, .oxlintrc.json, .vscode/, README.md, index.html,
+│   package.json, tsconfig*.json, vite.config.ts, .env.example, public/
+├── src/
+│   ├── main.tsx, App.tsx, App.css, index.css, assets/
+│   ├── api/          client.ts + one file per backend module (carApi.ts, bookingApi.ts…)
+│   ├── components/   common/ (Button, Table, Pagination, Loader, ErrorMessage…)
+│   │                 layout/ (Navbar, Sidebar, PublicLayout, CustomerLayout, AdminLayout)
+│   │                 cars/ bookings/ documents/ company/
+│   ├── context/      AuthContext.tsx
+│   ├── hooks/        useAuth, useFetch, useDebounce, usePagination
+│   ├── routes/       AppRoutes, ProtectedRoute, RoleRoute
+│   ├── pages/        public/ (6) · customer/ (11) · admin/ (15)
+│   ├── types/        user, car, booking, company, payment…
+│   └── utils/        constants, formatDate, formatPrice, calculateRentalPrice
+└── backend/
+    ├── .env.example, README.md, compose.yaml, package.json, tsconfig.json
+    ├── scripts/      seedAdmin.ts, seedCars.ts
+    ├── uploads/      (where ID, licence and car images are stored)
+    └── src/
+        ├── app.ts, server.ts, db/ (database.ts, schema.sql), errors/httpError.ts
+        ├── middleware/  auth, authorize (role check), validate, upload, errorHandler
+        ├── types/express.d.ts, utils/ (jwt, password, pagination)
+        └── auth/ users/ companies/ verification/ categories/ features/ cars/
+            bookings/ maintenance/ payments/ invoices/ notifications/ reports/ activityLogs/
+            → each has xRoutes, xController, xService, xRepository, xValidation
