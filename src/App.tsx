@@ -1,12 +1,8 @@
 import './App.css'
+import AppRoutes from './routes/AppRoutes'
 
 function App() {
-  return (
-    <main className="app">
-      <h1>DriveEase</h1>
-      <p>Car rental management system</p>
-    </main>
-  )
+  return <AppRoutes />
 }
 
 export default App

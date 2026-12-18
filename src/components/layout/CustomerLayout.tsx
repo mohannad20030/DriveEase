@@ -1,0 +1,66 @@
+import { Outlet, useLocation } from 'react-router-dom'
+import { getUnreadCount } from '../../api/notificationApi'
+import { useAuth } from '../../hooks/useAuth'
+import { useBookingDraft } from '../../hooks/useBookingDraft'
+import { useFetch } from '../../hooks/useFetch'
+import Footer from './Footer'
+import Navbar from './Navbar'
+import { ScrollToTop } from './PublicLayout'
+import Sidebar, { type SidebarGroup } from './Sidebar'
+
+export default function CustomerLayout() {
+  const { user, isCompanyManager } = useAuth()
+  const { items } = useBookingDraft()
+  const location = useLocation()
+  const unread = useFetch(getUnreadCount, [location.pathname])
+
+  if (!user) return null
+
+  const groups: SidebarGroup[] = [
+    {
+      title: 'My account',
+      links: [
+        { to: '/dashboard', label: 'Overview', end: true },
+        { to: '/dashboard/profile', label: 'Profile' },
+        { to: '/dashboard/documents', label: 'Documents' },
+        { to: '/dashboard/notifications', label: 'Notifications', count: unread.data ?? 0 },
+      ],
+    },
+    {
+      title: 'Rentals',
+      links: [
+        { to: '/dashboard/booking/new', label: 'New booking', count: items.length },
+        { to: '/dashboard/bookings', label: 'My bookings' },
+        { to: '/dashboard/payments', label: 'Payments' },
+        { to: '/dashboard/invoices', label: 'Invoices' },
+      ],
+    },
+    {
+      title: 'Company',
+      links: isCompanyManager
+        ? [
+            { to: '/dashboard/company', label: 'Company info', end: true },
+            { to: '/dashboard/company/members', label: 'Members & drivers' },
+          ]
+        : [{ to: '/dashboard/company', label: 'Join a company', end: true }],
+    },
+  ]
+
+  return (
+    <>
+      <ScrollToTop />
+      <Navbar />
+      <div className="dash">
+        <Sidebar
+          user={user}
+          subtitle={isCompanyManager ? 'Company manager' : user.isVerified ? 'Verified customer' : 'Not verified yet'}
+          groups={groups}
+        />
+        <main className="dash-main">
+          <Outlet />
+        </main>
+      </div>
+      <Footer />
+    </>
+  )
+}
