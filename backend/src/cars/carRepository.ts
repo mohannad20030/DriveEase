@@ -55,13 +55,66 @@ const FEATURES_SQL = `COALESCE((
   WHERE cf.car_id = c.id
 ), '[]')`
 
+/** Optional filters for the car list. Every one that is set must match. */
+export interface CarFilters {
+  /** Text to find anywhere in "brand model", ignoring capital letters. */
+  search?: string
+  categoryId?: number
+  transmission?: string
+  fuelType?: string
+  minSeats?: number
+  minPrice?: number
+  maxPrice?: number
+  /** The car must have ALL of these features. */
+  featureIds?: number[]
+}
+
+/** Makes % and _ in the user's search mean themselves instead of LIKE wildcards. */
+const escapeLike = (text: string) => text.replace(/[\\%_]/g, (char) => `\\${char}`)
+
+/**
+ * Builds the WHERE clause for the list and the count. Values are never written
+ * into the SQL: each one gets a $1, $2... placeholder, which prevents SQL injection.
+ */
+function buildWhere(status: string, filters: CarFilters): { where: string; params: unknown[] } {
+  const params: unknown[] = []
+  const conditions: string[] = []
+  const add = (value: unknown, condition: (placeholder: string) => string) => {
+    params.push(value)
+    conditions.push(condition(`$${params.length}`))
+  }
+
+  add(status, (p) => `c.car_status = ${p}`)
+  if (filters.search) {
+    // Written exactly like the idx_cars_name_trgm index (schema.sql), so the index can be used.
+    add(`%${escapeLike(filters.search)}%`, (p) => `(c.brand || ' ' || c.model) ILIKE ${p}`)
+  }
+  if (filters.categoryId !== undefined) add(filters.categoryId, (p) => `c.category_id = ${p}`)
+  if (filters.transmission) add(filters.transmission, (p) => `c.transmission = ${p}`)
+  if (filters.fuelType) add(filters.fuelType, (p) => `c.fuel_type = ${p}`)
+  if (filters.minSeats !== undefined) add(filters.minSeats, (p) => `c.seats >= ${p}`)
+  if (filters.minPrice !== undefined) add(filters.minPrice, (p) => `c.daily_price >= ${p}`)
+  if (filters.maxPrice !== undefined) add(filters.maxPrice, (p) => `c.daily_price <= ${p}`)
+  if (filters.featureIds?.length) {
+    const count = filters.featureIds.length
+    add(
+      filters.featureIds,
+      (p) => `(SELECT COUNT(*) FROM car_features cf WHERE cf.car_id = c.id AND cf.feature_id = ANY(${p}::int[])) = ${count}`,
+    )
+  }
+
+  return { where: conditions.join(' AND '), params }
+}
+
 export async function findCarsByStatus(options: {
   status: string
+  filters?: CarFilters
   sort: CarSort
   limit: number
   offset: number
 }): Promise<{ rows: CarRow[]; total: number }> {
-  const { status, sort, limit, offset } = options
+  const { status, filters = {}, sort, limit, offset } = options
+  const { where, params } = buildWhere(status, filters)
 
   const listQuery = pool.query<CarRow>(
     `SELECT
@@ -80,12 +133,12 @@ export async function findCarsByStatus(options: {
        ${FEATURES_SQL} AS features
      FROM cars c
      LEFT JOIN categories cat ON cat.id = c.category_id
-     WHERE c.car_status = $1
+     WHERE ${where}
      ORDER BY ${ORDER_BY[sort]}
-     LIMIT $2 OFFSET $3`,
-    [status, limit, offset],
+     LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    [...params, limit, offset],
   )
-  const countQuery = pool.query<{ total: string }>('SELECT COUNT(*) AS total FROM cars WHERE car_status = $1', [status])
+  const countQuery = pool.query<{ total: string }>(`SELECT COUNT(*) AS total FROM cars c WHERE ${where}`, params)
 
   const [list, count] = await Promise.all([listQuery, countQuery])
   return { rows: list.rows, total: Number(count.rows[0].total) }

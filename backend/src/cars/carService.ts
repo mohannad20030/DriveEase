@@ -65,10 +65,16 @@ export function toCar(row: CarRow): Car {
   }
 }
 
-/** Customers only ever see cars that are available to rent. */
+/** Customers only ever see cars that are available to rent, narrowed by their search and filters. */
 export async function listActiveCars(query: ListCarsQuery): Promise<Paginated<Car>> {
-  const { page, limit, sort } = query
-  const { rows, total } = await findCarsByStatus({ status: 'Active', sort, limit, offset: toOffset(page, limit) })
+  const { page, limit, sort, ...filters } = query
+  const { rows, total } = await findCarsByStatus({
+    status: 'Active',
+    filters,
+    sort,
+    limit,
+    offset: toOffset(page, limit),
+  })
   return toPaginated(rows.map(toCar), total, page, limit)
 }
 
