@@ -9,13 +9,14 @@ import 'dotenv/config'
 import { readFile } from 'node:fs/promises'
 import type { Pool } from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { CarRow, findCarsByStatus as FindCarsByStatus } from './carRepository.js'
+import type { CarRow, findCarById as FindCarById, findCarsByStatus as FindCarsByStatus } from './carRepository.js'
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL
 
 describe.skipIf(!testDatabaseUrl)('carRepository against a real database', () => {
   let pool: Pool
   let findCarsByStatus: typeof FindCarsByStatus
+  let findCarById: typeof FindCarById
 
   const find = (overrides: Partial<Parameters<typeof FindCarsByStatus>[0]> = {}) =>
     findCarsByStatus({ status: 'Active', sort: 'newest', limit: 9, offset: 0, ...overrides })
@@ -33,7 +34,7 @@ describe.skipIf(!testDatabaseUrl)('carRepository against a real database', () =>
     // database.ts reads DATABASE_URL when it is first imported, so set it first.
     process.env.DATABASE_URL = testDatabaseUrl
     ;({ pool } = await import('../db/database.js'))
-    ;({ findCarsByStatus } = await import('./carRepository.js'))
+    ;({ findCarsByStatus, findCarById } = await import('./carRepository.js'))
 
     // Create any missing tables, then start from empty car tables.
     const schema = await readFile(new URL('../db/schema.sql', import.meta.url), 'utf8')
@@ -53,13 +54,16 @@ describe.skipIf(!testDatabaseUrl)('carRepository against a real database', () =>
         (4, 1,    'Lamborghini', 'Urus',    2022, 'T-0004', 'x', 1100, NULL, NULL, 'Automatic', 'Petrol', 5, 5, 'Under Maintenance'),
         (5, 2,    'Fiat',        'Uno',     2010, 'T-0005', 'x',   20, NULL, NULL, 'Manual',    'Petrol', 5, 3, 'Inactive');
 
-      -- RAV4: the second image is the main one. Picanto: no main image marked. X5: no images.
+      -- RAV4: the second image is the main one, plus an interior and an untyped image.
+      -- Picanto: no main image marked. X5: no images.
       INSERT INTO car_images (id, car_id, image_url, image_type, is_primary) VALUES
-        (1, 1, 'rav4-side.jpg',    'Exterior', false),
-        (2, 1, 'rav4-front.jpg',   'Exterior', true),
-        (3, 2, 'picanto-a.jpg',    'Exterior', false),
-        (4, 2, 'picanto-b.jpg',    'Interior', false),
-        (5, 4, 'urus.jpg',         'Exterior', true);
+        (1, 1, 'rav4-side.jpg',     'Exterior', false),
+        (2, 1, 'rav4-front.jpg',    'Exterior', true),
+        (3, 2, 'picanto-a.jpg',     'Exterior', false),
+        (4, 2, 'picanto-b.jpg',     'Interior', false),
+        (5, 4, 'urus.jpg',          'Exterior', true),
+        (6, 1, 'rav4-seats.jpg',    'Interior', false),
+        (7, 1, 'rav4-untyped.jpg',  NULL,       false);
 
       INSERT INTO car_features (car_id, feature_id) VALUES (1, 1), (1, 2), (1, 3), (2, 3);
     `)
@@ -149,5 +153,68 @@ describe.skipIf(!testDatabaseUrl)('carRepository against a real database', () =>
 
     expect(rows.find((row) => row.model === 'RAV4')!.category_name).toBe('SUV')
     expect(rows.find((row) => row.model === 'X5')!.category_name).toBeNull()
+  })
+
+  describe('findCarById', () => {
+    it('returns the car with its prices and category', async () => {
+      const car = await findCarById(1)
+
+      expect(car).toMatchObject({
+        id: 1,
+        brand: 'Toyota',
+        model: 'RAV4',
+        category_name: 'SUV',
+        daily_price: '70.00',
+        weekly_price: '420.00',
+        monthly_price: '1500.00',
+      })
+    })
+
+    it('returns every image: main first, then exterior, then interior, then untyped', async () => {
+      const car = await findCarById(1)
+
+      expect(car!.images.map((image) => image.imageUrl)).toEqual([
+        'rav4-front.jpg',
+        'rav4-side.jpg',
+        'rav4-seats.jpg',
+        'rav4-untyped.jpg',
+      ])
+      expect(car!.images[0]).toEqual({
+        id: 2,
+        carId: 1,
+        imageUrl: 'rav4-front.jpg',
+        imageType: 'Exterior',
+        isPrimary: true,
+      })
+    })
+
+    it('puts exterior images before interior ones when none is marked main', async () => {
+      const car = await findCarById(2)
+
+      expect(car!.images.map((image) => image.imageType)).toEqual(['Exterior', 'Interior'])
+    })
+
+    it("returns all the car's features in alphabetical order", async () => {
+      const car = await findCarById(1)
+
+      expect(car!.features.map((feature) => feature.name)).toEqual(['Airbags', 'Bluetooth', 'GPS'])
+    })
+
+    it('returns empty lists and a null category for a car without them', async () => {
+      const car = await findCarById(3)
+
+      expect(car!.images).toEqual([])
+      expect(car!.features).toEqual([])
+      expect(car!.category_name).toBeNull()
+    })
+
+    it('finds cars of any status (the service decides who may see them)', async () => {
+      expect((await findCarById(4))!.car_status).toBe('Under Maintenance')
+      expect((await findCarById(5))!.car_status).toBe('Inactive')
+    })
+
+    it('returns null when no car has that id', async () => {
+      expect(await findCarById(999)).toBeNull()
+    })
   })
 })

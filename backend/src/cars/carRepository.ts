@@ -37,6 +37,24 @@ const ORDER_BY: Record<CarSort, string> = {
   name: 'c.brand ASC, c.model ASC, c.id ASC',
 }
 
+// Pieces of SQL shared by the list and details queries. "c" is the cars table.
+
+/** One image row "i" as the JSON object the API sends. */
+const IMAGE_JSON = `json_build_object(
+  'id', i.id, 'carId', i.car_id, 'imageUrl', i.image_url,
+  'imageType', i.image_type, 'isPrimary', COALESCE(i.is_primary, false))`
+
+/** Main image first, then exterior before interior, then oldest first. */
+const IMAGE_ORDER = `COALESCE(i.is_primary, false) DESC, (i.image_type = 'Interior') NULLS LAST, i.id`
+
+/** The car's features as a JSON array, in alphabetical order ([] if it has none). */
+const FEATURES_SQL = `COALESCE((
+  SELECT json_agg(json_build_object('id', f.id, 'name', f.name, 'description', f.description) ORDER BY f.name)
+  FROM car_features cf
+  JOIN features f ON f.id = cf.feature_id
+  WHERE cf.car_id = c.id
+), '[]')`
+
 export async function findCarsByStatus(options: {
   status: string
   sort: CarSort
@@ -51,22 +69,15 @@ export async function findCarsByStatus(options: {
        cat.name AS category_name,
        -- Only the main image (or the first one if none is marked main) for list pages.
        COALESCE((
-         SELECT json_agg(json_build_object(
-                  'id', i.id, 'carId', i.car_id, 'imageUrl', i.image_url,
-                  'imageType', i.image_type, 'isPrimary', i.is_primary))
+         SELECT json_agg(${IMAGE_JSON})
          FROM (
-           SELECT * FROM car_images
-           WHERE car_id = c.id
-           ORDER BY is_primary DESC, id
+           SELECT * FROM car_images i
+           WHERE i.car_id = c.id
+           ORDER BY ${IMAGE_ORDER}
            LIMIT 1
          ) i
        ), '[]') AS images,
-       COALESCE((
-         SELECT json_agg(json_build_object('id', f.id, 'name', f.name, 'description', f.description) ORDER BY f.name)
-         FROM car_features cf
-         JOIN features f ON f.id = cf.feature_id
-         WHERE cf.car_id = c.id
-       ), '[]') AS features
+       ${FEATURES_SQL} AS features
      FROM cars c
      LEFT JOIN categories cat ON cat.id = c.category_id
      WHERE c.car_status = $1
@@ -78,4 +89,29 @@ export async function findCarsByStatus(options: {
 
   const [list, count] = await Promise.all([listQuery, countQuery])
   return { rows: list.rows, total: Number(count.rows[0].total) }
+}
+
+/**
+ * One car with everything the details page shows: its category, ALL its
+ * images (main image first, then exterior, then interior) and its features.
+ * Returns null when no car has this id. The car's status is not checked here;
+ * the service decides who may see which cars.
+ */
+export async function findCarById(id: number): Promise<CarRow | null> {
+  const { rows } = await pool.query<CarRow>(
+    `SELECT
+       c.*,
+       cat.name AS category_name,
+       COALESCE((
+         SELECT json_agg(${IMAGE_JSON} ORDER BY ${IMAGE_ORDER})
+         FROM car_images i
+         WHERE i.car_id = c.id
+       ), '[]') AS images,
+       ${FEATURES_SQL} AS features
+     FROM cars c
+     LEFT JOIN categories cat ON cat.id = c.category_id
+     WHERE c.id = $1`,
+    [id],
+  )
+  return rows[0] ?? null
 }

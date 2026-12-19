@@ -1,5 +1,6 @@
+import { HttpError } from '../errors/httpError.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
-import { findCarsByStatus, type CarRow } from './carRepository.js'
+import { findCarById, findCarsByStatus, type CarRow } from './carRepository.js'
 import type { CAR_SORTS, ListCarsQuery } from './carValidation.js'
 
 export type CarSort = (typeof CAR_SORTS)[number]
@@ -69,4 +70,19 @@ export async function listActiveCars(query: ListCarsQuery): Promise<Paginated<Ca
   const { page, limit, sort } = query
   const { rows, total } = await findCarsByStatus({ status: 'Active', sort, limit, offset: toOffset(page, limit) })
   return toPaginated(rows.map(toCar), total, page, limit)
+}
+
+/**
+ * Statuses a customer may open the details page for. Under Maintenance stays
+ * visible so saved links still work; the availability check stops bookings.
+ * TODO (after SCRUM-13 login): let admins see cars of every status.
+ */
+const VISIBLE_STATUSES = new Set(['Active', 'Under Maintenance'])
+
+export async function getVisibleCar(id: number): Promise<Car> {
+  const row = await findCarById(id)
+  if (!row || !VISIBLE_STATUSES.has(row.car_status)) {
+    throw new HttpError(404, 'This car does not exist or was removed.')
+  }
+  return toCar(row)
 }
