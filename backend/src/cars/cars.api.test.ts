@@ -8,7 +8,7 @@
 import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('./carRepository.js', () => ({ findCarsByStatus: vi.fn() }))
+vi.mock('./carRepository.js', () => ({ findCarsByStatus: vi.fn(), findCarById: vi.fn() }))
 
 import { app } from '../app.js'
 import { findCarsByStatus, type CarRow } from './carRepository.js'
