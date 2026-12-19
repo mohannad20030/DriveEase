@@ -7,18 +7,18 @@ export type VerificationStatus =
   | "RESUBMISSION_REQUIRED";
 
 export interface JwtPayload {
-  sub: string; // users.id
+  sub: string; // String(users.id)
   role: SystemRole;
   iat?: number;
   exp?: number;
 }
 
 export interface AuthUser {
-  id: string;
+  id: number;
   role: SystemRole;
+  accountStatus: string;
   customerType: CustomerType | null;
-  verificationStatus: VerificationStatus;
-  isActive: boolean;
+  companyId: number | null;
 }
 
 declare global {

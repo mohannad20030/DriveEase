@@ -15,7 +15,7 @@ export function authorize(...allowedRoles: SystemRole[]) {
   };
 }
 
-export function requireVerifiedCustomer(
+export function requireActiveCustomer(
   req: Request,
   res: Response,
   next: NextFunction
@@ -23,14 +23,17 @@ export function requireVerifiedCustomer(
   if (!req.user) {
     return res.status(401).json({ message: "Authentication required" });
   }
+
   if (req.user.role !== "CUSTOMER") {
     return res.status(403).json({ message: "Customer role required" });
   }
-  if (req.user.verificationStatus !== "APPROVED") {
+
+  if (req.user.accountStatus.toLowerCase() !== "active") {
     return res.status(403).json({
-      message: "Account verification must be approved before booking",
-      verificationStatus: req.user.verificationStatus,
+      message: "Account is not active",
+      accountStatus: req.user.accountStatus,
     });
   }
+
   return next();
 }
