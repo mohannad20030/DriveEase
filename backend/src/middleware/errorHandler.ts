@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler } from 'express'
+import { HttpError } from '../errors/httpError.js'
 
 export const errorHandler: ErrorRequestHandler = (
   error: unknown,
@@ -34,5 +35,6 @@ export const errorHandler: ErrorRequestHandler = (
 
   return res.status(status).json({
     error: status === 500 ? 'Internal server error.' : message,
+    ...(error instanceof HttpError && error.details ? { details: error.details } : {}),
   })
 }
