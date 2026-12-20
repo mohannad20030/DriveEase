@@ -63,7 +63,7 @@ describe('GET /api/cars', () => {
   it('only asks the database for Active cars', async () => {
     await request(app).get('/api/cars')
 
-    expect(findCars).toHaveBeenCalledWith({ status: 'Active', sort: 'newest', limit: 9, offset: 0 })
+    expect(findCars).toHaveBeenCalledWith({ status: 'Active', filters: {}, sort: 'newest', limit: 9, offset: 0 })
   })
 
   it('skips the cars of earlier pages', async () => {
@@ -152,11 +152,11 @@ describe('GET /api/cars', () => {
     expect(car.fuelConsumption).toBeNull()
   })
 
-  it('ignores query parameters it does not know yet, such as filters', async () => {
-    const res = await request(app).get('/api/cars?search=bmw&transmission=Manual')
+  it('ignores query parameters it does not know, and never lets customers choose the status', async () => {
+    const res = await request(app).get('/api/cars?color=red&status=All')
 
     expect(res.status).toBe(200)
-    expect(findCars).toHaveBeenCalledWith({ status: 'Active', sort: 'newest', limit: 9, offset: 0 })
+    expect(findCars).toHaveBeenCalledWith({ status: 'Active', filters: {}, sort: 'newest', limit: 9, offset: 0 })
   })
 
   describe('rejects invalid input with a message for each field', () => {

@@ -50,7 +50,7 @@ describe.skipIf(!testDatabaseUrl)('carRepository against a real database', () =>
       VALUES
         (1, 1,    'Toyota',      'RAV4',    2024, 'T-0001', 'x',   70,  420, 1500, 'Automatic', 'Hybrid', 5, 5, 'Active'),
         (2, 2,    'Kia',         'Picanto', 2023, 'T-0002', 'x',   30, NULL, NULL, 'Manual',    'Petrol', 5, 5, 'Active'),
-        (3, NULL, 'BMW',         'X5',      2025, 'T-0003', 'x',  150,  900, 3300, 'Automatic', 'Diesel', 5, 5, 'Active'),
+        (3, NULL, 'BMW',         'X5',      2025, 'T-0003', 'x',  150,  900, 3300, 'Automatic', 'Diesel', 7, 5, 'Active'),
         (4, 1,    'Lamborghini', 'Urus',    2022, 'T-0004', 'x', 1100, NULL, NULL, 'Automatic', 'Petrol', 5, 5, 'Under Maintenance'),
         (5, 2,    'Fiat',        'Uno',     2010, 'T-0005', 'x',   20, NULL, NULL, 'Manual',    'Petrol', 5, 3, 'Inactive');
 
@@ -215,6 +215,84 @@ describe.skipIf(!testDatabaseUrl)('carRepository against a real database', () =>
 
     it('returns null when no car has that id', async () => {
       expect(await findCarById(999)).toBeNull()
+    })
+  })
+
+  describe('search and filters', () => {
+    const search = async (filters: Parameters<typeof FindCarsByStatus>[0]['filters']) =>
+      names((await find({ filters, sort: 'name' })).rows)
+
+    it('finds text anywhere in the name, ignoring capital letters', async () => {
+      expect(await search({ search: 'bmw' })).toEqual(['BMW X5'])
+      expect(await search({ search: 'AV' })).toEqual(['Toyota RAV4'])
+      expect(await search({ search: 'tOyOtA' })).toEqual(['Toyota RAV4'])
+    })
+
+    it('searches brand and model together', async () => {
+      expect(await search({ search: 'toyota rav' })).toEqual(['Toyota RAV4'])
+      expect(await search({ search: 'a p' })).toEqual(['Kia Picanto'])
+    })
+
+    it('finds nothing for text that is in no Active car', async () => {
+      expect(await search({ search: 'ferrari' })).toEqual([])
+      expect(await search({ search: 'urus' })).toEqual([]) // only on a car under maintenance
+    })
+
+    it('treats % and _ as plain characters, not wildcards', async () => {
+      expect(await search({ search: '%' })).toEqual([])
+      expect(await search({ search: '_' })).toEqual([])
+      expect(await search({ search: 'R_V4' })).toEqual([])
+    })
+
+    it('treats an SQL injection attempt as plain text', async () => {
+      expect(await search({ search: "x' OR '1'='1" })).toEqual([])
+
+      const { total } = await find()
+      expect(total).toBe(3) // the table is still intact
+    })
+
+    it.each([
+      ['categoryId', { categoryId: 1 }, ['Toyota RAV4']],
+      ['transmission', { transmission: 'Manual' }, ['Kia Picanto']],
+      ['fuelType', { fuelType: 'Diesel' }, ['BMW X5']],
+      ['minSeats', { minSeats: 6 }, ['BMW X5']],
+      ['minPrice', { minPrice: 70 }, ['BMW X5', 'Toyota RAV4']],
+      ['maxPrice', { maxPrice: 70 }, ['Kia Picanto', 'Toyota RAV4']],
+      ['an exact price range', { minPrice: 70, maxPrice: 70 }, ['Toyota RAV4']],
+    ])('filters by %s', async (_name, filters, expected) => {
+      expect(await search(filters)).toEqual(expected)
+    })
+
+    it('needs a car to have every chosen feature', async () => {
+      expect(await search({ featureIds: [3] })).toEqual(['Kia Picanto', 'Toyota RAV4']) // Bluetooth
+      expect(await search({ featureIds: [1, 3] })).toEqual(['Toyota RAV4']) // GPS and Bluetooth
+      expect(await search({ featureIds: [1, 2, 3] })).toEqual(['Toyota RAV4'])
+    })
+
+    it('finds nothing when no car has every chosen feature', async () => {
+      expect(await search({ featureIds: [1, 999] })).toEqual([])
+    })
+
+    it('combines search and filters (all must match)', async () => {
+      expect(await search({ search: 'o', transmission: 'Automatic', maxPrice: 100 })).toEqual(['Toyota RAV4'])
+      expect(await search({ fuelType: 'Petrol', minSeats: 5, maxPrice: 50, featureIds: [3] })).toEqual(['Kia Picanto'])
+      expect(await search({ search: 'bmw', fuelType: 'Petrol' })).toEqual([])
+    })
+
+    it('counts only the cars that match the filters, across pages', async () => {
+      const firstPage = await find({ filters: { transmission: 'Automatic' }, sort: 'price-asc', limit: 1, offset: 0 })
+      const secondPage = await find({ filters: { transmission: 'Automatic' }, sort: 'price-asc', limit: 1, offset: 1 })
+
+      expect(firstPage.total).toBe(2)
+      expect(names(firstPage.rows)).toEqual(['Toyota RAV4'])
+      expect(names(secondPage.rows)).toEqual(['BMW X5'])
+    })
+
+    it('keeps the main image and features for filtered cars', async () => {
+      const { rows } = await find({ filters: { search: 'rav4' } })
+
+      expect(rows[0].images.map((image) => image.imageUrl)).toEqual(['rav4-front.jpg'])
+      expect(rows[0].features.map((feature) => feature.name)).toEqual(['Airbags', 'Bluetooth', 'GPS'])
     })
   })
 })
