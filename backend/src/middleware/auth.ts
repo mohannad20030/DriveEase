@@ -1,14 +1,36 @@
 import { Request, Response, NextFunction } from "express";
-import { pool } from "../db/database.js"; // match your export in src/db
+import { pool } from "../db/database.js";
 import { verifyAccessToken } from "../utils/jwt.js";
 import { AuthUser } from "../types/auth.js";
+
+function getCookieValue(
+  cookieHeader: string | undefined,
+  name: string
+): string | null {
+  if (!cookieHeader) return null;
+
+  for (const part of cookieHeader.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    if (key === name) {
+      const rawValue = part.slice(idx + 1).trim();
+      try {
+        return decodeURIComponent(rawValue);
+      } catch {
+        return rawValue;
+      }
+    }
+  }
+  return null;
+}
 
 function extractToken(req: Request): string | null {
   const header = req.headers.authorization;
   if (header?.startsWith("Bearer ")) {
     return header.slice(7).trim();
   }
-  return req.cookies?.access_token ?? null;
+  return getCookieValue(req.headers.cookie, "access_token");
 }
 
 export async function authenticate(
