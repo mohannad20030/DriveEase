@@ -2,6 +2,7 @@ import 'dotenv/config'
 import cors from 'cors'
 import express, { type Express } from 'express'
 import helmet from 'helmet'
+import { carRoutes } from './cars/carRoutes.js'
 import { errorHandler } from './middleware/errorHandler.js'
 
 const corsOrigin = process.env.CORS_ORIGIN ?? 'http://localhost:5173'
@@ -23,10 +24,7 @@ app.get('/health', (_req, res) => {
   return res.json({ status: 'ok' })
 })
 
-// Feature routes go here, for example:
-// app.use('/api/auth', authRoutes)
-// app.use('/api/cars', carRoutes)
-// app.use('/api/bookings', bookingRoutes)
+app.use('/api/cars', carRoutes)
 
 app.use((_req, res) => {
   return res.status(404).json({ error: 'Route not found.' })
