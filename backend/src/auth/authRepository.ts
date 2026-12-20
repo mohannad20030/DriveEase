@@ -13,6 +13,13 @@ export interface AuthUserRow {
   companyId: number | null;
 }
 
+export interface ResetTargetUserRow {
+  id: number;
+  fullName: string;
+  email: string;
+  accountStatus: string;
+}
+
 export interface CreateCustomerParams {
   fullName: string;
   email: string;
@@ -50,6 +57,105 @@ export async function findUserByEmail(email: string): Promise<AuthUserRow | null
   return rows[0] ?? null;
 }
 
+export async function findUserForPasswordReset(
+  email: string
+): Promise<ResetTargetUserRow | null> {
+  const { rows } = await pool.query<ResetTargetUserRow>(
+    `SELECT
+       id,
+       full_name AS "fullName",
+       email,
+       account_status AS "accountStatus"
+     FROM users
+     WHERE LOWER(email) = LOWER($1)
+     LIMIT 1`,
+    [email]
+  );
+
+  return rows[0] ?? null;
+}
+
+export async function createPasswordResetToken(params: {
+  userId: number;
+  tokenHash: string;
+  ttlMinutes: number;
+}): Promise<void> {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    // Invalidate any prior unused tokens for this user
+    await client.query(
+      `UPDATE password_reset_tokens
+       SET used_at = NOW()
+       WHERE user_id = $1 AND used_at IS NULL`,
+      [params.userId]
+    );
+
+    await client.query(
+      `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
+       VALUES ($1, $2, NOW() + ($3 || ' minutes')::INTERVAL)`,
+      [params.userId, params.tokenHash, params.ttlMinutes]
+    );
+
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function consumeResetTokenAndUpdatePassword(params: {
+  tokenHash: string;
+  newPasswordHash: string;
+}): Promise<number | null> {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const tokenResult = await client.query<{ userId: number }>(
+      `UPDATE password_reset_tokens
+       SET used_at = NOW()
+       WHERE token_hash = $1
+         AND used_at IS NULL
+         AND expires_at > NOW()
+       RETURNING user_id AS "userId"`,
+      [params.tokenHash]
+    );
+
+    const tokenRow = tokenResult.rows[0];
+    if (!tokenRow) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+
+    await client.query(
+      `UPDATE users
+       SET password_hash = $1
+       WHERE id = $2`,
+      [params.newPasswordHash, tokenRow.userId]
+    );
+
+    await client.query(
+      `INSERT INTO activity_logs (user_id, action, entity, entity_id)
+       VALUES ($1, 'PASSWORD_RESET', 'users', $1)`,
+      [tokenRow.userId]
+    );
+
+    await client.query("COMMIT");
+    return tokenRow.userId;
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 export async function createCustomerWithProfile(
   params: CreateCustomerParams
 ): Promise<Omit<AuthUserRow, "passwordHash">> {
@@ -75,7 +181,7 @@ export async function createCustomerWithProfile(
          role,
          account_status
        )
-       VALUES ($1, LOWER($2), $3, $4, 'CUSTOMER', 'Active')
+       VALUES ($1, LOWER($2), $3, $4, 'Customer', 'Active')
        RETURNING
          id,
          full_name AS "fullName",
