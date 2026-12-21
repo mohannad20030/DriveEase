@@ -3,9 +3,6 @@ import type { ApiErrorBody } from '../types/api'
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3000/api'
 const TOKEN_KEY = 'driveease-token'
 
-/** When true, every API function answers from the in-browser mock database (src/api/mockDb.ts). */
-export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true'
-
 export class ApiError extends Error {
   readonly status: number
   readonly details?: Record<string, string>
@@ -74,19 +71,6 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new ApiError(response.status, data?.error ?? `Request failed (${response.status})`, data?.details)
   }
   return data as T
-}
-
-/** Runs a mock handler after a short delay so loading states are visible, like a real request. */
-export function mock<T>(handler: () => T, delay = 300): Promise<T> {
-  return new Promise((resolve, reject) => {
-    setTimeout(() => {
-      try {
-        resolve(structuredClone(handler()))
-      } catch (error) {
-        reject(error)
-      }
-    }, delay)
-  })
 }
 
 export function errorMessage(error: unknown): string {

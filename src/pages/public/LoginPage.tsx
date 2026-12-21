@@ -1,17 +1,10 @@
 import { useState, type CSSProperties, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { USE_MOCKS, errorMessage } from '../../api/client'
+import { errorMessage } from '../../api/client'
 import Button from '../../components/common/Button'
 import Input from '../../components/common/Input'
 import { useAuth } from '../../hooks/useAuth'
 import { CATEGORY_IMAGES } from '../../utils/constants'
-
-const DEMO = [
-  ['Admin', 'admin@driveease.com', 'Admin@2026'],
-  ['Customer', 'sara@example.com', 'Customer@2026'],
-  ['Company', 'karim@fastlogistics.com', 'Company@2026'],
-  ['Unverified', 'omar@example.com', 'Customer@2026'],
-]
 
 export default function LoginPage() {
   const { login } = useAuth()
@@ -80,26 +73,6 @@ export default function LoginPage() {
             <p> New to DriveEase? <Link to="/register">Create an account</Link> </p>
             <p> <Link to="/forgot-password">Forgot password?</Link></p>
           </div>
-
-          {USE_MOCKS && (
-            <div className="demo-accounts">
-              Demo mode: try an account
-              <div>
-                {DEMO.map(([label, demoEmail, demoPassword]) => (
-                  <button
-                    type="button"
-                    key={label}
-                    onClick={() => {
-                      setEmail(demoEmail)
-                      setPassword(demoPassword)
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </form>
       </div>
     </div>
