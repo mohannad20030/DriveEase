@@ -3,25 +3,24 @@ import { validate } from '../middleware/validate.js'
 import { createFeature, deleteFeature, listFeatures, updateFeature } from './featureService.js'
 import { featureIdParamsSchema, featureInputSchema } from './featureValidation.js'
 
-/** GET /api/features (everyone) */
 export async function getFeatures(_req: Request, res: Response) {
-  return res.json(await listFeatures())
+  const features = await listFeatures()
+  return res.json(features)
 }
 
-/** POST /api/features (admin) */
 export async function postFeature(req: Request, res: Response) {
   const input = validate(featureInputSchema, req.body)
-  return res.status(201).json(await createFeature(input))
+  const feature = await createFeature(input)
+  return res.status(201).json(feature)
 }
 
-/** PUT /api/features/:id (admin) */
 export async function putFeature(req: Request, res: Response) {
   const { id } = validate(featureIdParamsSchema, req.params)
   const input = validate(featureInputSchema, req.body)
-  return res.json(await updateFeature(id, input))
+  const feature = await updateFeature(id, input)
+  return res.json(feature)
 }
 
-/** DELETE /api/features/:id (admin) */
 export async function removeFeature(req: Request, res: Response) {
   const { id } = validate(featureIdParamsSchema, req.params)
   await deleteFeature(id)

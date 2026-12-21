@@ -53,7 +53,7 @@ export function logout(_req: Request, res: Response) {
   return res.status(200).json({ message: "Logged out successfully." });
 }
 
-export async function me(req: Request, res: Response) {
+export async function getMe(req: Request, res: Response) {
   if (!req.user) {
     throw new HttpError(401, "Please log in to continue.");
   }

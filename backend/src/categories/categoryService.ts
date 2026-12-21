@@ -11,51 +11,73 @@ import {
 } from './categoryRepository.js'
 import type { CategoryInput } from './categoryValidation.js'
 
-const NOT_FOUND = 'Category not found.'
-const duplicateName = () =>
-  new HttpError(409, 'A category with this name already exists.', { name: 'A category with this name already exists.' })
-const inUse = () => new HttpError(409, 'Cars still use this category. Move them to another category first.')
+const CATEGORY_NOT_FOUND_MESSAGE = 'Category not found.'
+const DUPLICATE_NAME_MESSAGE = 'A category with this name already exists.'
+const CATEGORY_IN_USE_MESSAGE = 'Cars still use this category. Move them to another category first.'
+
+function duplicateNameError(): HttpError {
+  return new HttpError(409, DUPLICATE_NAME_MESSAGE, { name: DUPLICATE_NAME_MESSAGE })
+}
+
+function categoryInUseError(): HttpError {
+  return new HttpError(409, CATEGORY_IN_USE_MESSAGE)
+}
 
 export function listCategories(): Promise<Category[]> {
   return findAllCategories()
 }
 
-/** Names must be unique, ignoring capital letters ("SUV" and "suv" are the same). */
-async function assertNameIsFree(name: string, exceptId?: number): Promise<void> {
-  const existing = await findCategoryByName(name)
-  if (existing && existing.id !== exceptId) throw duplicateName()
+async function checkNameIsFree(name: string, categoryIdToIgnore?: number): Promise<void> {
+  const categoryWithSameName = await findCategoryByName(name)
+
+  if (categoryWithSameName && categoryWithSameName.id !== categoryIdToIgnore) {
+    throw duplicateNameError()
+  }
 }
 
 export async function createCategory(input: CategoryInput): Promise<Category> {
-  await assertNameIsFree(input.name)
+  await checkNameIsFree(input.name)
+
   try {
     return await insertCategory(input)
   } catch (error) {
-    // Someone else saved the same name at the same moment.
-    if (isUniqueViolation(error)) throw duplicateName()
+    if (isUniqueViolation(error)) throw duplicateNameError()
     throw error
   }
 }
 
 export async function updateCategory(id: number, input: CategoryInput): Promise<Category> {
-  await assertNameIsFree(input.name, id)
+  await checkNameIsFree(input.name, id)
+
+  let category: Category | null
   try {
-    const category = await updateCategoryById(id, input)
-    if (!category) throw new HttpError(404, NOT_FOUND)
-    return category
+    category = await updateCategoryById(id, input)
   } catch (error) {
-    if (isUniqueViolation(error)) throw duplicateName()
+    if (isUniqueViolation(error)) throw duplicateNameError()
     throw error
   }
+
+  if (!category) {
+    throw new HttpError(404, CATEGORY_NOT_FOUND_MESSAGE)
+  }
+  return category
 }
 
 export async function deleteCategory(id: number): Promise<void> {
-  if (await isCategoryUsedByCars(id)) throw inUse()
+  const usedByCars = await isCategoryUsedByCars(id)
+  if (usedByCars) {
+    throw categoryInUseError()
+  }
+
+  let wasDeleted: boolean
   try {
-    if (!(await deleteCategoryById(id))) throw new HttpError(404, NOT_FOUND)
+    wasDeleted = await deleteCategoryById(id)
   } catch (error) {
-    // A car was given this category at the same moment.
-    if (isForeignKeyViolation(error)) throw inUse()
+    if (isForeignKeyViolation(error)) throw categoryInUseError()
     throw error
+  }
+
+  if (!wasDeleted) {
+    throw new HttpError(404, CATEGORY_NOT_FOUND_MESSAGE)
   }
 }

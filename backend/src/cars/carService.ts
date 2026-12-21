@@ -1,6 +1,5 @@
-import { isCarAvailable } from '../maintenance/maintenanceRepository.js'
-import type { CarAvailabilityQuery } from './carValidation.js'
 import { HttpError } from '../errors/httpError.js'
+import { isCarAvailable } from '../maintenance/maintenanceRepository.js'
 import { isForeignKeyViolation, isUniqueViolation } from '../utils/databaseErrors.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
 import {
@@ -13,11 +12,10 @@ import {
   updateCarById,
   type CarRow,
 } from './carRepository.js'
-import type { AdminListCarsQuery, CAR_SORTS, CarInput, ListCarsQuery } from './carValidation.js'
+import type { AdminListCarsQuery, CAR_SORTS, CarAvailabilityQuery, CarInput, ListCarsQuery } from './carValidation.js'
 
 export type CarSort = (typeof CAR_SORTS)[number]
 
-/** A car as the API sends it. Matches the Car type in the frontend (src/types/car.ts). */
 export interface Car {
   id: number
   categoryId: number | null
@@ -45,8 +43,10 @@ export interface Car {
   features: CarRow['features']
 }
 
-// PostgreSQL sends DECIMAL columns as strings to avoid rounding; the API sends numbers.
-const toNumber = (value: string | null): number | null => (value === null ? null : Number(value))
+function decimalToNumber(value: string | null): number | null {
+  if (value === null) return null
+  return Number(value)
+}
 
 export function toCar(row: CarRow): Car {
   return {
@@ -60,13 +60,13 @@ export function toCar(row: CarRow): Car {
     color: row.color,
     description: row.description,
     dailyPrice: Number(row.daily_price),
-    weeklyPrice: toNumber(row.weekly_price),
-    monthlyPrice: toNumber(row.monthly_price),
+    weeklyPrice: decimalToNumber(row.weekly_price),
+    monthlyPrice: decimalToNumber(row.monthly_price),
     transmission: row.transmission,
     fuelType: row.fuel_type,
     engineCapacity: row.engine_capacity,
     horsepower: row.horsepower,
-    fuelConsumption: toNumber(row.fuel_consumption),
+    fuelConsumption: decimalToNumber(row.fuel_consumption),
     seats: row.seats,
     doors: row.doors,
     mileagePolicy: row.mileage_policy,
@@ -77,126 +77,158 @@ export function toCar(row: CarRow): Car {
   }
 }
 
-/** Customers only ever see cars that are available to rent, narrowed by their search and filters. */
 export async function listActiveCars(query: ListCarsQuery): Promise<Paginated<Car>> {
   const { page, limit, sort, ...filters } = query
-  const { rows, total } = await findCarsByStatus({
+
+  const result = await findCarsByStatus({
     status: 'Active',
-    filters,
-    sort,
-    limit,
+    filters: filters,
+    sort: sort,
+    limit: limit,
     offset: toOffset(page, limit),
   })
-  return toPaginated(rows.map(toCar), total, page, limit)
+
+  const cars = result.rows.map(toCar)
+  return toPaginated(cars, result.total, page, limit)
 }
 
-/**
- * Statuses a customer may open the details page for. Under Maintenance stays
- * visible so saved links still work; the availability check stops bookings.
- * TODO (after SCRUM-13 login): let admins see cars of every status.
- */
-const VISIBLE_STATUSES = new Set(['Active', 'Under Maintenance'])
+const STATUSES_CUSTOMERS_CAN_SEE = ['Active', 'Under Maintenance']
 
 export async function getVisibleCar(id: number): Promise<Car> {
   const row = await findCarById(id)
-  if (!row || !VISIBLE_STATUSES.has(row.car_status)) {
+
+  if (!row || !STATUSES_CUSTOMERS_CAN_SEE.includes(row.car_status)) {
     throw new HttpError(404, 'This car does not exist or was removed.')
   }
   return toCar(row)
 }
 
-// ---------- Admin ----------
+const CAR_NOT_FOUND_MESSAGE = 'Car not found.'
+const CAR_HAS_BOOKINGS_MESSAGE = 'This car has bookings, so it can’t be deleted. Set its status to Retired instead.'
 
-const CAR_NOT_FOUND = 'Car not found.'
-
-/** Admins see cars of every status, and their search also matches license plates. */
 export async function listCarsForAdmin(query: AdminListCarsQuery): Promise<Paginated<Car>> {
   const { page, limit, sort, status, ...filters } = query
-  const { rows, total } = await findCarsByStatus({
-    status: status === 'All' ? null : status,
-    filters,
+
+  let statusFilter: string | null = status
+  if (status === 'All') {
+    statusFilter = null
+  }
+
+  const result = await findCarsByStatus({
+    status: statusFilter,
+    filters: filters,
     searchPlates: true,
-    sort,
-    limit,
+    sort: sort,
+    limit: limit,
     offset: toOffset(page, limit),
   })
-  return toPaginated(rows.map(toCar), total, page, limit)
+
+  const cars = result.rows.map(toCar)
+  return toPaginated(cars, result.total, page, limit)
 }
 
-/** Admins can open any car, whatever its status. */
 export async function getCarForAdmin(id: number): Promise<Car> {
   const row = await findCarById(id)
-  if (!row) throw new HttpError(404, CAR_NOT_FOUND)
+
+  if (!row) {
+    throw new HttpError(404, CAR_NOT_FOUND_MESSAGE)
+  }
   return toCar(row)
 }
 
-/** Clear messages when a category or feature id doesn't exist. */
-async function assertReferencesExist(car: CarInput): Promise<void> {
+async function checkCategoryAndFeaturesExist(car: CarInput): Promise<void> {
   const details: Record<string, string> = {}
-  if (car.categoryId !== null && (await countExisting('categories', [car.categoryId])) === 0) {
-    details.categoryId = 'This category does not exist.'
+
+  if (car.categoryId !== null) {
+    const categoryCount = await countExisting('categories', [car.categoryId])
+    if (categoryCount === 0) {
+      details.categoryId = 'This category does not exist.'
+    }
   }
-  if ((await countExisting('features', car.featureIds)) !== car.featureIds.length) {
+
+  const featureCount = await countExisting('features', car.featureIds)
+  if (featureCount !== car.featureIds.length) {
     details.featureIds = 'One or more of these features do not exist.'
   }
-  if (Object.keys(details).length) throw new HttpError(400, 'Some of the values sent are not valid.', details)
+
+  if (Object.keys(details).length > 0) {
+    throw new HttpError(400, 'Some of the values sent are not valid.', details)
+  }
 }
 
-/** Turns database rule violations into clear 409 and 400 errors. */
-function explainSaveError(error: unknown): never {
+function toFriendlySaveError(error: unknown): unknown {
   if (isUniqueViolation(error, 'cars_license_plate_key')) {
-    throw new HttpError(409, 'Another car already has this license plate.', {
+    return new HttpError(409, 'Another car already has this license plate.', {
       licensePlate: 'Another car already has this license plate.',
     })
   }
-  // A category or feature was deleted while this car was being saved.
   if (isForeignKeyViolation(error)) {
-    throw new HttpError(400, 'A category or feature of this car no longer exists. Reload and try again.')
+    return new HttpError(400, 'A category or feature of this car no longer exists. Reload and try again.')
   }
-  throw error
+  return error
+}
+
+async function getSavedCar(id: number): Promise<Car> {
+  const row = await findCarById(id)
+  if (!row) {
+    throw new HttpError(404, CAR_NOT_FOUND_MESSAGE)
+  }
+  return toCar(row)
 }
 
 export async function createCar(car: CarInput): Promise<Car> {
-  await assertReferencesExist(car)
+  await checkCategoryAndFeaturesExist(car)
+
+  let newCarId: number
   try {
-    const id = await insertCar(car)
-    return toCar((await findCarById(id))!)
+    newCarId = await insertCar(car)
   } catch (error) {
-    explainSaveError(error)
+    throw toFriendlySaveError(error)
   }
+
+  return getSavedCar(newCarId)
 }
 
 export async function updateCar(id: number, car: CarInput): Promise<Car> {
-  await assertReferencesExist(car)
-  let updated: boolean
+  await checkCategoryAndFeaturesExist(car)
+
+  let carWasFound: boolean
   try {
-    updated = await updateCarById(id, car)
+    carWasFound = await updateCarById(id, car)
   } catch (error) {
-    explainSaveError(error)
+    throw toFriendlySaveError(error)
   }
-  if (!updated) throw new HttpError(404, CAR_NOT_FOUND)
-  return toCar((await findCarById(id))!)
+
+  if (!carWasFound) {
+    throw new HttpError(404, CAR_NOT_FOUND_MESSAGE)
+  }
+  return getSavedCar(id)
 }
 
-/** Cars that were ever booked keep their history: they can only be set to Retired. */
 export async function deleteCar(id: number): Promise<void> {
-  if (await carHasBookings(id)) {
-    throw new HttpError(409, 'This car has bookings, so it can’t be deleted. Set its status to Retired instead.')
+  const hasBookings = await carHasBookings(id)
+  if (hasBookings) {
+    throw new HttpError(409, CAR_HAS_BOOKINGS_MESSAGE)
   }
+
+  let wasDeleted: boolean
   try {
-    if (!(await deleteCarById(id))) throw new HttpError(404, CAR_NOT_FOUND)
+    wasDeleted = await deleteCarById(id)
   } catch (error) {
-    // A booking for this car was made at the same moment.
     if (isForeignKeyViolation(error)) {
-      throw new HttpError(409, 'This car has bookings, so it can’t be deleted. Set its status to Retired instead.')
+      throw new HttpError(409, CAR_HAS_BOOKINGS_MESSAGE)
     }
     throw error
+  }
+
+  if (!wasDeleted) {
+    throw new HttpError(404, CAR_NOT_FOUND_MESSAGE)
   }
 }
 
 export async function checkCarAvailability(
   carId: number,
-  query: CarAvailabilityQuery
+  query: CarAvailabilityQuery,
 ): Promise<{ carId: number; startDate: string; endDate: string; isAvailable: boolean }> {
   const car = await findCarById(carId)
 
@@ -213,4 +245,3 @@ export async function checkCarAvailability(
     isAvailable,
   }
 }
-

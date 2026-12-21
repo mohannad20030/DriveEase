@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { authenticate } from "../middleware/auth.js";
-import { forgotPassword, login, logout, me, register, resetPassword } from "./authController.js";
+import { forgotPassword, getMe, login, logout, register, resetPassword } from "./authController.js";
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
 
@@ -21,7 +21,7 @@ const router = Router();
 router.post("/register", limitAttempts(10), register);
 router.post("/login", limitAttempts(10), login);
 router.post("/logout", logout);
-router.get("/me", authenticate, me);
+router.get("/me", authenticate, getMe);
 router.post("/forgot-password", limitAttempts(5), forgotPassword);
 router.post("/reset-password", limitAttempts(10), resetPassword);
 
