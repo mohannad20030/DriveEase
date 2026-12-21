@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express'
 import { HttpError } from '../errors/httpError.js'
 import { validate } from '../middleware/validate.js'
-import { isAdminRequest } from '../middleware/temporaryAdminGuard.js'
+import { isAdminUser } from '../middleware/authorize.js'
 import {
   checkCarAvailability,
   createCar,
@@ -21,7 +21,7 @@ import {
 } from './carValidation.js'
 
 export async function listCars(req: Request, res: Response) {
-  if (isAdminRequest(req)) {
+  if (isAdminUser(req)) {
     const adminQuery = validate(adminListCarsQuerySchema, req.query)
     const result = await listCarsForAdmin(adminQuery)
     return res.json(result)
@@ -35,7 +35,7 @@ export async function listCars(req: Request, res: Response) {
 export async function getCar(req: Request, res: Response) {
   const { id } = validate(carIdParamsSchema, req.params)
 
-  if (isAdminRequest(req)) {
+  if (isAdminUser(req)) {
     const car = await getCarForAdmin(id)
     return res.json(car)
   }

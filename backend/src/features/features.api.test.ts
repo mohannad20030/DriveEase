@@ -5,6 +5,14 @@
 import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('../auth/authRepository.js', () => ({
+  findAuthUserById: vi.fn(),
+  findPublicUserById: vi.fn(),
+  createCustomerWithProfile: vi.fn(),
+  createPasswordResetToken: vi.fn(),
+  consumeResetTokenAndUpdatePassword: vi.fn(),
+}))
+
 vi.mock('./featureRepository.js', () => ({
   findAllFeatures: vi.fn(),
   findFeatureByName: vi.fn(),
@@ -15,12 +23,20 @@ vi.mock('./featureRepository.js', () => ({
 
 import { app } from '../app.js'
 import * as repository from './featureRepository.js'
+import * as authRepository from '../auth/authRepository.js'
+import { findTestUser, loginTokenFor, TEST_ADMIN, TEST_CUSTOMER, TEST_JWT_SECRET } from '../auth/testUtils.js'
 
 const repo = vi.mocked(repository)
+
+process.env.JWT_SECRET = TEST_JWT_SECRET
+const authRepo = vi.mocked(authRepository)
+const asAdmin = () => request.agent(app).set('Authorization', `Bearer ${loginTokenFor(TEST_ADMIN)}`)
+const asCustomer = () => request.agent(app).set('Authorization', `Bearer ${loginTokenFor(TEST_CUSTOMER)}`)
 const GPS = { id: 1, name: 'GPS', description: null }
 
 beforeEach(() => {
   vi.resetAllMocks()
+  authRepo.findAuthUserById.mockImplementation(findTestUser)
   repo.findAllFeatures.mockResolvedValue([GPS])
   repo.findFeatureByName.mockResolvedValue(null)
   repo.insertFeature.mockImplementation(async (input) => ({ id: 8, ...input }))
@@ -51,13 +67,16 @@ it.each([
   expect(repo.deleteFeatureById).not.toHaveBeenCalled()
 })
 
-describe('as admin', () => {
-  beforeEach(() => {
-    vi.stubEnv('ALLOW_ADMIN_WITHOUT_LOGIN', 'true')
-  })
+it('refuses a logged-in customer (403)', async () => {
+  const res = await asCustomer().delete('/api/features/1')
 
+  expect(res.status).toBe(403)
+  expect(repo.deleteFeatureById).not.toHaveBeenCalled()
+})
+
+describe('as admin', () => {
   it('creates a feature', async () => {
-    const res = await request(app).post('/api/features').send({ name: ' Sunroof ', description: 'Glass roof' })
+    const res = await asAdmin().post('/api/features').send({ name: ' Sunroof ', description: 'Glass roof' })
 
     expect(res.status).toBe(201)
     expect(res.body).toEqual({ id: 8, name: 'Sunroof', description: 'Glass roof' })
@@ -66,31 +85,31 @@ describe('as admin', () => {
   it('refuses a name that already exists, ignoring capital letters (409)', async () => {
     repo.findFeatureByName.mockResolvedValue(GPS)
 
-    const res = await request(app).post('/api/features').send({ name: 'gps' })
+    const res = await asAdmin().post('/api/features').send({ name: 'gps' })
 
     expect(res.status).toBe(409)
     expect(res.body.details).toEqual({ name: 'A feature with this name already exists.' })
   })
 
   it('rejects an empty name with 400', async () => {
-    const res = await request(app).post('/api/features').send({ name: '' })
+    const res = await asAdmin().post('/api/features').send({ name: '' })
 
     expect(res.status).toBe(400)
     expect(res.body.details).toEqual({ name: 'Name is required.' })
   })
 
   it('renames a feature, and answers 404 for one that does not exist', async () => {
-    expect((await request(app).put('/api/features/1').send({ name: 'Navigation' })).status).toBe(200)
+    expect((await asAdmin().put('/api/features/1').send({ name: 'Navigation' })).status).toBe(200)
 
     repo.updateFeatureById.mockResolvedValue(null)
-    expect((await request(app).put('/api/features/999').send({ name: 'X' })).status).toBe(404)
+    expect((await asAdmin().put('/api/features/999').send({ name: 'X' })).status).toBe(404)
   })
 
   it('deletes a feature even when cars have it (they lose it), and answers 404 for a missing one', async () => {
-    expect((await request(app).delete('/api/features/1')).status).toBe(204)
+    expect((await asAdmin().delete('/api/features/1')).status).toBe(204)
     expect(repo.deleteFeatureById).toHaveBeenCalledWith(1)
 
     repo.deleteFeatureById.mockResolvedValue(false)
-    expect((await request(app).delete('/api/features/999')).status).toBe(404)
+    expect((await asAdmin().delete('/api/features/999')).status).toBe(404)
   })
 })

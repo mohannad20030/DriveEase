@@ -2,6 +2,10 @@ import type { NextFunction, Request, Response } from "express";
 import { HttpError } from "../errors/httpError.js";
 import type { SystemRole } from "../types/auth.js";
 
+export function isAdminUser(req: Request): boolean {
+  return req.user !== undefined && req.user.role === "Admin";
+}
+
 export function authorize(...allowedRoles: SystemRole[]) {
   return (req: Request, _res: Response, next: NextFunction) => {
     if (!req.user) {

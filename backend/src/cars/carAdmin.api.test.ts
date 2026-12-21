@@ -5,6 +5,7 @@
 import { existsSync, readdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import request from 'supertest'
+import jwt from 'jsonwebtoken'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Uploads go to a throwaway folder with a 1 MB limit. vi.hoisted runs before the
@@ -15,6 +16,14 @@ const uploadDir = vi.hoisted(() => {
   process.env.MAX_UPLOAD_SIZE_MB = '1'
   return dir as string
 })
+
+vi.mock('../auth/authRepository.js', () => ({
+  findAuthUserById: vi.fn(),
+  findPublicUserById: vi.fn(),
+  createCustomerWithProfile: vi.fn(),
+  createPasswordResetToken: vi.fn(),
+  consumeResetTokenAndUpdatePassword: vi.fn(),
+}))
 
 vi.mock('./carRepository.js', () => ({
   findCarsByStatus: vi.fn(),
@@ -29,9 +38,14 @@ vi.mock('./carRepository.js', () => ({
 import { app } from '../app.js'
 import * as repository from './carRepository.js'
 import type { CarRow } from './carRepository.js'
+import * as authRepository from '../auth/authRepository.js'
+import { findTestUser, loginTokenFor, TEST_ADMIN, TEST_CUSTOMER, TEST_JWT_SECRET } from '../auth/testUtils.js'
 
 const repo = vi.mocked(repository)
-const unlockAdmin = () => vi.stubEnv('ALLOW_ADMIN_WITHOUT_LOGIN', 'true')
+process.env.JWT_SECRET = TEST_JWT_SECRET
+const authRepo = vi.mocked(authRepository)
+const asAdmin = () => request.agent(app).set('Authorization', `Bearer ${loginTokenFor(TEST_ADMIN)}`)
+const asCustomer = () => request.agent(app).set('Authorization', `Bearer ${loginTokenFor(TEST_CUSTOMER)}`)
 
 /** A valid car as the admin form sends it. */
 const validCar = () => ({
@@ -94,6 +108,7 @@ function savedRow(overrides: Partial<CarRow> = {}): CarRow {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  authRepo.findAuthUserById.mockImplementation(findTestUser)
   repo.findCarsByStatus.mockResolvedValue({ rows: [], total: 0 })
   repo.findCarById.mockResolvedValue(savedRow())
   repo.countExisting.mockImplementation(async (_table, ids) => ids.length)
@@ -124,7 +139,7 @@ describe('admin lock on /api/cars', () => {
     const res = await request(app)[method.toLowerCase() as 'post' | 'put' | 'delete'](url).send(validCar())
 
     expect(res.status).toBe(401)
-    expect(res.body).toEqual({ error: 'You must be logged in as an admin to do this.' })
+    expect(res.body).toEqual({ error: 'Please log in to continue.' })
     expect(repo.insertCar).not.toHaveBeenCalled()
     expect(repo.updateCarById).not.toHaveBeenCalled()
     expect(repo.deleteCarById).not.toHaveBeenCalled()
@@ -144,23 +159,71 @@ describe('admin lock on /api/cars', () => {
   })
 })
 
-describe('admin views of /api/cars', () => {
-  beforeEach(unlockAdmin)
+describe('real login on /api/cars', () => {
+  it.each([
+    ['POST', '/api/cars'],
+    ['PUT', '/api/cars/1'],
+    ['DELETE', '/api/cars/1'],
+    ['POST', '/api/cars/images'],
+  ])('%s %s refuses a logged-in customer (403)', async (method, url) => {
+    const res = await asCustomer()[method.toLowerCase() as 'post' | 'put' | 'delete'](url).send(validCar())
 
+    expect(res.status).toBe(403)
+    expect(res.body).toEqual({ error: "You don't have permission to do this." })
+    expect(repo.insertCar).not.toHaveBeenCalled()
+    expect(repo.updateCarById).not.toHaveBeenCalled()
+    expect(repo.deleteCarById).not.toHaveBeenCalled()
+  })
+
+  it('refuses an expired admin token (401)', async () => {
+    const expiredToken = jwt.sign({ sub: '1', role: 'Admin' }, TEST_JWT_SECRET, { algorithm: 'HS256', expiresIn: -10 })
+
+    const res = await request(app).post('/api/cars').set('Authorization', `Bearer ${expiredToken}`).send(validCar())
+
+    expect(res.status).toBe(401)
+  })
+
+  it('shows a logged-in customer only Active cars', async () => {
+    await asCustomer().get('/api/cars?status=Retired')
+
+    expect(repo.findCarsByStatus).toHaveBeenCalledWith(expect.objectContaining({ status: 'Active' }))
+  })
+
+  it('treats a visitor with an expired token as a normal visitor, not an error', async () => {
+    const expiredToken = jwt.sign({ sub: '1', role: 'Admin' }, TEST_JWT_SECRET, { algorithm: 'HS256', expiresIn: -10 })
+
+    const res = await request(app).get('/api/cars').set('Authorization', `Bearer ${expiredToken}`)
+
+    expect(res.status).toBe(200)
+    expect(repo.findCarsByStatus).toHaveBeenCalledWith(expect.objectContaining({ status: 'Active' }))
+  })
+
+  it('hides a Retired car from a logged-in customer (404)', async () => {
+    repo.findCarById.mockResolvedValue(savedRow({ car_status: 'Retired' }))
+
+    expect((await asCustomer().get('/api/cars/18')).status).toBe(404)
+  })
+
+  it('lets anyone check availability without logging in', async () => {
+    expect((await request(app).get('/api/cars/18/availability?startDate=2027-01-10&endDate=2027-01-12')).status).not.toBe(401)
+  })
+})
+
+describe('admin views of /api/cars', () => {
   it('lists cars of every status by default', async () => {
-    await request(app).get('/api/cars')
+    await asAdmin().get('/api/cars')
 
     expect(repo.findCarsByStatus).toHaveBeenCalledWith(expect.objectContaining({ status: null, searchPlates: true }))
   })
 
   it.each(['Active', 'Inactive', 'Under Maintenance', 'Retired'])('can list only %s cars', async (status) => {
-    await request(app).get(`/api/cars?status=${encodeURIComponent(status)}`)
+    await asAdmin().get(`/api/cars?status=${encodeURIComponent(status)}`)
 
     expect(repo.findCarsByStatus).toHaveBeenCalledWith(expect.objectContaining({ status }))
   })
 
   it('rejects an unknown status with 400', async () => {
-    const res = await request(app).get('/api/cars?status=Sold')
+    const res = await asAdmin().get('/api/cars?status=Sold')
 
     expect(res.status).toBe(400)
     expect(res.body.details).toHaveProperty('status')
@@ -169,7 +232,7 @@ describe('admin views of /api/cars', () => {
   it('can open a Retired car', async () => {
     repo.findCarById.mockResolvedValue(savedRow({ car_status: 'Retired' }))
 
-    const res = await request(app).get('/api/cars/18')
+    const res = await asAdmin().get('/api/cars/18')
 
     expect(res.status).toBe(200)
     expect(res.body.carStatus).toBe('Retired')
@@ -178,15 +241,13 @@ describe('admin views of /api/cars', () => {
   it('still gets 404 for a car that does not exist', async () => {
     repo.findCarById.mockResolvedValue(null)
 
-    expect((await request(app).get('/api/cars/999')).status).toBe(404)
+    expect((await asAdmin().get('/api/cars/999')).status).toBe(404)
   })
 })
 
 describe('POST /api/cars (admin)', () => {
-  beforeEach(unlockAdmin)
-
   it('creates a car and returns it with 201', async () => {
-    const res = await request(app).post('/api/cars').send(validCar())
+    const res = await asAdmin().post('/api/cars').send(validCar())
 
     expect(res.status).toBe(201)
     expect(res.body).toMatchObject({ id: 18, brand: 'Kia', model: 'Rio', dailyPrice: 35 })
@@ -194,7 +255,7 @@ describe('POST /api/cars (admin)', () => {
   })
 
   it('trims text, removes duplicate features and stores empty optional text as null', async () => {
-    await request(app)
+    await asAdmin()
       .post('/api/cars')
       .send({ ...validCar(), brand: '  Kia ', color: '   ', mileagePolicy: '', featureIds: [3, 2, 3] })
 
@@ -205,7 +266,7 @@ describe('POST /api/cars (admin)', () => {
     const { weeklyPrice, monthlyPrice, horsepower, fuelConsumption, carStatus, featureIds, categoryId, ...rest } = validCar()
     void [weeklyPrice, monthlyPrice, horsepower, fuelConsumption, carStatus, featureIds, categoryId]
 
-    const res = await request(app).post('/api/cars').send(rest)
+    const res = await asAdmin().post('/api/cars').send(rest)
 
     expect(res.status).toBe(201)
     expect(savedInput()).toMatchObject({
@@ -223,7 +284,7 @@ describe('POST /api/cars (admin)', () => {
     const car = validCar()
     car.images = car.images.map((image) => ({ ...image, isPrimary: false }))
 
-    await request(app).post('/api/cars').send(car)
+    await asAdmin().post('/api/cars').send(car)
 
     expect(savedInput().images.map((image) => image.isPrimary)).toEqual([true, false])
   })
@@ -232,7 +293,7 @@ describe('POST /api/cars (admin)', () => {
     const car = validCar()
     car.images = [{ imageUrl: '/uploads/cars/abc.jpg', imageType: 'Exterior', isPrimary: true }]
 
-    expect((await request(app).post('/api/cars').send(car)).status).toBe(201)
+    expect((await asAdmin().post('/api/cars').send(car)).status).toBe(201)
   })
 
   it.each([
@@ -253,7 +314,7 @@ describe('POST /api/cars (admin)', () => {
     ['carStatus', { carStatus: 'Sold' }, 'Status must be one of: Active, Inactive, Under Maintenance, Retired.'],
     ['images', { images: [] }, 'Add at least one photo.'],
   ])('rejects a bad %s with 400', async (field, change, message) => {
-    const res = await request(app)
+    const res = await asAdmin()
       .post('/api/cars')
       .send({ ...validCar(), ...change })
 
@@ -266,7 +327,7 @@ describe('POST /api/cars (admin)', () => {
     const car = validCar()
     car.images = car.images.map((image) => ({ ...image, isPrimary: true }))
 
-    const res = await request(app).post('/api/cars').send(car)
+    const res = await asAdmin().post('/api/cars').send(car)
 
     expect(res.status).toBe(400)
     expect(res.body.details).toEqual({ images: 'Only one photo can be the main photo.' })
@@ -278,7 +339,7 @@ describe('POST /api/cars (admin)', () => {
       const car = validCar()
       car.images[0].imageUrl = imageUrl
 
-      const res = await request(app).post('/api/cars').send(car)
+      const res = await asAdmin().post('/api/cars').send(car)
 
       expect(res.status).toBe(400)
       expect(res.body.details['images.0.imageUrl']).toBe('Photo URL must start with http://, https:// or /uploads/.')
@@ -286,7 +347,7 @@ describe('POST /api/cars (admin)', () => {
   )
 
   it('lists every invalid field at once', async () => {
-    const res = await request(app).post('/api/cars').send({ brand: '' })
+    const res = await asAdmin().post('/api/cars').send({ brand: '' })
 
     expect(res.status).toBe(400)
     expect(Object.keys(res.body.details)).toEqual(
@@ -297,7 +358,7 @@ describe('POST /api/cars (admin)', () => {
   it('refuses a category or features that do not exist (400)', async () => {
     repo.countExisting.mockResolvedValue(0)
 
-    const res = await request(app).post('/api/cars').send(validCar())
+    const res = await asAdmin().post('/api/cars').send(validCar())
 
     expect(res.status).toBe(400)
     expect(res.body.details).toEqual({
@@ -310,7 +371,7 @@ describe('POST /api/cars (admin)', () => {
   it('refuses a license plate another car already has (409)', async () => {
     repo.insertCar.mockRejectedValue(Object.assign(new Error('duplicate'), { code: '23505', constraint: 'cars_license_plate_key' }))
 
-    const res = await request(app).post('/api/cars').send(validCar())
+    const res = await asAdmin().post('/api/cars').send(validCar())
 
     expect(res.status).toBe(409)
     expect(res.body.details).toEqual({ licensePlate: 'Another car already has this license plate.' })
@@ -319,7 +380,7 @@ describe('POST /api/cars (admin)', () => {
   it('explains a category or feature deleted while saving (400)', async () => {
     repo.insertCar.mockRejectedValue(Object.assign(new Error('fk'), { code: '23503' }))
 
-    const res = await request(app).post('/api/cars').send(validCar())
+    const res = await asAdmin().post('/api/cars').send(validCar())
 
     expect(res.status).toBe(400)
     expect(res.body.error).toBe('A category or feature of this car no longer exists. Reload and try again.')
@@ -327,12 +388,10 @@ describe('POST /api/cars (admin)', () => {
 })
 
 describe('PUT /api/cars/:id (admin)', () => {
-  beforeEach(unlockAdmin)
-
   it('updates the car and returns the saved version', async () => {
     repo.findCarById.mockResolvedValue(savedRow({ daily_price: '39.00', car_status: 'Retired' }))
 
-    const res = await request(app)
+    const res = await asAdmin()
       .put('/api/cars/18')
       .send({ ...validCar(), dailyPrice: 39, carStatus: 'Retired' })
 
@@ -344,14 +403,14 @@ describe('PUT /api/cars/:id (admin)', () => {
   it('answers 404 for a car that does not exist', async () => {
     repo.updateCarById.mockResolvedValue(false)
 
-    const res = await request(app).put('/api/cars/999').send(validCar())
+    const res = await asAdmin().put('/api/cars/999').send(validCar())
 
     expect(res.status).toBe(404)
     expect(res.body).toEqual({ error: 'Car not found.' })
   })
 
   it('validates the body like creating does', async () => {
-    const res = await request(app)
+    const res = await asAdmin()
       .put('/api/cars/18')
       .send({ ...validCar(), seats: 0 })
 
@@ -362,15 +421,13 @@ describe('PUT /api/cars/:id (admin)', () => {
   it('refuses a license plate another car already has (409)', async () => {
     repo.updateCarById.mockRejectedValue(Object.assign(new Error('dup'), { code: '23505', constraint: 'cars_license_plate_key' }))
 
-    expect((await request(app).put('/api/cars/18').send(validCar())).status).toBe(409)
+    expect((await asAdmin().put('/api/cars/18').send(validCar())).status).toBe(409)
   })
 })
 
 describe('DELETE /api/cars/:id (admin)', () => {
-  beforeEach(unlockAdmin)
-
   it('deletes a car that was never booked (204)', async () => {
-    const res = await request(app).delete('/api/cars/18')
+    const res = await asAdmin().delete('/api/cars/18')
 
     expect(res.status).toBe(204)
     expect(repo.deleteCarById).toHaveBeenCalledWith(18)
@@ -379,7 +436,7 @@ describe('DELETE /api/cars/:id (admin)', () => {
   it('refuses to delete a car with bookings (409), so its history is kept', async () => {
     repo.carHasBookings.mockResolvedValue(true)
 
-    const res = await request(app).delete('/api/cars/2')
+    const res = await asAdmin().delete('/api/cars/2')
 
     expect(res.status).toBe(409)
     expect(res.body.error).toBe('This car has bookings, so it can’t be deleted. Set its status to Retired instead.')
@@ -389,19 +446,17 @@ describe('DELETE /api/cars/:id (admin)', () => {
   it('turns a booking made at the same moment into 409', async () => {
     repo.deleteCarById.mockRejectedValue(Object.assign(new Error('fk'), { code: '23503' }))
 
-    expect((await request(app).delete('/api/cars/18')).status).toBe(409)
+    expect((await asAdmin().delete('/api/cars/18')).status).toBe(409)
   })
 
   it('answers 404 for a car that does not exist', async () => {
     repo.deleteCarById.mockResolvedValue(false)
 
-    expect((await request(app).delete('/api/cars/999')).status).toBe(404)
+    expect((await asAdmin().delete('/api/cars/999')).status).toBe(404)
   })
 })
 
 describe('POST /api/cars/images (admin)', () => {
-  beforeEach(unlockAdmin)
-
   const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)])
   const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64)])
   const WEBP = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP'), Buffer.alloc(64)])
@@ -412,7 +467,7 @@ describe('POST /api/cars/images (admin)', () => {
     ['JPG', JPG, 'image/jpeg', '.jpg'],
     ['WEBP', WEBP, 'image/webp', '.webp'],
   ])('accepts a %s photo, saves it under a random name and returns its address', async (_name, bytes, type, extension) => {
-    const res = await request(app).post('/api/cars/images').attach('image', bytes, { filename: 'my photo', contentType: type })
+    const res = await asAdmin().post('/api/cars/images').attach('image', bytes, { filename: 'my photo', contentType: type })
 
     expect(res.status).toBe(201)
     expect(res.body.imageUrl).toMatch(new RegExp(`^http://127\\.0\\.0\\.1:\\d+/uploads/cars/[0-9a-f-]{36}\\${extension}$`))
@@ -420,10 +475,10 @@ describe('POST /api/cars/images (admin)', () => {
   })
 
   it('serves an uploaded photo so the website can show it', async () => {
-    const upload = await request(app).post('/api/cars/images').attach('image', PNG, { filename: 'a.png', contentType: 'image/png' })
+    const upload = await asAdmin().post('/api/cars/images').attach('image', PNG, { filename: 'a.png', contentType: 'image/png' })
     const address = new URL(upload.body.imageUrl).pathname
 
-    const res = await request(app).get(address)
+    const res = await asAdmin().get(address)
 
     expect(res.status).toBe(200)
     expect(res.headers['content-type']).toBe('image/png')
@@ -437,7 +492,7 @@ describe('POST /api/cars/images (admin)', () => {
   ])('refuses %s with 400 and saves nothing', async (_name, bytes, type, message) => {
     const before = savedFiles()
 
-    const res = await request(app).post('/api/cars/images').attach('image', bytes, { filename: 'x', contentType: type })
+    const res = await asAdmin().post('/api/cars/images').attach('image', bytes, { filename: 'x', contentType: type })
 
     expect(res.status).toBe(400)
     expect(res.body.details).toEqual({ image: message })
@@ -445,14 +500,14 @@ describe('POST /api/cars/images (admin)', () => {
   })
 
   it('asks for a photo when none is sent', async () => {
-    const res = await request(app).post('/api/cars/images')
+    const res = await asAdmin().post('/api/cars/images')
 
     expect(res.status).toBe(400)
     expect(res.body.details).toEqual({ image: 'Choose a photo to upload.' })
   })
 
   it('refuses two photos at once', async () => {
-    const res = await request(app)
+    const res = await asAdmin()
       .post('/api/cars/images')
       .attach('image', PNG, { filename: 'a.png', contentType: 'image/png' })
       .attach('image', JPG, { filename: 'b.jpg', contentType: 'image/jpeg' })
@@ -461,6 +516,6 @@ describe('POST /api/cars/images (admin)', () => {
   })
 
   it('answers 404 for an uploaded photo that does not exist', async () => {
-    expect((await request(app).get('/uploads/cars/nope.png')).status).toBe(404)
+    expect((await asAdmin().get('/uploads/cars/nope.png')).status).toBe(404)
   })
 })

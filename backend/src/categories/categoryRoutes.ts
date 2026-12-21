@@ -1,10 +1,13 @@
 import { Router } from 'express'
-import { requireAdmin } from '../middleware/temporaryAdminGuard.js'
+import { authenticate } from '../middleware/auth.js'
+import { authorize } from '../middleware/authorize.js'
 import { getCategories, postCategory, putCategory, removeCategory } from './categoryController.js'
 
 export const categoryRoutes = Router()
 
+const onlyAdmins = [authenticate, authorize('Admin')]
+
 categoryRoutes.get('/', getCategories)
-categoryRoutes.post('/', requireAdmin, postCategory)
-categoryRoutes.put('/:id', requireAdmin, putCategory)
-categoryRoutes.delete('/:id', requireAdmin, removeCategory)
+categoryRoutes.post('/', onlyAdmins, postCategory)
+categoryRoutes.put('/:id', onlyAdmins, putCategory)
+categoryRoutes.delete('/:id', onlyAdmins, removeCategory)
