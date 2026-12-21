@@ -8,7 +8,7 @@ export default mergeConfig(
     test: {
       environment: 'jsdom',
       include: ['src/**/*.test.{ts,tsx}'],
-      env: { VITE_USE_MOCKS: 'false', VITE_API_URL: 'http://api.test/api' },
+      env: { VITE_API_URL: 'http://api.test/api' },
     },
   }),
 )

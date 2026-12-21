@@ -36,9 +36,6 @@ export const FUEL_TYPES = ['Petrol', 'Diesel', 'Hybrid', 'Electric']
 export const COMPANY_DOCUMENT_TYPES = ['Commercial Registration', 'Tax Certificate', 'Authorization Letter', 'Other']
 
 /** Statuses during which a booked car is held and cannot be booked by anyone else. */
-export const ACTIVE_ITEM_STATUSES: ItemStatus[] = ['Pending', 'Approved', 'Active']
-export const ACTIVE_MAINTENANCE_STATUSES: MaintenanceStatus[] = ['Scheduled', 'In Progress']
-
 export const HOLD_HOURS = 24
 export const DELIVERY_FEE = 25
 export const PAGE_SIZE = 9
