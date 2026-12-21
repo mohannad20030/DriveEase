@@ -71,3 +71,25 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
   req.user = user;
   next();
 }
+
+export async function optionalAuthenticate(req: Request, _res: Response, next: NextFunction) {
+  const token = getLoginToken(req);
+  if (!token) {
+    next();
+    return;
+  }
+
+  let userId: number;
+  try {
+    userId = getUserIdFromToken(token);
+  } catch {
+    next();
+    return;
+  }
+
+  const user = await findAuthUserById(userId);
+  if (user && !BLOCKED_STATUSES.includes(user.accountStatus)) {
+    req.user = user;
+  }
+  next();
+}

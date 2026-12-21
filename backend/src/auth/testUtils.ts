@@ -1,5 +1,6 @@
 /** Shared helpers for the auth tests. Not used by the app itself. */
-import type { PublicUser } from "../types/auth.js";
+import type { AuthUser, PublicUser } from "../types/auth.js";
+import { signAccessToken } from "../utils/jwt.js";
 
 export const TEST_JWT_SECRET = "test-secret-only-used-by-the-automated-tests";
 
@@ -18,4 +19,17 @@ export function makeUser(overrides: Partial<PublicUser> = {}): PublicUser {
     isVerified: false,
     ...overrides,
   };
+}
+
+export const TEST_ADMIN: AuthUser = { id: 1, role: "Admin", accountStatus: "Active" };
+export const TEST_CUSTOMER: AuthUser = { id: 7, role: "Customer", accountStatus: "Active" };
+
+export async function findTestUser(id: number): Promise<AuthUser | null> {
+  if (id === TEST_ADMIN.id) return TEST_ADMIN;
+  if (id === TEST_CUSTOMER.id) return TEST_CUSTOMER;
+  return null;
+}
+
+export function loginTokenFor(user: AuthUser): string {
+  return signAccessToken({ sub: String(user.id), role: user.role });
 }
