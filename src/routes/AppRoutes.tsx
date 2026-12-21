@@ -13,6 +13,16 @@ const CarsPage = lazy(() => import('../pages/public/CarsPage'))
 const CarDetailsPage = lazy(() => import('../pages/public/CarDetailsPage'))
 const LoginPage = lazy(() => import('../pages/public/LoginPage'))
 const RegisterPage = lazy(() => import('../pages/public/RegisterPage'))
+const ForgotPasswordPage = lazy(() =>
+  import('../pages/public/ForgotPasswordPage').then((m) => ({
+    default: m.ForgotPasswordPage,
+  }))
+)
+const ResetPasswordPage = lazy(() =>
+  import('../pages/public/ResetPasswordPage').then((m) => ({
+    default: m.ResetPasswordPage,
+  }))
+)
 const NotFoundPage = lazy(() => import('../pages/public/NotFoundPage'))
 
 const CustomerDashboardPage = lazy(() => import('../pages/customer/CustomerDashboardPage'))
@@ -56,6 +66,8 @@ export default function AppRoutes() {
         <Route path="cars/:id" element={<Page><CarDetailsPage /></Page>} />
         <Route path="login" element={<Page><LoginPage /></Page>} />
         <Route path="register" element={<Page><RegisterPage /></Page>} />
+        <Route path="forgot-password" element={<Page><ForgotPasswordPage /></Page>} />
+        <Route path="reset-password" element={<Page><ResetPasswordPage /></Page>} />
       </Route>
 
       <Route

@@ -76,9 +76,11 @@ export default function LoginPage() {
               Login
             </Button>
           </div>
-          <p className="auth-switch">
-            New to DriveEase? <Link to="/register">Create an account</Link>
-          </p>
+          <div className="auth-switch">
+            <p> New to DriveEase? <Link to="/register">Create an account</Link> </p>
+            <p> <Link to="/forgot-password">Forgot password?</Link></p>
+          </div>
+
           {USE_MOCKS && (
             <div className="demo-accounts">
               Demo mode: try an account

@@ -2,6 +2,19 @@ import { ApiError, USE_MOCKS, apiRequest, mock, setToken } from './client'
 import { db, currentUser, log, nextId, notify, now, publicUser, save, tokenFor } from './mockDb'
 import type { AuthResponse, LoginInput, RegisterInput, User } from '../types/user'
 
+export interface ForgotPasswordInput {
+  email: string
+}
+
+export interface ResetPasswordInput {
+  token: string
+  newPassword: string
+}
+
+export interface MessageResponse {
+  message: string
+}
+
 export async function login(input: LoginInput): Promise<AuthResponse> {
   const result = USE_MOCKS
     ? await mock(() => {
@@ -65,6 +78,54 @@ export async function register(input: RegisterInput): Promise<AuthResponse> {
     : await apiRequest<AuthResponse>('/auth/register', { method: 'POST', body: input })
   setToken(result.token)
   return result
+}
+
+export async function forgotPassword(input: ForgotPasswordInput): Promise<MessageResponse> {
+  const email = input.email.trim().toLowerCase()
+
+  if (USE_MOCKS) {
+    return mock(() => {
+      const user = db().users.find((u) => u.email.toLowerCase() === email)
+      if (user) {
+        log(user.id, 'Requested password reset', 'users', user.id)
+        save()
+      }
+      return {
+        message: 'If an account with that email exists, a password reset link has been sent.',
+      }
+    })
+  }
+
+  return apiRequest<MessageResponse>('/auth/forgot-password', {
+    method: 'POST',
+    body: { email },
+  })
+}
+
+export async function resetPassword(input: ResetPasswordInput): Promise<MessageResponse> {
+  if (USE_MOCKS) {
+    return mock(() => {
+      const token = input.token.trim()
+      if (!token) {
+        throw new ApiError(400, 'Reset token is invalid or has expired.')
+      }
+      const target = currentUser() ?? db().users[0]
+      if (target) {
+        target.password = input.newPassword
+        log(target.id, 'Reset password', 'users', target.id)
+        save()
+      }
+      return { message: 'Password has been reset successfully.' }
+    })
+  }
+
+  return apiRequest<MessageResponse>('/auth/reset-password', {
+    method: 'POST',
+    body: {
+      token: input.token.trim(),
+      newPassword: input.newPassword,
+    },
+  })
 }
 
 export function getMe(): Promise<User> {

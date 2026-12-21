@@ -160,7 +160,7 @@ describe.skipIf(!testDatabaseUrl)('admin SQL against a real database', () => {
       expect(await cars.carHasBookings(id)).toBe(false)
 
       await pool.query(`
-        INSERT INTO users (id, full_name, email, password_hash, role, account_status) VALUES (1, 'T', 't@t.com', 'x', 'Customer', 'Active');
+        INSERT INTO users (id, full_name, role, account_status) VALUES (1, 'T', 'Customer', 'Active');
         INSERT INTO bookings (id, user_id) VALUES (1, 1);
       `)
       await pool.query(
