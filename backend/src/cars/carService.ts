@@ -1,3 +1,5 @@
+import { isCarAvailable } from '../maintenance/maintenanceRepository.js'
+import type { CarAvailabilityQuery } from './carValidation.js'
 import { HttpError } from '../errors/httpError.js'
 import { isForeignKeyViolation, isUniqueViolation } from '../utils/databaseErrors.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
@@ -191,3 +193,24 @@ export async function deleteCar(id: number): Promise<void> {
     throw error
   }
 }
+
+export async function checkCarAvailability(
+  carId: number,
+  query: CarAvailabilityQuery
+): Promise<{ carId: number; startDate: string; endDate: string; isAvailable: boolean }> {
+  const car = await findCarById(carId)
+
+  if (!car) {
+    throw new HttpError(404, 'This car does not exist.')
+  }
+
+  const isAvailable = await isCarAvailable(carId, query.startDate, query.endDate)
+
+  return {
+    carId,
+    startDate: query.startDate,
+    endDate: query.endDate,
+    isAvailable,
+  }
+}
+

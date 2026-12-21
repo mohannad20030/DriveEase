@@ -3,6 +3,7 @@ import { HttpError } from '../errors/httpError.js'
 import { validate } from '../middleware/validate.js'
 import { isAdminRequest } from '../middleware/temporaryAdminGuard.js'
 import {
+  checkCarAvailability,
   createCar,
   deleteCar,
   getCarForAdmin,
@@ -11,7 +12,13 @@ import {
   listCarsForAdmin,
   updateCar,
 } from './carService.js'
-import { adminListCarsQuerySchema, carIdParamsSchema, carInputSchema, listCarsQuerySchema } from './carValidation.js'
+import {
+  adminListCarsQuerySchema,
+  carAvailabilityQuerySchema,
+  carIdParamsSchema,
+  carInputSchema,
+  listCarsQuerySchema,
+} from './carValidation.js'
 
 /** GET /api/cars?page=&limit=&sort=&search=... Customers see Active cars; admins can pick a status. */
 export async function listCars(req: Request, res: Response) {
@@ -55,4 +62,14 @@ export async function uploadCarImage(req: Request, res: Response) {
   if (!req.file) throw new HttpError(400, 'Choose a photo to upload.', { image: 'Choose a photo to upload.' })
   // A full address, because the website runs on a different port from this API.
   return res.status(201).json({ imageUrl: `${req.protocol}://${req.get('host')}/uploads/cars/${req.file.filename}` })
+}
+
+/** GET /api/cars/:id/availability?startDate=&endDate= */
+export async function getCarAvailability(req: Request, res: Response) {
+  const { id } = validate(carIdParamsSchema, req.params)
+  const query = validate(carAvailabilityQuerySchema, req.query)
+
+  const result = await checkCarAvailability(id, query)
+
+  return res.json(result)
 }
