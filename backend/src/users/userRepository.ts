@@ -3,22 +3,24 @@ import { pool } from "../db/database.js";
 export interface UpdateUserMeParams {
   userId: number;
   fullName?: string;
-  /** undefined keeps the phone, null removes it. */
   phone?: string | null;
   profileImageUrl?: string;
 }
 
 export async function getUserProfileImageUrl(userId: number): Promise<string | null> {
-  const { rows } = await pool.query<{ profileImageUrl: string | null }>(
+  const result = await pool.query<{ profileImageUrl: string | null }>(
     `SELECT profile_image_url AS "profileImageUrl" FROM users WHERE id = $1`,
     [userId]
   );
-  return rows[0]?.profileImageUrl ?? null;
+
+  if (result.rows.length === 0) return null;
+  return result.rows[0].profileImageUrl;
 }
 
-/** Changes only the fields that were sent. Returns false when the user doesn't exist. */
 export async function updateUserMe(params: UpdateUserMeParams): Promise<boolean> {
-  const { rowCount } = await pool.query(
+  const phoneWasSent = params.phone !== undefined;
+
+  const result = await pool.query(
     `UPDATE users
      SET
        full_name = COALESCE($2, full_name),
@@ -30,8 +32,9 @@ export async function updateUserMe(params: UpdateUserMeParams): Promise<boolean>
       params.fullName ?? null,
       params.phone ?? null,
       params.profileImageUrl ?? null,
-      params.phone !== undefined,
+      phoneWasSent,
     ]
   );
-  return rowCount === 1;
+
+  return result.rowCount === 1;
 }

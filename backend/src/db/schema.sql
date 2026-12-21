@@ -5,13 +5,20 @@ CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
   full_name VARCHAR(150) NOT NULL,
-  email VARCHAR(255) NOT NULL UNIQUE,
-  password_hash TEXT NOT NULL,
   phone VARCHAR(30),
   role VARCHAR(20) NOT NULL CHECK (role IN ('Admin', 'Customer')),
   account_status VARCHAR(20) NOT NULL CHECK (account_status IN ('Pending', 'Active', 'Suspended', 'Deactivated')),
   created_at TIMESTAMPTZ DEFAULT NOW(),
   profile_image_url TEXT
+);
+
+-- Login details (email and password) live in their own table, used only to log in and reset a password.
+CREATE TABLE IF NOT EXISTS user_credentials (
+  user_id INTEGER PRIMARY KEY,
+  email VARCHAR(255) NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  password_changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT fk_user_credentials_user_id_users FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS customer_profiles (

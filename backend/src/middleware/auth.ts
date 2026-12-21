@@ -4,48 +4,66 @@ import { HttpError } from "../errors/httpError.js";
 import { BLOCKED_STATUSES } from "../types/auth.js";
 import { verifyAccessToken } from "../utils/jwt.js";
 
-function getCookieValue(cookieHeader: string | undefined, name: string): string | null {
+const SESSION_EXPIRED_MESSAGE = "Your session has expired. Please log in again.";
+
+function getCookie(req: Request, cookieName: string): string | null {
+  const cookieHeader = req.headers.cookie;
   if (!cookieHeader) return null;
-  for (const part of cookieHeader.split(";")) {
-    const idx = part.indexOf("=");
-    if (idx === -1 || part.slice(0, idx).trim() !== name) continue;
-    const rawValue = part.slice(idx + 1).trim();
+
+  const cookies = cookieHeader.split(";");
+  for (const cookie of cookies) {
+    const equalSign = cookie.indexOf("=");
+    if (equalSign === -1) continue;
+
+    const name = cookie.slice(0, equalSign).trim();
+    if (name !== cookieName) continue;
+
+    const value = cookie.slice(equalSign + 1).trim();
     try {
-      return decodeURIComponent(rawValue);
+      return decodeURIComponent(value);
     } catch {
-      return rawValue;
+      return value;
     }
   }
   return null;
 }
 
-/** The token from "Authorization: Bearer <token>", or else from the access_token cookie. */
-function extractToken(req: Request): string | null {
-  const header = req.headers.authorization;
-  if (header?.startsWith("Bearer ")) return header.slice(7).trim() || null;
-  return getCookieValue(req.headers.cookie, "access_token");
+function getLoginToken(req: Request): string | null {
+  const authorizationHeader = req.headers.authorization;
+
+  if (authorizationHeader && authorizationHeader.startsWith("Bearer ")) {
+    const token = authorizationHeader.slice("Bearer ".length).trim();
+    if (token === "") return null;
+    return token;
+  }
+
+  return getCookie(req, "access_token");
 }
 
-/**
- * Lets the request through only with a valid, unexpired token of an account
- * that still exists and isn't suspended or deactivated. Puts the user on req.user.
- * The role is read from the database, not the token, so a role change applies at once.
- */
-export async function authenticate(req: Request, _res: Response, next: NextFunction) {
-  const token = extractToken(req);
-  if (!token) throw new HttpError(401, "Please log in to continue.");
-
+function getUserIdFromToken(token: string): number {
   let userId: number;
   try {
-    userId = Number(verifyAccessToken(token).sub);
+    const payload = verifyAccessToken(token);
+    userId = Number(payload.sub);
   } catch {
-    throw new HttpError(401, "Your session has expired. Please log in again.");
-  }
-  if (!Number.isInteger(userId) || userId <= 0) {
-    throw new HttpError(401, "Your session has expired. Please log in again.");
+    throw new HttpError(401, SESSION_EXPIRED_MESSAGE);
   }
 
+  if (!Number.isInteger(userId) || userId <= 0) {
+    throw new HttpError(401, SESSION_EXPIRED_MESSAGE);
+  }
+  return userId;
+}
+
+export async function authenticate(req: Request, _res: Response, next: NextFunction) {
+  const token = getLoginToken(req);
+  if (!token) {
+    throw new HttpError(401, "Please log in to continue.");
+  }
+
+  const userId = getUserIdFromToken(token);
   const user = await findAuthUserById(userId);
+
   if (!user || BLOCKED_STATUSES.includes(user.accountStatus)) {
     throw new HttpError(401, "This account can no longer be used. Contact support.");
   }

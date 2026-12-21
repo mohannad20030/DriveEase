@@ -7,16 +7,18 @@ import type { PublicUser } from "../types/auth.js";
 import { getUserProfileImageUrl, updateUserMe } from "./userRepository.js";
 import type { UpdateMeInput } from "./userValidation.js";
 
-const AVATAR_PREFIX = "/uploads/avatars/";
+const AVATAR_URL_START = "/uploads/avatars/";
 
-/** Deletes an old profile picture, but only one this server saved. */
-async function removeAvatarFile(url: string | null) {
-  if (!url?.startsWith(AVATAR_PREFIX)) return;
-  const filename = path.basename(url);
+async function deleteAvatarFile(imageUrl: string | null | undefined) {
+  if (!imageUrl || !imageUrl.startsWith(AVATAR_URL_START)) return;
+
+  const filename = path.basename(imageUrl);
+  const filePath = path.join(UPLOAD_DIR, "avatars", filename);
+
   try {
-    await unlink(path.join(UPLOAD_DIR, "avatars", filename));
+    await unlink(filePath);
   } catch {
-    // Already gone: nothing to do.
+    return;
   }
 }
 
@@ -25,25 +27,33 @@ export async function updateCurrentUserProfile(
   input: UpdateMeInput,
   uploadedFilename?: string
 ): Promise<PublicUser> {
-  const previousImageUrl = uploadedFilename ? await getUserProfileImageUrl(userId) : null;
-  const profileImageUrl = uploadedFilename ? `${AVATAR_PREFIX}${uploadedFilename}` : undefined;
+  let oldImageUrl: string | null = null;
+  let newImageUrl: string | undefined = undefined;
 
-  const updated = await updateUserMe({
-    userId,
+  if (uploadedFilename) {
+    oldImageUrl = await getUserProfileImageUrl(userId);
+    newImageUrl = AVATAR_URL_START + uploadedFilename;
+  }
+
+  const userWasFound = await updateUserMe({
+    userId: userId,
     fullName: input.fullName,
     phone: input.phone,
-    profileImageUrl,
+    profileImageUrl: newImageUrl,
   });
 
-  if (!updated) {
-    await removeAvatarFile(profileImageUrl ?? null);
+  if (!userWasFound) {
+    await deleteAvatarFile(newImageUrl);
     throw new HttpError(404, "User not found.");
   }
-  if (profileImageUrl && previousImageUrl !== profileImageUrl) {
-    await removeAvatarFile(previousImageUrl);
+
+  if (newImageUrl && oldImageUrl !== newImageUrl) {
+    await deleteAvatarFile(oldImageUrl);
   }
 
   const user = await findPublicUserById(userId);
-  if (!user) throw new HttpError(404, "User not found.");
+  if (!user) {
+    throw new HttpError(404, "User not found.");
+  }
   return user;
 }

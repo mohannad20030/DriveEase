@@ -9,13 +9,17 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeUser, TEST_JWT_SECRET } from "./testUtils.js";
 
 vi.mock("./authRepository.js", () => ({
-  findUserByEmail: vi.fn(),
   findPublicUserById: vi.fn(),
   findAuthUserById: vi.fn(),
   createCustomerWithProfile: vi.fn(),
-  findUserForPasswordReset: vi.fn(),
   createPasswordResetToken: vi.fn(),
   consumeResetTokenAndUpdatePassword: vi.fn(),
+}));
+vi.mock("./credentialsRepository.js", () => ({
+  findLoginCredentials: vi.fn(),
+  findPasswordResetTarget: vi.fn(),
+  saveCredentials: vi.fn(),
+  updatePasswordHash: vi.fn(),
 }));
 vi.mock("../utils/mailer.js", () => ({ sendPasswordResetEmail: vi.fn() }));
 
@@ -27,25 +31,19 @@ import type { AccountStatus, PublicUser, SystemRole } from "../types/auth.js";
 import { signAccessToken, verifyAccessToken } from "../utils/jwt.js";
 import { hashPassword } from "../utils/password.js";
 import * as repository from "./authRepository.js";
+import * as credentialsRepository from "./credentialsRepository.js";
 
 const repo = vi.mocked(repository);
+const credentials = vi.mocked(credentialsRepository);
 const PASSWORD = "Secret123";
 let passwordHash: string;
 
 /** Makes the fake database hold this user, with the password "Secret123". */
 function storeUser(user: PublicUser) {
-  repo.findUserByEmail.mockResolvedValue({ ...user, passwordHash });
+  credentials.findLoginCredentials.mockResolvedValue({ id: user.id, passwordHash, accountStatus: user.accountStatus });
   repo.findPublicUserById.mockImplementation(async (id) => (id === user.id ? user : null));
   repo.findAuthUserById.mockImplementation(async (id) =>
-    id === user.id
-      ? {
-          id: user.id,
-          role: user.role,
-          accountStatus: user.accountStatus,
-          customerType: user.customerType,
-          companyId: user.companyId,
-        }
-      : null
+    id === user.id ? { id: user.id, role: user.role, accountStatus: user.accountStatus } : null
   );
 }
 
@@ -97,7 +95,7 @@ describe("POST /api/auth/login", () => {
   it("finds the account whatever capitals or spaces the email has", async () => {
     await login({ email: "  SARA@Example.com ", password: PASSWORD });
 
-    expect(repo.findUserByEmail).toHaveBeenCalledWith("sara@example.com");
+    expect(credentials.findLoginCredentials).toHaveBeenCalledWith("sara@example.com");
   });
 
   it("never sends the password hash back", async () => {
@@ -126,8 +124,16 @@ describe("POST /api/auth/login", () => {
     expect(res.headers["set-cookie"]).toBeUndefined();
   });
 
+  it("reads the profile only after the password was right", async () => {
+    await login({ email: "sara@example.com", password: "Wrong1234" });
+    expect(repo.findPublicUserById).not.toHaveBeenCalled();
+
+    await login({ email: "sara@example.com", password: PASSWORD });
+    expect(repo.findPublicUserById).toHaveBeenCalledWith(7);
+  });
+
   it("gives an unknown email the same answer as a wrong password", async () => {
-    repo.findUserByEmail.mockResolvedValue(null);
+    credentials.findLoginCredentials.mockResolvedValue(null);
 
     const res = await login({ email: "nobody@example.com", password: PASSWORD });
 
@@ -170,7 +176,7 @@ describe("POST /api/auth/login", () => {
 
     expect(res.status).toBe(400);
     expect(res.body.details[field]).toBe(message);
-    expect(repo.findUserByEmail).not.toHaveBeenCalled();
+    expect(credentials.findLoginCredentials).not.toHaveBeenCalled();
   });
 });
 
@@ -372,12 +378,6 @@ describe("role-based access", () => {
   it("puts the logged-in user on the request for the next handler", async () => {
     const res = await get("/anyone-logged-in", tokenFor(7));
 
-    expect(res.body.user).toEqual({
-      id: 7,
-      role: "Customer",
-      accountStatus: "Active",
-      customerType: "Individual",
-      companyId: null,
-    });
+    expect(res.body.user).toEqual({ id: 7, role: "Customer", accountStatus: "Active" });
   });
 });

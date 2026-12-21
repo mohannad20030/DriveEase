@@ -10,9 +10,8 @@ import {
   createCustomerWithProfile,
   createPasswordResetToken,
   findPublicUserById,
-  findUserByEmail,
-  findUserForPasswordReset,
 } from "./authRepository.js";
+import { findLoginCredentials, findPasswordResetTarget } from "./credentialsRepository.js";
 import type {
   ForgotPasswordInput,
   LoginInput,
@@ -25,42 +24,55 @@ export interface AuthResult {
   user: PublicUser;
 }
 
-const WRONG_LOGIN = "Incorrect email or password.";
-const RESET_SENT = "If an account with that email exists, a password reset link has been sent.";
+const WRONG_LOGIN_MESSAGE = "Incorrect email or password.";
+const RESET_LINK_SENT_MESSAGE = "If an account with that email exists, a password reset link has been sent.";
+const DEFAULT_RESET_LINK_MINUTES = 60;
 
-const tokenFor = (user: PublicUser) => signAccessToken({ sub: String(user.id), role: user.role });
+function createLoginToken(user: PublicUser): string {
+  return signAccessToken({ sub: String(user.id), role: user.role });
+}
 
-const hashResetToken = (rawToken: string) =>
-  crypto.createHash("sha256").update(rawToken).digest("hex");
+function hashResetToken(rawToken: string): string {
+  return crypto.createHash("sha256").update(rawToken).digest("hex");
+}
 
-/**
- * Used when the email doesn't exist, so that answer takes as long as a wrong
- * password. Otherwise the timing would tell an attacker which emails have accounts.
- */
-let dummyHash: Promise<string> | undefined;
-const getDummyHash = () => (dummyHash ??= hashPassword(crypto.randomBytes(16).toString("hex")));
+let dummyPasswordHash: Promise<string> | null = null;
+
+function getDummyPasswordHash(): Promise<string> {
+  if (dummyPasswordHash === null) {
+    const randomPassword = crypto.randomBytes(16).toString("hex");
+    dummyPasswordHash = hashPassword(randomPassword);
+  }
+  return dummyPasswordHash;
+}
+
+function getResetLinkMinutes(): number {
+  const minutes = Number(process.env.RESET_TOKEN_TTL_MINUTES);
+  if (Number.isInteger(minutes) && minutes > 0) return minutes;
+  return DEFAULT_RESET_LINK_MINUTES;
+}
+
+function getFrontendUrl(): string {
+  let url = process.env.FRONTEND_URL ?? "http://localhost:5173";
+  while (url.endsWith("/")) {
+    url = url.slice(0, -1);
+  }
+  return url;
+}
 
 export async function registerUser(input: RegisterInput): Promise<AuthResult> {
-  if (await findUserByEmail(input.email)) {
-    throw new HttpError(409, "An account with this email already exists.", {
-      email: "This email is already registered.",
-    });
-  }
+  const passwordHash = await hashPassword(input.password);
 
-  let userId: number;
+  let user: PublicUser;
   try {
-    userId = await createCustomerWithProfile({
-      ...input,
-      passwordHash: await hashPassword(input.password),
-    });
+    user = await createCustomerWithProfile({ ...input, passwordHash });
   } catch (error) {
     if (isUniqueViolation(error, "companies_registration_number_key")) {
       throw new HttpError(409, "A company with this registration number already exists.", {
         registrationNumber: "This registration number is already registered.",
       });
     }
-    // Someone registered the same email at the same moment.
-    if (isUniqueViolation(error)) {
+    if (isUniqueViolation(error, "user_credentials_email_key")) {
       throw new HttpError(409, "An account with this email already exists.", {
         email: "This email is already registered.",
       });
@@ -68,65 +80,90 @@ export async function registerUser(input: RegisterInput): Promise<AuthResult> {
     throw error;
   }
 
-  const user = await findPublicUserById(userId);
-  if (!user) throw new Error(`User ${userId} was not found right after being created.`);
-  return { token: tokenFor(user), user };
+  const token = createLoginToken(user);
+  return { token, user };
 }
 
-export async function loginUser({ email, password }: LoginInput): Promise<AuthResult> {
-  const row = await findUserByEmail(email);
-  const passwordIsRight = await verifyPassword(row?.passwordHash ?? (await getDummyHash()), password);
-  if (!row || !passwordIsRight) throw new HttpError(401, WRONG_LOGIN);
+export async function loginUser(input: LoginInput): Promise<AuthResult> {
+  const credentials = await findLoginCredentials(input.email);
 
-  // Only said after the right password, so it doesn't reveal anything to strangers.
-  if (BLOCKED_STATUSES.includes(row.accountStatus)) {
-    throw new HttpError(403, `This account is ${row.accountStatus.toLowerCase()}. Contact support.`);
+  let passwordIsCorrect: boolean;
+  if (credentials) {
+    passwordIsCorrect = await verifyPassword(credentials.passwordHash, input.password);
+  } else {
+    await verifyPassword(await getDummyPasswordHash(), input.password);
+    passwordIsCorrect = false;
   }
 
-  const { passwordHash: _hash, ...user } = row;
-  void _hash;
-  return { token: tokenFor(user), user };
+  if (!credentials || !passwordIsCorrect) {
+    throw new HttpError(401, WRONG_LOGIN_MESSAGE);
+  }
+
+  if (BLOCKED_STATUSES.includes(credentials.accountStatus)) {
+    const status = credentials.accountStatus.toLowerCase();
+    throw new HttpError(403, `This account is ${status}. Contact support.`);
+  }
+
+  const user = await findPublicUserById(credentials.id);
+  if (!user) {
+    throw new HttpError(401, WRONG_LOGIN_MESSAGE);
+  }
+
+  const token = createLoginToken(user);
+  return { token, user };
 }
 
 export async function getCurrentUser(userId: number): Promise<PublicUser> {
   const user = await findPublicUserById(userId);
-  if (!user) throw new HttpError(404, "User not found.");
+  if (!user) {
+    throw new HttpError(404, "User not found.");
+  }
   return user;
 }
 
-export async function requestPasswordReset({ email }: ForgotPasswordInput) {
-  const user = await findUserForPasswordReset(email);
-  // The same answer whether or not the email exists, so nobody can test which emails have accounts.
-  if (!user || user.accountStatus === "Deactivated") return { message: RESET_SENT };
+export async function requestPasswordReset(input: ForgotPasswordInput) {
+  const user = await findPasswordResetTarget(input.email);
 
-  const configuredTtl = Number(process.env.RESET_TOKEN_TTL_MINUTES);
-  const ttlMinutes = Number.isInteger(configuredTtl) && configuredTtl > 0 ? configuredTtl : 60;
+  if (!user || user.accountStatus === "Deactivated") {
+    return { message: RESET_LINK_SENT_MESSAGE };
+  }
+
+  const minutes = getResetLinkMinutes();
   const rawToken = crypto.randomBytes(32).toString("hex");
 
-  // Only the hash is stored, so a leaked database can't be used to reset passwords.
-  await createPasswordResetToken({ userId: user.id, tokenHash: hashResetToken(rawToken), ttlMinutes });
+  await createPasswordResetToken({
+    userId: user.id,
+    tokenHash: hashResetToken(rawToken),
+    ttlMinutes: minutes,
+  });
 
-  const frontendUrl = (process.env.FRONTEND_URL ?? "http://localhost:5173").replace(/\/+$/, "");
+  const resetUrl = `${getFrontendUrl()}/reset-password?token=${encodeURIComponent(rawToken)}`;
+
   try {
     await sendPasswordResetEmail({
       to: user.email,
       fullName: user.fullName,
-      resetUrl: `${frontendUrl}/reset-password?token=${encodeURIComponent(rawToken)}`,
-      expiresInMinutes: ttlMinutes,
+      resetUrl: resetUrl,
+      expiresInMinutes: minutes,
     });
   } catch (error) {
     console.error("Failed to send password reset email:", error);
   }
 
-  return { message: RESET_SENT };
+  return { message: RESET_LINK_SENT_MESSAGE };
 }
 
-export async function resetPasswordWithToken({ token, newPassword }: ResetPasswordInput) {
-  const updatedUserId = await consumeResetTokenAndUpdatePassword({
-    tokenHash: hashResetToken(token),
-    newPasswordHash: await hashPassword(newPassword),
+export async function resetPasswordWithToken(input: ResetPasswordInput) {
+  const newPasswordHash = await hashPassword(input.newPassword);
+
+  const userId = await consumeResetTokenAndUpdatePassword({
+    tokenHash: hashResetToken(input.token),
+    newPasswordHash: newPasswordHash,
   });
-  if (!updatedUserId) throw new HttpError(400, "Reset token is invalid or has expired.");
+
+  if (userId === null) {
+    throw new HttpError(400, "Reset token is invalid or has expired.");
+  }
 
   return { message: "Password has been reset successfully." };
 }

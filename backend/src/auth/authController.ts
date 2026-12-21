@@ -25,23 +25,26 @@ const cookieOptions: CookieOptions = {
   path: "/",
 };
 
-/**
- * The token is sent two ways: in the JSON (the website keeps it and sends it as
- * "Authorization: Bearer ...") and as an httpOnly cookie, which lives exactly as long as the token.
- */
-function setTokenCookie(res: Response, token: string) {
-  res.cookie(ACCESS_TOKEN_COOKIE, token, { ...cookieOptions, maxAge: msUntilExpiry(token) });
+function setLoginCookie(res: Response, token: string) {
+  res.cookie(ACCESS_TOKEN_COOKIE, token, {
+    ...cookieOptions,
+    maxAge: msUntilExpiry(token),
+  });
 }
 
 export async function register(req: Request, res: Response) {
-  const result = await registerUser(validate(registerSchema, req.body));
-  setTokenCookie(res, result.token);
+  const input = validate(registerSchema, req.body);
+  const result = await registerUser(input);
+
+  setLoginCookie(res, result.token);
   return res.status(201).json(result);
 }
 
 export async function login(req: Request, res: Response) {
-  const result = await loginUser(validate(loginSchema, req.body));
-  setTokenCookie(res, result.token);
+  const input = validate(loginSchema, req.body);
+  const result = await loginUser(input);
+
+  setLoginCookie(res, result.token);
   return res.status(200).json(result);
 }
 
@@ -50,16 +53,25 @@ export function logout(_req: Request, res: Response) {
   return res.status(200).json({ message: "Logged out successfully." });
 }
 
-/** The logged-in user, so the website can stay logged in after a page refresh. */
 export async function me(req: Request, res: Response) {
-  if (!req.user) throw new HttpError(401, "Please log in to continue.");
-  return res.status(200).json(await getCurrentUser(req.user.id));
+  if (!req.user) {
+    throw new HttpError(401, "Please log in to continue.");
+  }
+
+  const user = await getCurrentUser(req.user.id);
+  return res.status(200).json(user);
 }
 
 export async function forgotPassword(req: Request, res: Response) {
-  return res.status(200).json(await requestPasswordReset(validate(forgotPasswordSchema, req.body)));
+  const input = validate(forgotPasswordSchema, req.body);
+  const result = await requestPasswordReset(input);
+
+  return res.status(200).json(result);
 }
 
 export async function resetPassword(req: Request, res: Response) {
-  return res.status(200).json(await resetPasswordWithToken(validate(resetPasswordSchema, req.body)));
+  const input = validate(resetPasswordSchema, req.body);
+  const result = await resetPasswordWithToken(input);
+
+  return res.status(200).json(result);
 }
