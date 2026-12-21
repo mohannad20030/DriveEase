@@ -10,44 +10,57 @@ import {
 } from './featureRepository.js'
 import type { FeatureInput } from './featureValidation.js'
 
-const NOT_FOUND = 'Feature not found.'
-const duplicateName = () =>
-  new HttpError(409, 'A feature with this name already exists.', { name: 'A feature with this name already exists.' })
+const FEATURE_NOT_FOUND_MESSAGE = 'Feature not found.'
+const DUPLICATE_NAME_MESSAGE = 'A feature with this name already exists.'
+
+function duplicateNameError(): HttpError {
+  return new HttpError(409, DUPLICATE_NAME_MESSAGE, { name: DUPLICATE_NAME_MESSAGE })
+}
 
 export function listFeatures(): Promise<Feature[]> {
   return findAllFeatures()
 }
 
-/** Names must be unique, ignoring capital letters ("SUV" and "suv" are the same). */
-async function assertNameIsFree(name: string, exceptId?: number): Promise<void> {
-  const existing = await findFeatureByName(name)
-  if (existing && existing.id !== exceptId) throw duplicateName()
+async function checkNameIsFree(name: string, featureIdToIgnore?: number): Promise<void> {
+  const featureWithSameName = await findFeatureByName(name)
+
+  if (featureWithSameName && featureWithSameName.id !== featureIdToIgnore) {
+    throw duplicateNameError()
+  }
 }
 
 export async function createFeature(input: FeatureInput): Promise<Feature> {
-  await assertNameIsFree(input.name)
+  await checkNameIsFree(input.name)
+
   try {
     return await insertFeature(input)
   } catch (error) {
-    // Someone else saved the same name at the same moment.
-    if (isUniqueViolation(error)) throw duplicateName()
+    if (isUniqueViolation(error)) throw duplicateNameError()
     throw error
   }
 }
 
 export async function updateFeature(id: number, input: FeatureInput): Promise<Feature> {
-  await assertNameIsFree(input.name, id)
+  await checkNameIsFree(input.name, id)
+
+  let feature: Feature | null
   try {
-    const feature = await updateFeatureById(id, input)
-    if (!feature) throw new HttpError(404, NOT_FOUND)
-    return feature
+    feature = await updateFeatureById(id, input)
   } catch (error) {
-    if (isUniqueViolation(error)) throw duplicateName()
+    if (isUniqueViolation(error)) throw duplicateNameError()
     throw error
   }
+
+  if (!feature) {
+    throw new HttpError(404, FEATURE_NOT_FOUND_MESSAGE)
+  }
+  return feature
 }
 
-/** Deleting a feature also removes it from every car that had it. */
 export async function deleteFeature(id: number): Promise<void> {
-  if (!(await deleteFeatureById(id))) throw new HttpError(404, NOT_FOUND)
+  const wasDeleted = await deleteFeatureById(id)
+
+  if (!wasDeleted) {
+    throw new HttpError(404, FEATURE_NOT_FOUND_MESSAGE)
+  }
 }

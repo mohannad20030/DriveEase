@@ -191,8 +191,11 @@ async function main(): Promise<void> {
          (SELECT COUNT(*) FROM cars) AS cars,
          (SELECT COUNT(*) FROM cars WHERE car_status = 'Active') AS active,
          (SELECT COUNT(*) FROM car_images) AS images,
-         (SELECT COUNT(*) FROM cars c
-           WHERE NOT EXISTS (SELECT 1 FROM car_images i WHERE i.car_id = c.id AND i.is_primary)) AS "withoutMainImage"`,
+         (SELECT COUNT(*) FROM cars
+           WHERE NOT EXISTS (
+             SELECT 1 FROM car_images
+             WHERE car_images.car_id = cars.id AND car_images.is_primary
+           )) AS "withoutMainImage"`,
     )
     const summary = rows[0]
     console.log(
