@@ -1,0 +1,83 @@
+import type { Request, Response } from 'express'
+import { HttpError } from '../errors/httpError.js'
+import { validate } from '../middleware/validate.js'
+import { isAdminUser } from '../middleware/authorize.js'
+import {
+  checkCarAvailability,
+  createCar,
+  deleteCar,
+  getCarForAdmin,
+  getVisibleCar,
+  listActiveCars,
+  listCarsForAdmin,
+  updateCar,
+} from './carService.js'
+import {
+  adminListCarsQuerySchema,
+  carAvailabilityQuerySchema,
+  carIdParamsSchema,
+  carInputSchema,
+  listCarsQuerySchema,
+} from './carValidation.js'
+
+export async function listCars(req: Request, res: Response) {
+  if (isAdminUser(req)) {
+    const adminQuery = validate(adminListCarsQuerySchema, req.query)
+    const result = await listCarsForAdmin(adminQuery)
+    return res.json(result)
+  }
+
+  const query = validate(listCarsQuerySchema, req.query)
+  const result = await listActiveCars(query)
+  return res.json(result)
+}
+
+export async function getCar(req: Request, res: Response) {
+  const { id } = validate(carIdParamsSchema, req.params)
+
+  if (isAdminUser(req)) {
+    const car = await getCarForAdmin(id)
+    return res.json(car)
+  }
+
+  const car = await getVisibleCar(id)
+  return res.json(car)
+}
+
+export async function postCar(req: Request, res: Response) {
+  const input = validate(carInputSchema, req.body)
+  const car = await createCar(input)
+  return res.status(201).json(car)
+}
+
+export async function putCar(req: Request, res: Response) {
+  const { id } = validate(carIdParamsSchema, req.params)
+  const input = validate(carInputSchema, req.body)
+  const car = await updateCar(id, input)
+  return res.json(car)
+}
+
+export async function removeCar(req: Request, res: Response) {
+  const { id } = validate(carIdParamsSchema, req.params)
+  await deleteCar(id)
+  return res.status(204).end()
+}
+
+export async function uploadCarImage(req: Request, res: Response) {
+  if (!req.file) {
+    throw new HttpError(400, 'Choose a photo to upload.', { image: 'Choose a photo to upload.' })
+  }
+
+  const serverAddress = `${req.protocol}://${req.get('host')}`
+  const imageUrl = `${serverAddress}/uploads/cars/${req.file.filename}`
+  return res.status(201).json({ imageUrl })
+}
+
+export async function getCarAvailability(req: Request, res: Response) {
+  const { id } = validate(carIdParamsSchema, req.params)
+  const query = validate(carAvailabilityQuerySchema, req.query)
+
+  const result = await checkCarAvailability(id, query)
+
+  return res.json(result)
+}

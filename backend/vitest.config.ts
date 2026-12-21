@@ -1,0 +1,9 @@
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+  test: {
+    // The database test files share one test database and each empties it first,
+    // so they must run one after another, not at the same time.
+    fileParallelism: false,
+  },
+})

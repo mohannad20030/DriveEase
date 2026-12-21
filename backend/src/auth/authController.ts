@@ -1,0 +1,77 @@
+import type { CookieOptions, Request, Response } from "express";
+import { HttpError } from "../errors/httpError.js";
+import { validate } from "../middleware/validate.js";
+import { msUntilExpiry } from "../utils/jwt.js";
+import {
+  getCurrentUser,
+  loginUser,
+  registerUser,
+  requestPasswordReset,
+  resetPasswordWithToken,
+} from "./authService.js";
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from "./authValidation.js";
+
+export const ACCESS_TOKEN_COOKIE = "access_token";
+
+const cookieOptions: CookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax",
+  path: "/",
+};
+
+function setLoginCookie(res: Response, token: string) {
+  res.cookie(ACCESS_TOKEN_COOKIE, token, {
+    ...cookieOptions,
+    maxAge: msUntilExpiry(token),
+  });
+}
+
+export async function register(req: Request, res: Response) {
+  const input = validate(registerSchema, req.body);
+  const result = await registerUser(input);
+
+  setLoginCookie(res, result.token);
+  return res.status(201).json(result);
+}
+
+export async function login(req: Request, res: Response) {
+  const input = validate(loginSchema, req.body);
+  const result = await loginUser(input);
+
+  setLoginCookie(res, result.token);
+  return res.status(200).json(result);
+}
+
+export function logout(_req: Request, res: Response) {
+  res.clearCookie(ACCESS_TOKEN_COOKIE, cookieOptions);
+  return res.status(200).json({ message: "Logged out successfully." });
+}
+
+export async function getMe(req: Request, res: Response) {
+  if (!req.user) {
+    throw new HttpError(401, "Please log in to continue.");
+  }
+
+  const user = await getCurrentUser(req.user.id);
+  return res.status(200).json(user);
+}
+
+export async function forgotPassword(req: Request, res: Response) {
+  const input = validate(forgotPasswordSchema, req.body);
+  const result = await requestPasswordReset(input);
+
+  return res.status(200).json(result);
+}
+
+export async function resetPassword(req: Request, res: Response) {
+  const input = validate(resetPasswordSchema, req.body);
+  const result = await resetPasswordWithToken(input);
+
+  return res.status(200).json(result);
+}

@@ -1,14 +1,24 @@
 Begin;
+-- pg_trgm: lets PostgreSQL search for text anywhere inside a value quickly (used by the car search)
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
 CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
   full_name VARCHAR(150) NOT NULL,
-  email VARCHAR(255) NOT NULL UNIQUE,
-  password_hash TEXT NOT NULL,
   phone VARCHAR(30),
   role VARCHAR(20) NOT NULL CHECK (role IN ('Admin', 'Customer')),
   account_status VARCHAR(20) NOT NULL CHECK (account_status IN ('Pending', 'Active', 'Suspended', 'Deactivated')),
   created_at TIMESTAMPTZ DEFAULT NOW(),
   profile_image_url TEXT
+);
+
+-- Login details (email and password) live in their own table, used only to log in and reset a password.
+CREATE TABLE IF NOT EXISTS user_credentials (
+  user_id INTEGER PRIMARY KEY,
+  email VARCHAR(255) NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  password_changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT fk_user_credentials_user_id_users FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS customer_profiles (
@@ -231,6 +241,19 @@ CREATE TABLE IF NOT EXISTS activity_logs (
   CONSTRAINT fk_activity_logs_user_id_users FOREIGN KEY (user_id) REFERENCES users (id)
 );
 
+-- Password reset links (SCRUM-45). Only a SHA-256 hash of each token is stored.
+-- A token works once (used_at) and only until expires_at.
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  CONSTRAINT fk_password_reset_tokens_user_id_users FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_user_id ON password_reset_tokens (user_id);
+
 -- Indexes on foreign-key columns (PostgreSQL does not create these automatically)
 CREATE INDEX IF NOT EXISTS idx_company_members_user_id ON company_members (user_id);
 CREATE INDEX IF NOT EXISTS idx_cars_category_id ON cars (category_id);
@@ -252,4 +275,16 @@ CREATE INDEX IF NOT EXISTS idx_verification_reviews_document_id ON verification_
 CREATE INDEX IF NOT EXISTS idx_verification_reviews_company_document_id ON verification_reviews (company_document_id);
 CREATE INDEX IF NOT EXISTS idx_verification_reviews_admin_id ON verification_reviews (admin_id);
 CREATE INDEX IF NOT EXISTS idx_activity_logs_user_id ON activity_logs (user_id);
+
+-- Indexes for searching, filtering and sorting cars (SCRUM-53)
+CREATE INDEX IF NOT EXISTS idx_cars_car_status ON cars (car_status);
+CREATE INDEX IF NOT EXISTS idx_cars_daily_price ON cars (daily_price);
+CREATE INDEX IF NOT EXISTS idx_cars_transmission ON cars (transmission);
+CREATE INDEX IF NOT EXISTS idx_cars_fuel_type ON cars (fuel_type);
+CREATE INDEX IF NOT EXISTS idx_cars_seats ON cars (seats);
+CREATE INDEX IF NOT EXISTS idx_cars_brand_model ON cars (brand, model);
+-- Search by name anywhere in "brand model" (e.g. 'm4' or 'bmw m4'). To use it, queries must
+-- search exactly (brand || ' ' || model), for example: (brand || ' ' || model) ILIKE '%m4%'
+CREATE INDEX IF NOT EXISTS idx_cars_name_trgm ON cars USING gin ((brand || ' ' || model) gin_trgm_ops);
+
 Commit;
