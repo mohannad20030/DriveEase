@@ -109,7 +109,7 @@ export async function resetPassword(input: ResetPasswordInput): Promise<MessageR
       if (!token) {
         throw new ApiError(400, 'Reset token is invalid or has expired.')
       }
-      const target = currentUser() ?? db().users[0]
+      const target = currentUser(false) ?? db().users[0]
       if (target) {
         target.password = input.newPassword
         log(target.id, 'Reset password', 'users', target.id)
