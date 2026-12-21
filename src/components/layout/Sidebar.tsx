@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
+import { fileUrl } from '../../api/client'
 import type { User } from '../../types/user'
 
 export interface SidebarLink {
@@ -40,7 +41,7 @@ export default function Sidebar({ user, subtitle, groups }: SidebarProps) {
     <aside className={`sidebar ${open ? 'open' : ''}`}>
       <div className="sidebar-user">
         <span className="avatar">
-          {user.profileImageUrl ? <img src={user.profileImageUrl} alt="" /> : initials(user.fullName)}
+          {user.profileImageUrl ? <img src={fileUrl(user.profileImageUrl) ?? ''} alt="" /> : initials(user.fullName)}
         </span>
         <div>
           <strong>{user.fullName}</strong>
