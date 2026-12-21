@@ -1,4 +1,7 @@
 Begin;
+-- pg_trgm: lets PostgreSQL search for text anywhere inside a value quickly (used by the car search)
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
 CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
   full_name VARCHAR(150) NOT NULL,
@@ -265,4 +268,16 @@ CREATE INDEX IF NOT EXISTS idx_verification_reviews_document_id ON verification_
 CREATE INDEX IF NOT EXISTS idx_verification_reviews_company_document_id ON verification_reviews (company_document_id);
 CREATE INDEX IF NOT EXISTS idx_verification_reviews_admin_id ON verification_reviews (admin_id);
 CREATE INDEX IF NOT EXISTS idx_activity_logs_user_id ON activity_logs (user_id);
+
+-- Indexes for searching, filtering and sorting cars (SCRUM-53)
+CREATE INDEX IF NOT EXISTS idx_cars_car_status ON cars (car_status);
+CREATE INDEX IF NOT EXISTS idx_cars_daily_price ON cars (daily_price);
+CREATE INDEX IF NOT EXISTS idx_cars_transmission ON cars (transmission);
+CREATE INDEX IF NOT EXISTS idx_cars_fuel_type ON cars (fuel_type);
+CREATE INDEX IF NOT EXISTS idx_cars_seats ON cars (seats);
+CREATE INDEX IF NOT EXISTS idx_cars_brand_model ON cars (brand, model);
+-- Search by name anywhere in "brand model" (e.g. 'm4' or 'bmw m4'). To use it, queries must
+-- search exactly (brand || ' ' || model), for example: (brand || ' ' || model) ILIKE '%m4%'
+CREATE INDEX IF NOT EXISTS idx_cars_name_trgm ON cars USING gin ((brand || ' ' || model) gin_trgm_ops);
+
 Commit;
