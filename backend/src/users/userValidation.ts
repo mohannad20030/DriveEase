@@ -21,3 +21,20 @@ export const updateMeSchema = z.object({
 });
 
 export type UpdateMeInput = z.output<typeof updateMeSchema>;
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z
+      .string({ error: "Enter your current password." })
+      .min(1, "Enter your current password."),
+    newPassword: z
+      .string({ error: "Enter a new password." })
+      .min(8, "Password must be at least 8 characters.")
+      .max(128, "Password can be at most 128 characters."),
+  })
+  .refine((input) => input.newPassword !== input.currentPassword, {
+    path: ["newPassword"],
+    message: "Choose a password that is different from your current one.",
+  });
+
+export type ChangePasswordInput = z.output<typeof changePasswordSchema>;

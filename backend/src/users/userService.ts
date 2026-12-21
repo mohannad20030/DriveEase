@@ -1,11 +1,13 @@
 import { unlink } from "node:fs/promises";
 import path from "node:path";
 import { findPublicUserById } from "../auth/authRepository.js";
+import { changePasswordHash, findPasswordHashByUserId } from "../auth/credentialsRepository.js";
 import { HttpError } from "../errors/httpError.js";
 import { UPLOAD_DIR } from "../middleware/upload.js";
 import type { PublicUser } from "../types/auth.js";
+import { hashPassword, verifyPassword } from "../utils/password.js";
 import { getUserProfileImageUrl, updateUserMe } from "./userRepository.js";
-import type { UpdateMeInput } from "./userValidation.js";
+import type { ChangePasswordInput, UpdateMeInput } from "./userValidation.js";
 
 const AVATAR_URL_START = "/uploads/avatars/";
 
@@ -56,4 +58,23 @@ export async function updateCurrentUserProfile(
     throw new HttpError(404, "User not found.");
   }
   return user;
+}
+
+const WRONG_CURRENT_PASSWORD_MESSAGE = "Your current password is incorrect.";
+
+export async function changeMyPassword(userId: number, input: ChangePasswordInput): Promise<void> {
+  const savedPasswordHash = await findPasswordHashByUserId(userId);
+  if (!savedPasswordHash) {
+    throw new HttpError(404, "User not found.");
+  }
+
+  const currentPasswordIsCorrect = await verifyPassword(savedPasswordHash, input.currentPassword);
+  if (!currentPasswordIsCorrect) {
+    throw new HttpError(400, WRONG_CURRENT_PASSWORD_MESSAGE, {
+      currentPassword: WRONG_CURRENT_PASSWORD_MESSAGE,
+    });
+  }
+
+  const newPasswordHash = await hashPassword(input.newPassword);
+  await changePasswordHash(userId, newPasswordHash);
 }
