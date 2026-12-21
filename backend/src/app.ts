@@ -4,6 +4,8 @@ import express, { type Express } from 'express'
 import helmet from 'helmet'
 import authRoutes from './auth/authRoutes.js'
 import { carRoutes } from './cars/carRoutes.js'
+import { categoryRoutes } from './categories/categoryRoutes.js'
+import { featureRoutes } from './features/featureRoutes.js'
 import userRoutes from './users/userRoutes.js'
 import { errorHandler } from './middleware/errorHandler.js'
 import { UPLOAD_DIR } from './middleware/upload.js'
@@ -32,6 +34,18 @@ app.get('/health', (_req, res) => {
 app.use('/api/auth', authRoutes)
 app.use('/api/users', userRoutes)
 app.use('/api/cars', carRoutes)
+app.use('/api/categories', categoryRoutes)
+app.use('/api/features', featureRoutes)
+
+// Uploaded photos. The website runs on another port, so allow it to show them.
+app.use(
+  '/uploads',
+  (_req, res, next) => {
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
+    next()
+  },
+  express.static(UPLOAD_DIR, { fallthrough: false, index: false, dotfiles: 'deny' }),
+)
 
 // Uploaded photos. The website runs on another port, so allow it to show them.
 app.use(
