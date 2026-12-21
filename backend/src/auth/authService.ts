@@ -1,229 +1,132 @@
-import crypto from "crypto";
-import nodemailer from "nodemailer";
+import crypto from "node:crypto";
+import { HttpError } from "../errors/httpError.js";
+import { isUniqueViolation } from "../utils/databaseErrors.js";
+import { signAccessToken } from "../utils/jwt.js";
+import { sendPasswordResetEmail } from "../utils/mailer.js";
+import { hashPassword, verifyPassword } from "../utils/password.js";
+import { BLOCKED_STATUSES, type PublicUser } from "../types/auth.js";
 import {
   consumeResetTokenAndUpdatePassword,
   createCustomerWithProfile,
   createPasswordResetToken,
+  findPublicUserById,
   findUserByEmail,
   findUserForPasswordReset,
 } from "./authRepository.js";
-import {
+import type {
   ForgotPasswordInput,
   LoginInput,
   RegisterInput,
   ResetPasswordInput,
 } from "./authValidation.js";
-import { hashPassword, verifyPassword } from "../utils/password.js";
-import { signAccessToken } from "../utils/jwt.js";
 
-function getPgCode(err: unknown): string | undefined {
-  if (typeof err === "object" && err !== null && "code" in err) {
-    return String((err as { code?: unknown }).code);
-  }
-  return undefined;
+export interface AuthResult {
+  token: string;
+  user: PublicUser;
 }
 
-function hashResetToken(rawToken: string): string {
-  return crypto.createHash("sha256").update(rawToken).digest("hex");
-}
+const WRONG_LOGIN = "Incorrect email or password.";
+const RESET_SENT = "If an account with that email exists, a password reset link has been sent.";
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
+const tokenFor = (user: PublicUser) => signAccessToken({ sub: String(user.id), role: user.role });
 
-function createMailerTransport() {
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: process.env.SMTP_SECURE === "true",
-    auth:
-      process.env.SMTP_USER && process.env.SMTP_PASS
-        ? {
-            user: process.env.SMTP_USER,
-            pass: process.env.SMTP_PASS,
-          }
-        : undefined,
-  });
-}
+const hashResetToken = (rawToken: string) =>
+  crypto.createHash("sha256").update(rawToken).digest("hex");
 
-async function sendPasswordResetEmail(params: {
-  to: string;
-  fullName: string;
-  resetUrl: string;
-  expiresInMinutes: number;
-}): Promise<void> {
-  const transporter = createMailerTransport();
+/**
+ * Used when the email doesn't exist, so that answer takes as long as a wrong
+ * password. Otherwise the timing would tell an attacker which emails have accounts.
+ */
+let dummyHash: Promise<string> | undefined;
+const getDummyHash = () => (dummyHash ??= hashPassword(crypto.randomBytes(16).toString("hex")));
 
-  await transporter.sendMail({
-    from: process.env.MAIL_FROM || "no-reply@example.com",
-    to: params.to,
-    subject: "Reset your password",
-    text: [
-      `Hi ${params.fullName},`,
-      "",
-      "We received a request to reset your password.",
-      `Open this link to set a new password (expires in ${params.expiresInMinutes} minutes):`,
-      params.resetUrl,
-      "",
-      "If you did not request this, you can safely ignore this email.",
-    ].join("\n"),
-    html: `
-      <p>Hi ${escapeHtml(params.fullName)},</p>
-      <p>We received a request to reset your password.</p>
-      <p><a href="${escapeHtml(params.resetUrl)}">Reset Password</a></p>
-      <p>This link expires in ${params.expiresInMinutes} minutes. If you didn't request this, ignore this email.</p>
-    `,
-  });
-}
-
-export async function registerUser(input: RegisterInput) {
-  const existing = await findUserByEmail(input.email);
-  if (existing) {
-    const err = new Error("Email is already registered") as Error & {
-      status?: number;
-    };
-    err.status = 409;
-    throw err;
-  }
-
-  const passwordHash = await hashPassword(input.password);
-
-  let user;
-  try {
-    user = await createCustomerWithProfile({
-      fullName: input.fullName,
-      email: input.email,
-      passwordHash,
-      phone: input.phone,
-      customerType: input.customerType,
-      companyName: input.companyName,
-      registrationNumber: input.registrationNumber,
-      address: input.address,
-      contactEmail: input.contactEmail,
-      contactPhone: input.contactPhone,
+export async function registerUser(input: RegisterInput): Promise<AuthResult> {
+  if (await findUserByEmail(input.email)) {
+    throw new HttpError(409, "An account with this email already exists.", {
+      email: "This email is already registered.",
     });
-  } catch (err) {
-    if (getPgCode(err) === "23505") {
-      const conflict = new Error(
-        "Email or registration number already exists"
-      ) as Error & { status?: number };
-      conflict.status = 409;
-      throw conflict;
-    }
-    throw err;
   }
 
-  const accessToken = signAccessToken({
-    sub: String(user.id),
-    role: user.role,
-  });
+  let userId: number;
+  try {
+    userId = await createCustomerWithProfile({
+      ...input,
+      passwordHash: await hashPassword(input.password),
+    });
+  } catch (error) {
+    if (isUniqueViolation(error, "companies_registration_number_key")) {
+      throw new HttpError(409, "A company with this registration number already exists.", {
+        registrationNumber: "This registration number is already registered.",
+      });
+    }
+    // Someone registered the same email at the same moment.
+    if (isUniqueViolation(error)) {
+      throw new HttpError(409, "An account with this email already exists.", {
+        email: "This email is already registered.",
+      });
+    }
+    throw error;
+  }
 
-  return { accessToken, user };
+  const user = await findPublicUserById(userId);
+  if (!user) throw new Error(`User ${userId} was not found right after being created.`);
+  return { token: tokenFor(user), user };
 }
 
-export async function loginUser({ email, password }: LoginInput) {
-  const user = await findUserByEmail(email);
+export async function loginUser({ email, password }: LoginInput): Promise<AuthResult> {
+  const row = await findUserByEmail(email);
+  const passwordIsRight = await verifyPassword(row?.passwordHash ?? (await getDummyHash()), password);
+  if (!row || !passwordIsRight) throw new HttpError(401, WRONG_LOGIN);
 
-  if (!user || user.accountStatus.toLowerCase() !== "active") {
-    const err = new Error("Invalid email or password") as Error & {
-      status?: number;
-    };
-    err.status = 401;
-    throw err;
+  // Only said after the right password, so it doesn't reveal anything to strangers.
+  if (BLOCKED_STATUSES.includes(row.accountStatus)) {
+    throw new HttpError(403, `This account is ${row.accountStatus.toLowerCase()}. Contact support.`);
   }
 
-  const isValid = await verifyPassword(user.passwordHash, password);
-  if (!isValid) {
-    const err = new Error("Invalid email or password") as Error & {
-      status?: number;
-    };
-    err.status = 401;
-    throw err;
-  }
+  const { passwordHash: _hash, ...user } = row;
+  void _hash;
+  return { token: tokenFor(user), user };
+}
 
-  const accessToken = signAccessToken({
-    sub: String(user.id),
-    role: user.role,
-  });
-
-  return {
-    accessToken,
-    user: {
-      id: user.id,
-      fullName: user.fullName,
-      email: user.email,
-      role: user.role,
-      accountStatus: user.accountStatus,
-      profileImageUrl: user.profileImageUrl,
-      customerType: user.customerType,
-      companyId: user.companyId,
-    },
-  };
+export async function getCurrentUser(userId: number): Promise<PublicUser> {
+  const user = await findPublicUserById(userId);
+  if (!user) throw new HttpError(404, "User not found.");
+  return user;
 }
 
 export async function requestPasswordReset({ email }: ForgotPasswordInput) {
-  const genericMessage =
-    "If an account with that email exists, a password reset link has been sent.";
-
   const user = await findUserForPasswordReset(email);
-  if (!user || user.accountStatus.toLowerCase() === "deactivated") {
-    return { message: genericMessage };
-  }
+  // The same answer whether or not the email exists, so nobody can test which emails have accounts.
+  if (!user || user.accountStatus === "Deactivated") return { message: RESET_SENT };
 
-  const ttlMinutes = Number(process.env.RESET_TOKEN_TTL_MINUTES || 60);
+  const configuredTtl = Number(process.env.RESET_TOKEN_TTL_MINUTES);
+  const ttlMinutes = Number.isInteger(configuredTtl) && configuredTtl > 0 ? configuredTtl : 60;
   const rawToken = crypto.randomBytes(32).toString("hex");
-  const tokenHash = hashResetToken(rawToken);
 
-  await createPasswordResetToken({
-    userId: user.id,
-    tokenHash,
-    ttlMinutes,
-  });
+  // Only the hash is stored, so a leaked database can't be used to reset passwords.
+  await createPasswordResetToken({ userId: user.id, tokenHash: hashResetToken(rawToken), ttlMinutes });
 
-  const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(
-    /\/+$/,
-    ""
-  );
-  const resetUrl = `${frontendUrl}/reset-password?token=${encodeURIComponent(rawToken)}`;
-
+  const frontendUrl = (process.env.FRONTEND_URL ?? "http://localhost:5173").replace(/\/+$/, "");
   try {
     await sendPasswordResetEmail({
       to: user.email,
       fullName: user.fullName,
-      resetUrl,
+      resetUrl: `${frontendUrl}/reset-password?token=${encodeURIComponent(rawToken)}`,
       expiresInMinutes: ttlMinutes,
     });
-  } catch (err) {
-    console.error("Failed to send password reset email:", err);
+  } catch (error) {
+    console.error("Failed to send password reset email:", error);
   }
 
-  return { message: genericMessage };
+  return { message: RESET_SENT };
 }
 
-export async function resetPasswordWithToken({
-  token,
-  newPassword,
-}: ResetPasswordInput) {
-  const tokenHash = hashResetToken(token);
-  const newPasswordHash = await hashPassword(newPassword);
-
+export async function resetPasswordWithToken({ token, newPassword }: ResetPasswordInput) {
   const updatedUserId = await consumeResetTokenAndUpdatePassword({
-    tokenHash,
-    newPasswordHash,
+    tokenHash: hashResetToken(token),
+    newPasswordHash: await hashPassword(newPassword),
   });
-
-  if (!updatedUserId) {
-    const err = new Error("Reset token is invalid or has expired") as Error & {
-      status?: number;
-    };
-    err.status = 400;
-    throw err;
-  }
+  if (!updatedUserId) throw new HttpError(400, "Reset token is invalid or has expired.");
 
   return { message: "Password has been reset successfully." };
 }

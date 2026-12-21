@@ -1,0 +1,21 @@
+/** Shared helpers for the auth tests. Not used by the app itself. */
+import type { PublicUser } from "../types/auth.js";
+
+export const TEST_JWT_SECRET = "test-secret-only-used-by-the-automated-tests";
+
+export function makeUser(overrides: Partial<PublicUser> = {}): PublicUser {
+  return {
+    id: 7,
+    fullName: "Sara Haddad",
+    email: "sara@example.com",
+    phone: "+961 70 123 456",
+    role: "Customer",
+    accountStatus: "Active",
+    profileImageUrl: null,
+    createdAt: "2026-12-20T10:00:00.000Z",
+    customerType: "Individual",
+    companyId: null,
+    isVerified: false,
+    ...overrides,
+  };
+}

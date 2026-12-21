@@ -1,76 +1,65 @@
-import { Request, Response, NextFunction, CookieOptions } from "express";
+import type { CookieOptions, Request, Response } from "express";
+import { HttpError } from "../errors/httpError.js";
+import { validate } from "../middleware/validate.js";
+import { msUntilExpiry } from "../utils/jwt.js";
 import {
+  getCurrentUser,
   loginUser,
   registerUser,
   requestPasswordReset,
   resetPasswordWithToken,
 } from "./authService.js";
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from "./authValidation.js";
 
-const isProd = process.env.NODE_ENV === "production";
-const ACCESS_TOKEN_COOKIE = "access_token";
-const ACCESS_TOKEN_MAX_AGE = 15 * 60 * 1000; // 15 minutes
+export const ACCESS_TOKEN_COOKIE = "access_token";
 
 const cookieOptions: CookieOptions = {
   httpOnly: true,
-  secure: isProd,
+  secure: process.env.NODE_ENV === "production",
   sameSite: "lax",
   path: "/",
 };
 
-function setAccessTokenCookie(res: Response, accessToken: string) {
-  res.cookie(ACCESS_TOKEN_COOKIE, accessToken, {
-    ...cookieOptions,
-    maxAge: ACCESS_TOKEN_MAX_AGE,
-  });
+/**
+ * The token is sent two ways: in the JSON (the website keeps it and sends it as
+ * "Authorization: Bearer ...") and as an httpOnly cookie, which lives exactly as long as the token.
+ */
+function setTokenCookie(res: Response, token: string) {
+  res.cookie(ACCESS_TOKEN_COOKIE, token, { ...cookieOptions, maxAge: msUntilExpiry(token) });
 }
 
-export async function register(req: Request, res: Response, next: NextFunction) {
-  try {
-    const { accessToken, user } = await registerUser(req.body);
-    setAccessTokenCookie(res, accessToken);
-    return res.status(201).json({ user });
-  } catch (err) {
-    return next(err);
-  }
+export async function register(req: Request, res: Response) {
+  const result = await registerUser(validate(registerSchema, req.body));
+  setTokenCookie(res, result.token);
+  return res.status(201).json(result);
 }
 
-export async function login(req: Request, res: Response, next: NextFunction) {
-  try {
-    const { accessToken, user } = await loginUser(req.body);
-    setAccessTokenCookie(res, accessToken);
-    return res.status(200).json({ user });
-  } catch (err) {
-    return next(err);
-  }
+export async function login(req: Request, res: Response) {
+  const result = await loginUser(validate(loginSchema, req.body));
+  setTokenCookie(res, result.token);
+  return res.status(200).json(result);
 }
 
 export function logout(_req: Request, res: Response) {
   res.clearCookie(ACCESS_TOKEN_COOKIE, cookieOptions);
-  return res.status(200).json({ message: "Logged out successfully" });
+  return res.status(200).json({ message: "Logged out successfully." });
 }
 
-export async function forgotPassword(
-  req: Request,
-  res: Response,
-  next: NextFunction
-) {
-  try {
-    const result = await requestPasswordReset(req.body);
-    return res.status(200).json(result);
-  } catch (err) {
-    return next(err);
-  }
+/** The logged-in user, so the website can stay logged in after a page refresh. */
+export async function me(req: Request, res: Response) {
+  if (!req.user) throw new HttpError(401, "Please log in to continue.");
+  return res.status(200).json(await getCurrentUser(req.user.id));
 }
 
-export async function resetPassword(
-  req: Request,
-  res: Response,
-  next: NextFunction
-) {
-  try {
-    const result = await resetPasswordWithToken(req.body);
-    return res.status(200).json(result);
-  } catch (err) {
-    return next(err);
-  }
+export async function forgotPassword(req: Request, res: Response) {
+  return res.status(200).json(await requestPasswordReset(validate(forgotPasswordSchema, req.body)));
+}
+
+export async function resetPassword(req: Request, res: Response) {
+  return res.status(200).json(await resetPasswordWithToken(validate(resetPasswordSchema, req.body)));
 }

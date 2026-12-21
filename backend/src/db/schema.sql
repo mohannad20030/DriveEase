@@ -231,6 +231,19 @@ CREATE TABLE IF NOT EXISTS activity_logs (
   CONSTRAINT fk_activity_logs_user_id_users FOREIGN KEY (user_id) REFERENCES users (id)
 );
 
+-- Password reset links (SCRUM-45). Only a SHA-256 hash of each token is stored.
+-- A token works once (used_at) and only until expires_at.
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  CONSTRAINT fk_password_reset_tokens_user_id_users FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_user_id ON password_reset_tokens (user_id);
+
 -- Indexes on foreign-key columns (PostgreSQL does not create these automatically)
 CREATE INDEX IF NOT EXISTS idx_company_members_user_id ON company_members (user_id);
 CREATE INDEX IF NOT EXISTS idx_cars_category_id ON cars (category_id);

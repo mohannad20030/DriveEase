@@ -1,35 +1,32 @@
-import fs from "node:fs/promises";
+import { unlink } from "node:fs/promises";
 import path from "node:path";
+import { findPublicUserById } from "../auth/authRepository.js";
+import { HttpError } from "../errors/httpError.js";
+import { UPLOAD_DIR } from "../middleware/upload.js";
+import type { PublicUser } from "../types/auth.js";
 import { getUserProfileImageUrl, updateUserMe } from "./userRepository.js";
 import type { UpdateMeInput } from "./userValidation.js";
 
-function toPublicUploadPath(filePath: string): string {
-  const rel = path.relative(process.cwd(), filePath).replaceAll("\\", "/");
-  return rel.startsWith("/") ? rel : `/${rel}`;
-}
+const AVATAR_PREFIX = "/uploads/avatars/";
 
-async function removeLocalAvatarIfManaged(urlOrPath: string | null) {
-  if (!urlOrPath || !urlOrPath.startsWith("/uploads/avatars/")) return;
-  const fullPath = path.resolve(process.cwd(), urlOrPath.slice(1));
+/** Deletes an old profile picture, but only one this server saved. */
+async function removeAvatarFile(url: string | null) {
+  if (!url?.startsWith(AVATAR_PREFIX)) return;
+  const filename = path.basename(url);
   try {
-    await fs.unlink(fullPath);
+    await unlink(path.join(UPLOAD_DIR, "avatars", filename));
   } catch {
-    // Ignore missing or already-removed files
+    // Already gone: nothing to do.
   }
 }
 
 export async function updateCurrentUserProfile(
   userId: number,
   input: UpdateMeInput,
-  uploadedFile?: Express.Multer.File
-) {
-  const previousImageUrl = uploadedFile
-    ? await getUserProfileImageUrl(userId)
-    : null;
-
-  const profileImageUrl = uploadedFile
-    ? toPublicUploadPath(uploadedFile.path)
-    : undefined;
+  uploadedFilename?: string
+): Promise<PublicUser> {
+  const previousImageUrl = uploadedFilename ? await getUserProfileImageUrl(userId) : null;
+  const profileImageUrl = uploadedFilename ? `${AVATAR_PREFIX}${uploadedFilename}` : undefined;
 
   const updated = await updateUserMe({
     userId,
@@ -39,15 +36,14 @@ export async function updateCurrentUserProfile(
   });
 
   if (!updated) {
-    if (uploadedFile) await removeLocalAvatarIfManaged(profileImageUrl ?? null);
-    const err = new Error("User not found") as Error & { status?: number };
-    err.status = 404;
-    throw err;
+    await removeAvatarFile(profileImageUrl ?? null);
+    throw new HttpError(404, "User not found.");
+  }
+  if (profileImageUrl && previousImageUrl !== profileImageUrl) {
+    await removeAvatarFile(previousImageUrl);
   }
 
-  if (uploadedFile && previousImageUrl && previousImageUrl !== profileImageUrl) {
-    await removeLocalAvatarIfManaged(previousImageUrl);
-  }
-
-  return updated;
+  const user = await findPublicUserById(userId);
+  if (!user) throw new HttpError(404, "User not found.");
+  return user;
 }

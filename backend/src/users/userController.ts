@@ -1,29 +1,13 @@
-import { Request, Response, NextFunction } from "express";
+import type { Request, Response } from "express";
+import { HttpError } from "../errors/httpError.js";
+import { validate } from "../middleware/validate.js";
 import { updateCurrentUserProfile } from "./userService.js";
 import { updateMeSchema } from "./userValidation.js";
 
-export async function updateMe(req: Request, res: Response, next: NextFunction) {
-  try {
-    if (!req.user) {
-      return res.status(401).json({ message: "Authentication required" });
-    }
-
-    const parsed = updateMeSchema.safeParse(req.body);
-    if (!parsed.success) {
-      return res.status(400).json({
-        message: "Validation failed",
-        errors: parsed.error.flatten().fieldErrors,
-      });
-    }
-
-    const user = await updateCurrentUserProfile(
-      req.user.id,
-      parsed.data,
-      req.file
-    );
-
-    return res.status(200).json({ user });
-  } catch (err) {
-    return next(err);
-  }
+/** Updates the logged-in user's name, phone and, if one was sent, profile picture. */
+export async function updateMe(req: Request, res: Response) {
+  if (!req.user) throw new HttpError(401, "Please log in to continue.");
+  const input = validate(updateMeSchema, req.body ?? {});
+  const user = await updateCurrentUserProfile(req.user.id, input, req.file?.filename);
+  return res.status(200).json(user);
 }

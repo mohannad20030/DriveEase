@@ -3,44 +3,35 @@ import { pool } from "../db/database.js";
 export interface UpdateUserMeParams {
   userId: number;
   fullName?: string;
+  /** undefined keeps the phone, null removes it. */
   phone?: string | null;
   profileImageUrl?: string;
 }
 
-export async function getUserProfileImageUrl(
-  userId: number
-): Promise<string | null> {
-  const { rows } = await pool.query<{ profile_image_url: string | null }>(
-    `SELECT profile_image_url FROM users WHERE id = $1`,
+export async function getUserProfileImageUrl(userId: number): Promise<string | null> {
+  const { rows } = await pool.query<{ profileImageUrl: string | null }>(
+    `SELECT profile_image_url AS "profileImageUrl" FROM users WHERE id = $1`,
     [userId]
   );
-  return rows[0]?.profile_image_url ?? null;
+  return rows[0]?.profileImageUrl ?? null;
 }
 
-export async function updateUserMe(params: UpdateUserMeParams) {
-  const { rows } = await pool.query(
+/** Changes only the fields that were sent. Returns false when the user doesn't exist. */
+export async function updateUserMe(params: UpdateUserMeParams): Promise<boolean> {
+  const { rowCount } = await pool.query(
     `UPDATE users
      SET
        full_name = COALESCE($2, full_name),
-       phone = COALESCE($3, phone),
+       phone = CASE WHEN $5 THEN $3 ELSE phone END,
        profile_image_url = COALESCE($4, profile_image_url)
-     WHERE id = $1
-     RETURNING
-       id,
-       full_name AS "fullName",
-       email,
-       phone,
-       role,
-       account_status AS "accountStatus",
-       profile_image_url AS "profileImageUrl",
-       created_at AS "createdAt"`,
+     WHERE id = $1`,
     [
       params.userId,
       params.fullName ?? null,
       params.phone ?? null,
       params.profileImageUrl ?? null,
+      params.phone !== undefined,
     ]
   );
-
-  return rows[0] ?? null;
+  return rowCount === 1;
 }

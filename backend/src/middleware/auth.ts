@@ -1,84 +1,55 @@
-import { Request, Response, NextFunction } from "express";
-import { pool } from "../db/database.js";
+import type { NextFunction, Request, Response } from "express";
+import { findAuthUserById } from "../auth/authRepository.js";
+import { HttpError } from "../errors/httpError.js";
+import { BLOCKED_STATUSES } from "../types/auth.js";
 import { verifyAccessToken } from "../utils/jwt.js";
-import { AuthUser } from "../types/auth.js";
 
-function getCookieValue(
-  cookieHeader: string | undefined,
-  name: string
-): string | null {
+function getCookieValue(cookieHeader: string | undefined, name: string): string | null {
   if (!cookieHeader) return null;
-
   for (const part of cookieHeader.split(";")) {
     const idx = part.indexOf("=");
-    if (idx === -1) continue;
-    const key = part.slice(0, idx).trim();
-    if (key === name) {
-      const rawValue = part.slice(idx + 1).trim();
-      try {
-        return decodeURIComponent(rawValue);
-      } catch {
-        return rawValue;
-      }
+    if (idx === -1 || part.slice(0, idx).trim() !== name) continue;
+    const rawValue = part.slice(idx + 1).trim();
+    try {
+      return decodeURIComponent(rawValue);
+    } catch {
+      return rawValue;
     }
   }
   return null;
 }
 
+/** The token from "Authorization: Bearer <token>", or else from the access_token cookie. */
 function extractToken(req: Request): string | null {
   const header = req.headers.authorization;
-  if (header?.startsWith("Bearer ")) {
-    return header.slice(7).trim();
-  }
+  if (header?.startsWith("Bearer ")) return header.slice(7).trim() || null;
   return getCookieValue(req.headers.cookie, "access_token");
 }
 
-export async function authenticate(
-  req: Request,
-  res: Response,
-  next: NextFunction
-) {
+/**
+ * Lets the request through only with a valid, unexpired token of an account
+ * that still exists and isn't suspended or deactivated. Puts the user on req.user.
+ * The role is read from the database, not the token, so a role change applies at once.
+ */
+export async function authenticate(req: Request, _res: Response, next: NextFunction) {
   const token = extractToken(req);
-  if (!token) {
-    return res.status(401).json({ message: "Authentication required" });
-  }
+  if (!token) throw new HttpError(401, "Please log in to continue.");
 
-  let decoded;
+  let userId: number;
   try {
-    decoded = verifyAccessToken(token);
+    userId = Number(verifyAccessToken(token).sub);
   } catch {
-    return res.status(401).json({ message: "Invalid or expired token" });
+    throw new HttpError(401, "Your session has expired. Please log in again.");
   }
-
-  const userId = Number(decoded.sub);
   if (!Number.isInteger(userId) || userId <= 0) {
-    return res.status(401).json({ message: "Invalid token subject" });
+    throw new HttpError(401, "Your session has expired. Please log in again.");
   }
 
-  try {
-    const { rows } = await pool.query<AuthUser>(
-      `SELECT
-         u.id,
-         u.role,
-         u.account_status AS "accountStatus",
-         cp.customer_type AS "customerType",
-         c.id AS "companyId"
-       FROM users u
-       LEFT JOIN customer_profiles cp ON cp.user_id = u.id
-       LEFT JOIN companies c ON c.customer_profile_id = cp.id
-       WHERE u.id = $1
-       LIMIT 1`,
-      [userId]
-    );
-
-    const user = rows[0];
-    if (!user || user.accountStatus.toLowerCase() !== "active") {
-      return res.status(401).json({ message: "Account inactive or not found" });
-    }
-
-    req.user = user;
-    return next();
-  } catch (err) {
-    return next(err);
+  const user = await findAuthUserById(userId);
+  if (!user || BLOCKED_STATUSES.includes(user.accountStatus)) {
+    throw new HttpError(401, "This account can no longer be used. Contact support.");
   }
+
+  req.user = user;
+  next();
 }
