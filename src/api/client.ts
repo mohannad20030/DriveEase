@@ -3,6 +3,14 @@ import type { ApiErrorBody } from '../types/api'
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3000/api'
 const TOKEN_KEY = 'driveease-token'
 
+export function fileUrl(path: string | null): string | null {
+  if (!path) return null
+  if (path.startsWith('http://') || path.startsWith('https://')) return path
+
+  const serverAddress = new URL(API_URL).origin
+  return serverAddress + path
+}
+
 export class ApiError extends Error {
   readonly status: number
   readonly details?: Record<string, string>

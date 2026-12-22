@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react'
-import { ApiError, errorMessage } from '../../api/client'
-import { changePassword, updateProfile } from '../../api/userApi'
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { ApiError, errorMessage, fileUrl } from '../../api/client'
+import { changePassword, updateProfile, uploadProfilePhoto } from '../../api/userApi'
 import Button from '../../components/common/Button'
 import Input from '../../components/common/Input'
 import PageTitle from '../../components/common/PageTitle'
@@ -11,15 +11,20 @@ import { useToast } from '../../hooks/useToast'
 import { formatDate } from '../../utils/formatDate'
 import { PHONE_PATTERN, passwordProblem } from '../../utils/validation'
 
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const MAX_PHOTO_SIZE_MB = 5
+
 export default function ProfilePage() {
   const { user, setUser } = useAuth()
   const toast = useToast()
-  const [form, setForm] = useState({ fullName: user?.fullName ?? '', phone: user?.phone ?? '', profileImageUrl: user?.profileImageUrl ?? '' })
+  const [form, setForm] = useState({ fullName: user?.fullName ?? '', phone: user?.phone ?? '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const [pw, setPw] = useState({ current: '', next: '', confirm: '' })
   const [pwErrors, setPwErrors] = useState<Record<string, string>>({})
   const [pwSaving, setPwSaving] = useState(false)
+  const [photoUploading, setPhotoUploading] = useState(false)
+  const photoInput = useRef<HTMLInputElement>(null)
 
   if (!user) return null
 
@@ -28,17 +33,43 @@ export default function ProfilePage() {
     const next: Record<string, string> = {}
     if (form.fullName.trim().length < 3) next.fullName = 'Enter your full name.'
     if (form.phone && !PHONE_PATTERN.test(form.phone)) next.phone = 'Enter a valid phone number.'
-    if (form.profileImageUrl && !/^https?:\/\//.test(form.profileImageUrl)) next.profileImageUrl = 'Use a link starting with http:// or https://'
     setErrors(next)
     if (Object.keys(next).length) return
     setSaving(true)
     try {
-      setUser(await updateProfile({ fullName: form.fullName, phone: form.phone, profileImageUrl: form.profileImageUrl.trim() || null }))
+      const updatedUser = await updateProfile({ fullName: form.fullName, phone: form.phone })
+      setUser(updatedUser)
       toast.show('Profile saved.')
     } catch (err) {
       toast.show(errorMessage(err), 'error')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const changePhoto = async (event: ChangeEvent<HTMLInputElement>) => {
+    const photo = event.target.files?.[0]
+    event.target.value = ''
+    if (!photo) return
+
+    if (!PHOTO_TYPES.includes(photo.type)) {
+      toast.show('Choose a JPG, PNG or WEBP photo.', 'error')
+      return
+    }
+    if (photo.size > MAX_PHOTO_SIZE_MB * 1024 * 1024) {
+      toast.show(`The photo can be at most ${MAX_PHOTO_SIZE_MB} MB.`, 'error')
+      return
+    }
+
+    setPhotoUploading(true)
+    try {
+      const updatedUser = await uploadProfilePhoto(photo)
+      setUser(updatedUser)
+      toast.show('Profile photo updated.')
+    } catch (err) {
+      toast.show(errorMessage(err), 'error')
+    } finally {
+      setPhotoUploading(false)
     }
   }
 
@@ -70,7 +101,22 @@ export default function ProfilePage() {
 
       <section className="panel">
         <div className="profile-head">
-          <span className="avatar lg">{user.profileImageUrl ? <img src={user.profileImageUrl} alt="" /> : initials(user.fullName)}</span>
+          <div className="profile-photo">
+            <span className="avatar lg">
+              {user.profileImageUrl ? <img src={fileUrl(user.profileImageUrl) ?? ''} alt="" /> : initials(user.fullName)}
+            </span>
+            <input
+              ref={photoInput}
+              type="file"
+              accept={PHOTO_TYPES.join(',')}
+              className="sr-only"
+              aria-label="Choose a profile photo"
+              onChange={changePhoto}
+            />
+            <Button type="button" variant="secondary" size="sm" loading={photoUploading} onClick={() => photoInput.current?.click()}>
+              Change photo
+            </Button>
+          </div>
           <div className="stack" style={{ gap: 8 }}>
             <h2>{user.fullName}</h2>
             <div className="row">
@@ -87,13 +133,6 @@ export default function ProfilePage() {
             <Input label="Full name" required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} error={errors.fullName} />
             <Input label="Email" value={user.email} disabled hint="Contact support to change your email." />
             <Input label="Phone" type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} error={errors.phone} />
-            <Input
-              label="Profile photo URL"
-              value={form.profileImageUrl}
-              onChange={(e) => setForm({ ...form, profileImageUrl: e.target.value })}
-              error={errors.profileImageUrl}
-              placeholder="https://…"
-            />
           </div>
           <div className="form-actions">
             <Button type="submit" loading={saving}>

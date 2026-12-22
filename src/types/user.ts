@@ -39,5 +39,4 @@ export interface AuthResponse {
 export interface UpdateProfileInput {
   fullName: string
   phone: string
-  profileImageUrl?: string | null
 }
