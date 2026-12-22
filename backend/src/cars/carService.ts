@@ -230,24 +230,24 @@ export async function deleteCar(id: number): Promise<void> {
   }
 }
 
-export async function checkCarAvailability(
-  carId: number,
-  query: CarAvailabilityQuery,
-): Promise<{ carId: number; startDate: string; endDate: string; isAvailable: boolean }> {
+export interface CarAvailability {
+  available: boolean
+  reason: string | null
+}
+
+export async function checkCarAvailability(carId: number, query: CarAvailabilityQuery): Promise<CarAvailability> {
   const car = await findCarById(carId)
 
   if (!car) {
     throw new HttpError(404, 'This car does not exist.')
   }
 
-  const isAvailable = await isCarAvailable(carId, query.startDate, query.endDate)
+  const carIsFree = await isCarAvailable(carId, query.startDate, query.endDate)
 
-  return {
-    carId,
-    startDate: query.startDate,
-    endDate: query.endDate,
-    isAvailable,
+  if (!carIsFree) {
+    return { available: false, reason: 'This car is not free for these dates. Please choose other dates.' }
   }
+  return { available: true, reason: null }
 }
 
 export async function getCarScheduleService(

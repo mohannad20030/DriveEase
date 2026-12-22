@@ -150,13 +150,13 @@ export default function CarDetailsPage() {
               {!rentable && <p className="field-error">This car is currently not available for rent.</p>}
 
               {schedule.data && (
-  <>
-    <p className="field-label" style={{ marginTop: 22 }}>
-      Car availability
-    </p>
-    <AvailabilityCalendar schedule={schedule.data} />
-  </>
-)}
+                <>
+                  <p className="field-label" style={{ marginTop: 22 }}>
+                    Car availability
+                  </p>
+                  <AvailabilityCalendar schedule={schedule.data} />
+                </>
+              )}
             </section>
           )}
 
