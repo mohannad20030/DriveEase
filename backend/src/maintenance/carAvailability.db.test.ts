@@ -7,8 +7,21 @@ import type * as MaintenanceRepository from './maintenanceRepository.js'
 const testDatabaseUrl = process.env.TEST_DATABASE_URL
 
 const CAR_ID = 1
+const OTHER_CAR_ID = 2
 const BUSY_FROM = '2090-01-05T08:00:00.000Z'
 const BUSY_UNTIL = '2090-01-10T08:00:00.000Z'
+
+const DATES_THAT_OVERLAP = [
+  { when: 'start before and end inside', from: '2090-01-03T08:00:00.000Z', until: '2090-01-06T08:00:00.000Z' },
+  { when: 'start inside and end after', from: '2090-01-09T08:00:00.000Z', until: '2090-01-12T08:00:00.000Z' },
+  { when: 'cover all the busy dates', from: '2090-01-03T08:00:00.000Z', until: '2090-01-12T08:00:00.000Z' },
+  { when: 'are exactly the busy dates', from: BUSY_FROM, until: BUSY_UNTIL },
+]
+
+const DATES_THAT_DO_NOT_OVERLAP = [
+  { when: 'end when the busy dates start', from: '2090-01-03T08:00:00.000Z', until: BUSY_FROM },
+  { when: 'start when the busy dates end', from: BUSY_UNTIL, until: '2090-01-12T08:00:00.000Z' },
+]
 
 describe.skipIf(!testDatabaseUrl)('car availability against a real database', () => {
   let pool: Pool
@@ -49,7 +62,9 @@ describe.skipIf(!testDatabaseUrl)('car availability against a real database', ()
     await pool.query('TRUNCATE maintenance, booking_items, bookings, users, cars RESTART IDENTITY CASCADE')
     await pool.query(`
       INSERT INTO cars (brand, model, year, license_plate, description, daily_price, transmission, fuel_type, seats, doors, car_status)
-      VALUES ('Kia', 'Rio', 2024, 'T-1', 'Small car', 50, 'Automatic', 'Petrol', 5, 5, 'Active');
+      VALUES
+        ('Kia', 'Rio', 2024, 'T-1', 'Small car', 50, 'Automatic', 'Petrol', 5, 5, 'Active'),
+        ('Kia', 'Picanto', 2024, 'T-2', 'Small car', 45, 'Automatic', 'Petrol', 5, 5, 'Active');
       INSERT INTO users (full_name, role, account_status) VALUES ('Sara', 'Customer', 'Active');
       INSERT INTO bookings (user_id) VALUES (1);
     `)
@@ -80,9 +95,43 @@ describe.skipIf(!testDatabaseUrl)('car availability against a real database', ()
     expect(await repository.getCarSchedule(CAR_ID)).toMatchObject([{ reason: 'Maintenance' }])
   })
 
-  it('lets the next rental start at the moment the last one ends', async () => {
-    await addBooking('Approved')
+  it.each(['Completed', 'Cancelled'])('maintenance that is %s frees the car', async (maintenanceStatus) => {
+    await addMaintenance(maintenanceStatus)
 
-    expect(await repository.isCarAvailable(CAR_ID, BUSY_UNTIL, '2090-01-12T08:00:00.000Z')).toBe(true)
+    expect(await isFreeInTheMiddle()).toBe(true)
+    expect(await repository.getCarSchedule(CAR_ID)).toEqual([])
+  })
+
+  describe('when the car is booked', () => {
+    beforeEach(() => addBooking('Approved'))
+
+    it.each(DATES_THAT_OVERLAP)('is not free for dates that $when', async ({ from, until }) => {
+      expect(await repository.isCarAvailable(CAR_ID, from, until)).toBe(false)
+    })
+
+    it.each(DATES_THAT_DO_NOT_OVERLAP)('is free for dates that $when', async ({ from, until }) => {
+      expect(await repository.isCarAvailable(CAR_ID, from, until)).toBe(true)
+    })
+  })
+
+  describe('when the car is in maintenance', () => {
+    beforeEach(() => addMaintenance('Scheduled'))
+
+    it.each(DATES_THAT_OVERLAP)('is not free for dates that $when', async ({ from, until }) => {
+      expect(await repository.isCarAvailable(CAR_ID, from, until)).toBe(false)
+    })
+
+    it.each(DATES_THAT_DO_NOT_OVERLAP)('is free for dates that $when', async ({ from, until }) => {
+      expect(await repository.isCarAvailable(CAR_ID, from, until)).toBe(true)
+    })
+  })
+
+  it('a booking and maintenance on one car do not block another car', async () => {
+    await addBooking('Approved')
+    await addMaintenance('Scheduled')
+
+    expect(await repository.isCarAvailable(CAR_ID, BUSY_FROM, BUSY_UNTIL)).toBe(false)
+    expect(await repository.isCarAvailable(OTHER_CAR_ID, BUSY_FROM, BUSY_UNTIL)).toBe(true)
+    expect(await repository.getCarSchedule(OTHER_CAR_ID)).toEqual([])
   })
 })
