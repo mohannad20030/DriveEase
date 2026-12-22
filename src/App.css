@@ -1806,3 +1806,95 @@ code {
 .grid-3 > .panel + .panel {
   margin-top: 0;
 }
+/* Availability Calendar */
+.availability-calendar {
+  margin-top: 20px;
+}
+
+.calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.calendar-header button {
+  background: #ffffff12;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  padding: 7px 13px;
+  cursor: pointer;
+  font-size: 18px;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  text-align: center;
+}
+
+.calendar-weekday {
+  color: #9299a5;
+  font-size: 12px;
+  padding: 8px 0;
+}
+
+.calendar-day,
+.calendar-empty {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+}
+
+.calendar-day {
+  background: #ffffff0d;
+  color: #e5e7eb;
+  font-size: 13px;
+}
+
+.busy-booked {
+  background: #ff2d3a30;
+  color: #ff858b;
+}
+
+.busy-maintenance {
+  background: #e5a00030;
+  color: #ffc857;
+}
+
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 16px;
+  font-size: 12px;
+  color: #c7ccd3;
+}
+
+.calendar-legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.calendar-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.legend-available {
+  background: #ffffff40;
+}
+
+.legend-booked {
+  background: #ff858b;
+}
+
+.legend-maintenance {
+  background: #ffc857;
+}

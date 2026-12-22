@@ -4,6 +4,7 @@ import { validate } from '../middleware/validate.js'
 import { isAdminUser } from '../middleware/authorize.js'
 import {
   checkCarAvailability,
+  getCarScheduleService,
   createCar,
   deleteCar,
   getCarForAdmin,
@@ -78,6 +79,14 @@ export async function getCarAvailability(req: Request, res: Response) {
   const query = validate(carAvailabilityQuerySchema, req.query)
 
   const result = await checkCarAvailability(id, query)
+
+  return res.json(result)
+}
+
+export async function getCarSchedule(req: Request, res: Response) {
+  const { id } = validate(carIdParamsSchema, req.params)
+
+  const result = await getCarScheduleService(id)
 
   return res.json(result)
 }
