@@ -15,6 +15,7 @@ vi.mock("../auth/credentialsRepository.js", () => ({
   updatePasswordHash: vi.fn(),
   findPasswordHashByUserId: vi.fn(),
   changePasswordHash: vi.fn(),
+  changeEmail: vi.fn(),
 }));
 
 import { app } from "../app.js";
@@ -52,7 +53,8 @@ describe("PATCH /api/users/me/password", () => {
     const res = await changePassword({ currentPassword: CURRENT_PASSWORD, newPassword: "NewSecret2" });
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ message: "Password changed." });
+    expect(res.body).toEqual({ message: "Password changed. Please log in again." });
+    expect(String(res.headers["set-cookie"])).toMatch(/^access_token=;/);
     expect(credentials.findPasswordHashByUserId).toHaveBeenCalledWith(TEST_CUSTOMER.id);
     expect(credentials.changePasswordHash).toHaveBeenCalledTimes(1);
   });

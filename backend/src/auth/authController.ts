@@ -48,8 +48,12 @@ export async function login(req: Request, res: Response) {
   return res.status(200).json(result);
 }
 
-export function logout(_req: Request, res: Response) {
+export function clearLoginCookie(res: Response) {
   res.clearCookie(ACCESS_TOKEN_COOKIE, cookieOptions);
+}
+
+export function logout(_req: Request, res: Response) {
+  clearLoginCookie(res);
   return res.status(200).json({ message: "Logged out successfully." });
 }
 

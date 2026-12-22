@@ -32,3 +32,7 @@ export function uploadProfilePhoto(photo: File): Promise<User> {
 export function changePassword(currentPassword: string, newPassword: string): Promise<void> {
   return apiRequest('/users/me/password', { method: 'PATCH', body: { currentPassword, newPassword } })
 }
+
+export function changeEmail(newEmail: string, currentPassword: string): Promise<void> {
+  return apiRequest('/users/me/email', { method: 'PATCH', body: { newEmail, currentPassword } })
+}

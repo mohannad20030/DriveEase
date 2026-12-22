@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { email } from "../auth/authValidation.js";
 
 function emptyTextToNull(value: unknown) {
   if (typeof value === "string" && value.trim() === "") {
@@ -22,11 +23,20 @@ export const updateMeSchema = z.object({
 
 export type UpdateMeInput = z.output<typeof updateMeSchema>;
 
+const currentPassword = z
+  .string({ error: "Enter your current password." })
+  .min(1, "Enter your current password.");
+
+export const changeEmailSchema = z.object({
+  newEmail: email,
+  currentPassword: currentPassword,
+});
+
+export type ChangeEmailInput = z.output<typeof changeEmailSchema>;
+
 export const changePasswordSchema = z
   .object({
-    currentPassword: z
-      .string({ error: "Enter your current password." })
-      .min(1, "Enter your current password."),
+    currentPassword: currentPassword,
     newPassword: z
       .string({ error: "Enter a new password." })
       .min(8, "Password must be at least 8 characters.")
