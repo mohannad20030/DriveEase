@@ -88,8 +88,12 @@ export default function ProfilePage() {
       setPw({ current: '', next: '', confirm: '' })
       toast.show('Password changed.')
     } catch (err) {
-      if (err instanceof ApiError && err.details?.currentPassword) setPwErrors({ current: err.details.currentPassword })
-      else toast.show(errorMessage(err), 'error')
+      const details = err instanceof ApiError ? err.details : undefined
+      if (details?.currentPassword || details?.newPassword) {
+        setPwErrors({ current: details.currentPassword ?? '', next: details.newPassword ?? '' })
+      } else {
+        toast.show(errorMessage(err), 'error')
+      }
     } finally {
       setPwSaving(false)
     }

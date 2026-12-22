@@ -180,6 +180,18 @@ describe.skipIf(!testDatabaseUrl)("auth SQL against a real database", () => {
     expect((await credentials.findLoginCredentials("sara@example.com"))!.passwordHash).toBe("$argon2id$new");
   });
 
+  it("changes a password: the new hash is saved and the change is logged", async () => {
+    const { id } = await repo.createCustomerWithProfile(individual());
+
+    expect(await credentials.findPasswordHashByUserId(id)).toBe("$argon2id$fake");
+    await credentials.changePasswordHash(id, "$argon2id$changed");
+
+    expect(await credentials.findPasswordHashByUserId(id)).toBe("$argon2id$changed");
+    const log = await pool.query("SELECT action FROM activity_logs WHERE user_id = $1 ORDER BY id", [id]);
+    expect(log.rows.map((row) => row.action)).toEqual(["Registered", "PASSWORD_CHANGED"]);
+    expect(await credentials.findPasswordHashByUserId(999)).toBeNull();
+  });
+
   it("deleting a user also deletes their credentials", async () => {
     const { id } = await repo.createCustomerWithProfile(individual());
     await pool.query("DELETE FROM activity_logs");
