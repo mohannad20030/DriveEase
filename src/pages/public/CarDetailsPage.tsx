@@ -14,8 +14,9 @@ import { useFetch } from '../../hooks/useFetch'
 import { useToast } from '../../hooks/useToast'
 import type { Availability } from '../../types/car'
 import { calculateRentalPrice } from '../../utils/calculateRentalPrice'
-import { addDays, formatDateTime, fromDateTimeInput, toDateTimeInput } from '../../utils/formatDate'
+import { addDays, fromDateTimeInput, toDateTimeInput } from '../../utils/formatDate'
 import { formatPrice } from '../../utils/formatPrice'
+import AvailabilityCalendar from '../../components/cars/AvailabilityCalendar'
 
 function defaultDates() {
   const start = addDays(new Date(), 1)
@@ -148,23 +149,14 @@ export default function CarDetailsPage() {
               </div>
               {!rentable && <p className="field-error">This car is currently not available for rent.</p>}
 
-              {schedule.data && schedule.data.length > 0 && (
-                <>
-                  <p className="field-label" style={{ marginTop: 22 }}>
-                    Already taken
-                  </p>
-                  <ul className="busy-list">
-                    {schedule.data.map((range, i) => (
-                      <li key={i}>
-                        <span>
-                          {formatDateTime(range.startDate)} → {formatDateTime(range.endDate)}
-                        </span>
-                        <span className="muted">{range.reason}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
+              {schedule.data && (
+  <>
+    <p className="field-label" style={{ marginTop: 22 }}>
+      Car availability
+    </p>
+    <AvailabilityCalendar schedule={schedule.data} />
+  </>
+)}
             </section>
           )}
 

@@ -1,5 +1,9 @@
 import { HttpError } from '../errors/httpError.js'
-import { isCarAvailable } from '../maintenance/maintenanceRepository.js'
+import {
+  isCarAvailable,
+  getCarSchedule,
+  type BusyRange,
+} from '../maintenance/maintenanceRepository.js'
 import { isForeignKeyViolation, isUniqueViolation } from '../utils/databaseErrors.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
 import {
@@ -244,4 +248,16 @@ export async function checkCarAvailability(
     endDate: query.endDate,
     isAvailable,
   }
+}
+
+export async function getCarScheduleService(
+  carId: number
+): Promise<BusyRange[]> {
+  const car = await findCarById(carId)
+
+  if (!car) {
+    throw new HttpError(404, 'This car does not exist.')
+  }
+
+  return getCarSchedule(carId)
 }
