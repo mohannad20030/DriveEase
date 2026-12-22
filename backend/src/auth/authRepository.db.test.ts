@@ -192,6 +192,28 @@ describe.skipIf(!testDatabaseUrl)("auth SQL against a real database", () => {
     expect(await credentials.findPasswordHashByUserId(999)).toBeNull();
   });
 
+  it("changes an email: only the new one can log in, and old reset links stop working", async () => {
+    const { id } = await repo.createCustomerWithProfile(individual());
+    await repo.createPasswordResetToken({ userId: id, tokenHash: "b".repeat(64), ttlMinutes: 60 });
+
+    await credentials.changeEmail(id, "Sara.New@Example.com");
+
+    expect(await credentials.findLoginCredentials("sara@example.com")).toBeNull();
+    expect((await credentials.findLoginCredentials("sara.new@example.com"))!.id).toBe(id);
+    const oldLink = await repo.consumeResetTokenAndUpdatePassword({ tokenHash: "b".repeat(64), newPasswordHash: "x" });
+    expect(oldLink).toBeNull();
+  });
+
+  it("refuses to change to an email that another account uses", async () => {
+    await repo.createCustomerWithProfile(individual({ email: "taken@example.com" }));
+    const { id } = await repo.createCustomerWithProfile(individual());
+
+    await expect(credentials.changeEmail(id, "TAKEN@example.com")).rejects.toMatchObject({
+      constraint: "user_credentials_email_key",
+    });
+    expect((await repo.findPublicUserById(id))!.email).toBe("sara@example.com");
+  });
+
   it("deleting a user also deletes their credentials", async () => {
     const { id } = await repo.createCustomerWithProfile(individual());
     await pool.query("DELETE FROM activity_logs");

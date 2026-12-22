@@ -197,12 +197,15 @@ export type CarInput = z.infer<typeof carInputSchema>
 /** GET /api/cars/:id/availability query parameters. */
 export const carAvailabilityQuerySchema = z
   .object({
-    startDate: z.iso.date({ error: 'Start date must be a valid date (YYYY-MM-DD).' }),
-    endDate: z.iso.date({ error: 'End date must be a valid date (YYYY-MM-DD).' }),
+    startDate: z.iso.datetime({ error: 'Choose a valid start date and time.' }),
+    endDate: z.iso.datetime({ error: 'Choose a valid end date and time.' }),
   })
-  .refine((query) => query.endDate > query.startDate, {
-    message: 'End date must be later than start date.',
-    path: ['endDate'],
-  })
+  .refine(
+    (query) => {
+      const endsTooEarly = new Date(query.endDate) <= new Date(query.startDate)
+      return !endsTooEarly
+    },
+    { message: 'End date must be later than start date.', path: ['endDate'] },
+  )
 
 export type CarAvailabilityQuery = z.infer<typeof carAvailabilityQuerySchema>

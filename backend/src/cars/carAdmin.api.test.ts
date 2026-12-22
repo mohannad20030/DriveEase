@@ -205,7 +205,7 @@ describe('real login on /api/cars', () => {
   })
 
   it('lets anyone check availability without logging in', async () => {
-    expect((await request(app).get('/api/cars/18/availability?startDate=2027-01-10&endDate=2027-01-12')).status).not.toBe(401)
+    expect((await request(app).get('/api/cars/18/availability?startDate=2027-01-10T08:00:00.000Z&endDate=2027-01-12T08:00:00.000Z')).status).not.toBe(401)
   })
 })
 

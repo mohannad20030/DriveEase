@@ -12,7 +12,7 @@ function optionalText(maxLength: number, tooLongMessage: string) {
   return z.preprocess(emptyTextToNull, text);
 }
 
-const email = z
+export const email = z
   .string({ error: "Email is required." })
   .trim()
   .toLowerCase()

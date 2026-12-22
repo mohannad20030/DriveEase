@@ -18,7 +18,7 @@ export async function isCarAvailable(
         SELECT 1
         FROM booking_items
         WHERE car_id = $1
-          AND item_status IN ('Pending', 'Approved')
+          AND item_status IN ('Pending', 'Approved', 'Active')
           AND start_date < $3
           AND end_date > $2
       )
@@ -45,7 +45,7 @@ export async function getCarSchedule(carId: number): Promise<BusyRange[]> {
       'Booked' AS reason
     FROM booking_items
     WHERE car_id = $1
-      AND item_status IN ('Pending', 'Approved')
+      AND item_status IN ('Pending', 'Approved', 'Active')
       AND end_date >= NOW()
 
     UNION ALL

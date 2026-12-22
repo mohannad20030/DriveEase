@@ -87,9 +87,34 @@ export async function findPasswordHashByUserId(userId: number): Promise<string |
 export async function changePasswordHash(userId: number, passwordHash: string): Promise<void> {
   await withTransaction(async (client) => {
     await updatePasswordHash(client, userId, passwordHash);
+    await cancelResetLinks(client, userId);
     await client.query(
       `INSERT INTO activity_logs (user_id, action, entity, entity_id)
        VALUES ($1, 'PASSWORD_CHANGED', 'users', $1)`,
+      [userId]
+    );
+  });
+}
+
+async function cancelResetLinks(client: PoolClient, userId: number): Promise<void> {
+  await client.query(
+    `UPDATE password_reset_tokens
+     SET used_at = NOW()
+     WHERE user_id = $1 AND used_at IS NULL`,
+    [userId]
+  );
+}
+
+export async function changeEmail(userId: number, newEmail: string): Promise<void> {
+  await withTransaction(async (client) => {
+    await client.query(
+      `UPDATE user_credentials SET email = LOWER($2) WHERE user_id = $1`,
+      [userId, newEmail]
+    );
+    await cancelResetLinks(client, userId);
+    await client.query(
+      `INSERT INTO activity_logs (user_id, action, entity, entity_id)
+       VALUES ($1, 'EMAIL_CHANGED', 'users', $1)`,
       [userId]
     );
   });

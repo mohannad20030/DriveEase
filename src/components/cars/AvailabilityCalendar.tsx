@@ -6,7 +6,7 @@ interface Props {
 }
 
 export default function AvailabilityCalendar({ schedule }: Props) {
-  const [currentMonth, setCurrentMonth] = useState(new Date())
+  const [currentMonth, setCurrentMonth] = useState(() => new Date())
 
   const year = currentMonth.getFullYear()
   const month = currentMonth.getMonth()
