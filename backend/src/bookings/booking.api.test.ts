@@ -7,12 +7,14 @@ vi.mock('../auth/authRepository.js', () => ({
 }))
 vi.mock('./bookingRepository.js', () => ({
   insertBooking: vi.fn(),
+  findMyBookings: vi.fn(),
+  cancelBookingByCreator: vi.fn(),
 }))
 
 import { app } from '../app.js'
 import { findAuthUserById } from '../auth/authRepository.js'
-import { findTestUser, loginTokenFor, TEST_CUSTOMER, TEST_JWT_SECRET } from '../auth/testUtils.js'
-import { insertBooking } from './bookingRepository.js'
+import { findTestUser, loginTokenFor, TEST_ADMIN, TEST_CUSTOMER, TEST_JWT_SECRET } from '../auth/testUtils.js'
+import { cancelBookingByCreator, findMyBookings, insertBooking } from './bookingRepository.js'
 
 process.env.JWT_SECRET = TEST_JWT_SECRET
 
@@ -35,6 +37,36 @@ const customerRequest = () =>
 beforeEach(() => {
   vi.resetAllMocks()
   vi.mocked(findAuthUserById).mockImplementation(findTestUser)
+  vi.mocked(findMyBookings).mockResolvedValue({ rows: [], total: 0 })
+  vi.mocked(cancelBookingByCreator).mockResolvedValue('cancelled')
+})
+
+const activeCustomerEndpoints = [
+  { name: 'GET /api/bookings/me', method: 'get', path: '/api/bookings/me' },
+  { name: 'PATCH /api/bookings/100/cancel', method: 'patch', path: '/api/bookings/100/cancel' },
+] as const
+
+describe('booking routes require an active customer', () => {
+  it.each(activeCustomerEndpoints)('$name rejects an authenticated Admin', async ({ method, path }) => {
+    const response = await request(app)[method](path)
+      .set('Authorization', `Bearer ${loginTokenFor(TEST_ADMIN)}`)
+
+    expect(response.status).toBe(403)
+    expect(findMyBookings).not.toHaveBeenCalled()
+    expect(cancelBookingByCreator).not.toHaveBeenCalled()
+  })
+
+  it.each(activeCustomerEndpoints)('$name rejects an authenticated Pending customer', async ({ method, path }) => {
+    const pendingCustomer = { ...TEST_CUSTOMER, accountStatus: 'Pending' as const }
+    vi.mocked(findAuthUserById).mockResolvedValue(pendingCustomer)
+
+    const response = await request(app)[method](path)
+      .set('Authorization', `Bearer ${loginTokenFor(pendingCustomer)}`)
+
+    expect(response.status).toBe(403)
+    expect(findMyBookings).not.toHaveBeenCalled()
+    expect(cancelBookingByCreator).not.toHaveBeenCalled()
+  })
 })
 
 describe('POST /api/bookings', () => {
@@ -49,5 +81,82 @@ describe('POST /api/bookings', () => {
     expect(response.body).toEqual({
       error: 'Approved customer documents are required to book a car.',
     })
+  })
+})
+
+describe('GET /api/bookings/me', () => {
+  it('returns the authenticated customer booking page', async () => {
+    const bookings = [{
+      id: 100,
+      bookingStatus: 'Pending',
+      totalAmount: 75,
+      createdAt: new Date('2090-01-01T00:00:00.000Z'),
+      items: [{ id: 200, carId: 1, car: 'Toyota Corolla', startDate: '2090-01-05T08:00:00.000Z', endDate: '2090-01-06T08:00:00.000Z', itemStatus: 'Pending', dailyPrice: 50, itemTotal: 75 }],
+    }]
+    vi.mocked(findMyBookings).mockResolvedValue({ rows: bookings, total: 1 })
+
+    const response = await request(app)
+      .get('/api/bookings/me')
+      .query({ page: 1, limit: 10 })
+      .set('Authorization', `Bearer ${loginTokenFor(TEST_CUSTOMER)}`)
+
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual({
+      data: [{
+        ...bookings[0],
+        createdAt: '2090-01-01T00:00:00.000Z',
+        items: bookings[0].items,
+      }],
+      page: 1,
+      limit: 10,
+      total: 1,
+      totalPages: 1,
+    })
+    expect(findMyBookings).toHaveBeenCalledWith(TEST_CUSTOMER.id, 10, 0)
+  })
+
+  it('requires authentication and validates pagination', async () => {
+    expect((await request(app).get('/api/bookings/me')).status).toBe(401)
+    const response = await request(app)
+      .get('/api/bookings/me?limit=51')
+      .set('Authorization', `Bearer ${loginTokenFor(TEST_CUSTOMER)}`)
+    expect(response.status).toBe(400)
+    expect(findMyBookings).not.toHaveBeenCalled()
+  })
+})
+
+describe('PATCH /api/bookings/:id/cancel', () => {
+  const cancelRequest = (id = '100') => request(app)
+    .patch(`/api/bookings/${id}/cancel`)
+    .set('Authorization', `Bearer ${loginTokenFor(TEST_CUSTOMER)}`)
+
+  it('cancels the authenticated customer booking and returns 204', async () => {
+    const response = await cancelRequest()
+
+    expect(response.status).toBe(204)
+    expect(cancelBookingByCreator).toHaveBeenCalledWith(TEST_CUSTOMER.id, 100)
+  })
+
+  it('returns 404 for missing or unauthorized bookings', async () => {
+    vi.mocked(cancelBookingByCreator).mockResolvedValue('not-found')
+
+    const response = await cancelRequest()
+
+    expect(response.status).toBe(404)
+  })
+
+  it('returns 409 when the booking is no longer pending', async () => {
+    vi.mocked(cancelBookingByCreator).mockResolvedValue('not-pending')
+
+    const response = await cancelRequest()
+
+    expect(response.status).toBe(409)
+  })
+
+  it('rejects an invalid booking id', async () => {
+    const response = await cancelRequest('zero')
+
+    expect(response.status).toBe(400)
+    expect(cancelBookingByCreator).not.toHaveBeenCalled()
   })
 })

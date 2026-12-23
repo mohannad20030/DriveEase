@@ -2,16 +2,19 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 
 const {
   mockQuery,
+  mockPoolQuery,
   mockWithTransaction,
   mockIsUserVerifiedForBooking,
   mockIsCompanyVerifiedForBooking,
   mockClient,
   mockCustomerProfile,
   mockUnavailableCarId,
+  mockCancellationStatus,
 } = vi.hoisted(() => {
   const query = vi.fn()
   return {
     mockQuery: query,
+    mockPoolQuery: vi.fn(),
     mockWithTransaction: vi.fn(),
     mockIsUserVerifiedForBooking: vi.fn(),
     mockIsCompanyVerifiedForBooking: vi.fn(),
@@ -21,11 +24,13 @@ const {
       company_id: null as number | null,
     },
     mockUnavailableCarId: { value: null as number | null },
+    mockCancellationStatus: { value: 'Pending' as string | null },
   }
 })
 
 vi.mock('../db/database.js', () => ({
   withTransaction: mockWithTransaction,
+  pool: { query: mockPoolQuery },
 }))
 
 vi.mock('../verification/verificationService.js', () => ({
@@ -33,7 +38,7 @@ vi.mock('../verification/verificationService.js', () => ({
   isCompanyVerifiedForBooking: mockIsCompanyVerifiedForBooking,
 }))
 
-import { insertBooking } from './bookingRepository.js'
+import { cancelBookingByCreator, findMyBookings, insertBooking } from './bookingRepository.js'
 
 const car = {
   id: 1,
@@ -63,6 +68,8 @@ describe('bookingRepository', () => {
     mockCustomerProfile.customer_type = 'Individual'
     mockCustomerProfile.company_id = null
     mockUnavailableCarId.value = null
+    mockCancellationStatus.value = 'Pending'
+    mockPoolQuery.mockReset()
 
     mockWithTransaction.mockImplementation(
       async (work: (client: { query: typeof mockQuery }) => Promise<unknown>) =>
@@ -70,20 +77,22 @@ describe('bookingRepository', () => {
     )
 
     mockQuery.mockImplementation(async (sql: string, values?: unknown[]) => {
-      if (sql.includes('FOR UPDATE')) {
-        return { rows: [car] }
-      }
-
-      if (sql.includes('FROM cars WHERE id')) {
-        return { rows: [car] }
-      }
-
       if (sql.includes('AS is_available')) {
         return { rows: [{ is_available: values?.[0] !== mockUnavailableCarId.value }] }
       }
 
       if (sql.includes('FROM customer_profiles')) {
         return { rows: [mockCustomerProfile] }
+      }
+
+      if (sql.includes('FOR UPDATE')) {
+        return mockCancellationStatus.value === null
+          ? { rows: [] }
+          : { rows: [{ booking_status: mockCancellationStatus.value }] }
+      }
+
+      if (sql.includes('FROM cars WHERE id')) {
+        return { rows: [car] }
       }
 
       if (sql.includes('INSERT INTO bookings')) {
@@ -246,5 +255,60 @@ describe('bookingRepository', () => {
       [secondItem.carId, secondItem.startDate, secondItem.endDate],
     ])
     expect(hasBookingInsert()).toBe(false)
+  })
+
+  it('lists only bookings created by the user or attached to an actively joined company', async () => {
+    mockPoolQuery.mockImplementation(async (sql: string) => {
+      if (String(sql).includes('COUNT(*)')) return { rows: [{ total: 2 }] }
+      return { rows: [{ id: 100, bookingStatus: 'Pending', totalAmount: 75, createdAt: new Date(), items: [] }] }
+    })
+
+    const result = await findMyBookings(5, 10, 0)
+
+    expect(result.total).toBe(2)
+    expect(mockPoolQuery).toHaveBeenCalledTimes(2)
+    for (const [sql, values] of mockPoolQuery.mock.calls) {
+      expect(String(sql)).toContain("company_members.membership_status = 'Active'")
+      expect(String(sql)).toContain('bookings.user_id = $1')
+      expect(values?.[0]).toBe(5)
+    }
+    expect(String(mockPoolQuery.mock.calls[1][0])).toContain('json_agg')
+    expect(String(mockPoolQuery.mock.calls[1][0])).toContain('ORDER BY bookings.created_at DESC, bookings.id DESC')
+    expect(mockPoolQuery.mock.calls[0][1]).toEqual([5])
+    expect(mockPoolQuery.mock.calls[1][1]).toEqual([5, 10, 0])
+  })
+
+  it('locks the creator-owned pending booking and atomically cancels it and its pending items', async () => {
+    await expect(cancelBookingByCreator(5, 100)).resolves.toBe('cancelled')
+
+    const lockCall = mockQuery.mock.calls.find(([sql]) => String(sql).includes('FOR UPDATE'))
+    expect(lockCall?.[1]).toEqual([100, 5])
+    expect(String(lockCall?.[0])).toContain('user_id = $2')
+    expect(mockQuery).toHaveBeenCalledWith(
+      "SELECT set_config('app.booking_status_changed_by', $1, true)",
+      ['5'],
+    )
+    expect(mockQuery).toHaveBeenCalledWith(
+      expect.stringContaining("SET booking_status = 'Cancelled'"),
+      [100, 5],
+    )
+    expect(mockQuery).toHaveBeenCalledWith(
+      expect.stringContaining("SET item_status = 'Cancelled'\n       WHERE booking_id = $1 AND item_status = 'Pending'"),
+      [100],
+    )
+    expect(mockWithTransaction).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not update a booking that is missing, not owned, or no longer pending', async () => {
+    mockCancellationStatus.value = 'Approved'
+
+    await expect(cancelBookingByCreator(5, 100)).resolves.toBe('not-pending')
+    expect(mockQuery.mock.calls.some(([sql]) => String(sql).includes('UPDATE bookings'))).toBe(false)
+    expect(mockQuery.mock.calls.some(([sql]) => String(sql).includes('UPDATE booking_items'))).toBe(false)
+
+    mockQuery.mockClear()
+    mockCancellationStatus.value = null
+    await expect(cancelBookingByCreator(6, 100)).resolves.toBe('not-found')
+    expect(mockQuery.mock.calls.some(([sql]) => String(sql).includes('UPDATE bookings'))).toBe(false)
   })
 })

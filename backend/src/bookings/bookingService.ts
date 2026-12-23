@@ -1,6 +1,12 @@
 import { HttpError } from '../errors/httpError.js'
-import { insertBooking } from './bookingRepository.js'
-import type { CreateBookingInput } from './bookingValidation.js'
+import {
+  cancelBookingByCreator,
+  findMyBookings,
+  insertBooking,
+  type BookingSummary,
+} from './bookingRepository.js'
+import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
+import type { CreateBookingInput, ListMyBookingsQuery } from './bookingValidation.js'
 
 export async function createBooking(
   userId: number,
@@ -26,4 +32,23 @@ export async function createBooking(
   }
 
   return insertBooking(userId, input)
+}
+
+export async function listMyBookings(
+  userId: number,
+  query: ListMyBookingsQuery,
+): Promise<Paginated<BookingSummary>> {
+  const { page, limit } = query
+  const { rows, total } = await findMyBookings(userId, limit, toOffset(page, limit))
+  return toPaginated(rows, total, page, limit)
+}
+
+export async function cancelBooking(userId: number, bookingId: number): Promise<void> {
+  const result = await cancelBookingByCreator(userId, bookingId)
+  if (result === 'not-found') {
+    throw new HttpError(404, 'Booking not found.')
+  }
+  if (result === 'not-pending') {
+    throw new HttpError(409, 'Only Pending bookings can be cancelled.')
+  }
 }
