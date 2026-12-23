@@ -1,0 +1,318 @@
+import type { PoolClient } from 'pg'
+import { pool } from '../db/database.js'
+import type { ReviewDecision, VerificationStatus } from './verificationPolicy.js'
+
+export interface UserDocumentRow {
+  id: number
+  userId: number
+  documentType: string
+  documentSide: 'Front' | 'Back' | null
+  fileUrl: string
+  verificationStatus: VerificationStatus
+  expiryDate: string | null
+  uploadedAt: string
+}
+
+export interface CompanyDocumentRow {
+  id: number
+  companyId: number
+  documentType: string
+  fileUrl: string
+  verificationStatus: VerificationStatus
+  uploadedAt: string
+}
+
+export interface PendingDocumentQueueItem {
+  kind: 'user' | 'company'
+  id: number
+  ownerId: number | null
+  companyId: number | null
+  ownerLabel: string
+  documentType: string
+  documentSide: 'Front' | 'Back' | null
+  verificationStatus: VerificationStatus
+  expiryDate: string | null
+  uploadedAt: string
+}
+
+export async function createUserDocument(input: {
+  userId: number
+  documentType: string
+  documentSide?: 'Front' | 'Back'
+  fileUrl: string
+  expiryDate?: string
+}): Promise<UserDocumentRow> {
+  const { rows } = await pool.query<UserDocumentRow>(
+    `INSERT INTO user_documents (
+       user_id,
+       document_type,
+       document_side,
+       file_url,
+       expiry_date
+     )
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING
+       id,
+       user_id AS "userId",
+       document_type AS "documentType",
+       document_side AS "documentSide",
+       file_url AS "fileUrl",
+       verification_status AS "verificationStatus",
+       expiry_date::text AS "expiryDate",
+       uploaded_at AS "uploadedAt"`,
+    [
+      input.userId,
+      input.documentType,
+      input.documentSide ?? null,
+      input.fileUrl,
+      input.expiryDate ?? null,
+    ],
+  )
+
+  const created = rows[0]
+  if (!created) {
+    throw new Error('Failed to insert user document.')
+  }
+  return created
+}
+
+export async function findUserDocumentsByUserId(
+  userId: number,
+): Promise<UserDocumentRow[]> {
+  const { rows } = await pool.query<UserDocumentRow>(
+    `SELECT
+       id,
+       user_id AS "userId",
+       document_type AS "documentType",
+       document_side AS "documentSide",
+       file_url AS "fileUrl",
+       verification_status AS "verificationStatus",
+       expiry_date::text AS "expiryDate",
+       uploaded_at AS "uploadedAt"
+     FROM user_documents
+     WHERE user_id = $1
+     ORDER BY uploaded_at DESC`,
+    [userId],
+  )
+
+  return rows
+}
+
+export async function isCompanyManager(
+  companyId: number,
+  userId: number,
+  userRole: string,
+): Promise<boolean> {
+  if (userRole === 'Admin') return true
+
+  const { rows } = await pool.query<{ allowed: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1
+       FROM companies c
+       JOIN customer_profiles cp ON cp.id = c.customer_profile_id
+       WHERE c.id = $1 AND cp.user_id = $2
+     ) AS allowed`,
+    [companyId, userId],
+  )
+
+  return Boolean(rows[0]?.allowed)
+}
+
+export async function createCompanyDocument(input: {
+  companyId: number
+  documentType: string
+  fileUrl: string
+}): Promise<CompanyDocumentRow> {
+  const { rows } = await pool.query<CompanyDocumentRow>(
+    `INSERT INTO company_documents (
+       company_id,
+       document_type,
+       file_url
+     )
+     VALUES ($1, $2, $3)
+     RETURNING
+       id,
+       company_id AS "companyId",
+       document_type AS "documentType",
+       file_url AS "fileUrl",
+       verification_status AS "verificationStatus",
+       uploaded_at AS "uploadedAt"`,
+    [input.companyId, input.documentType, input.fileUrl],
+  )
+
+  const created = rows[0]
+  if (!created) {
+    throw new Error('Failed to insert company document.')
+  }
+  return created
+}
+
+export async function findCompanyDocumentsByCompanyId(
+  companyId: number,
+): Promise<CompanyDocumentRow[]> {
+  const { rows } = await pool.query<CompanyDocumentRow>(
+    `SELECT
+       id,
+       company_id AS "companyId",
+       document_type AS "documentType",
+       file_url AS "fileUrl",
+       verification_status AS "verificationStatus",
+       uploaded_at AS "uploadedAt"
+     FROM company_documents
+     WHERE company_id = $1
+     ORDER BY uploaded_at DESC`,
+    [companyId],
+  )
+
+  return rows
+}
+
+export async function listPendingDocuments(
+  status: VerificationStatus = 'Pending',
+): Promise<PendingDocumentQueueItem[]> {
+  const { rows } = await pool.query<PendingDocumentQueueItem>(
+    `SELECT
+       kind,
+       id,
+       owner_id AS "ownerId",
+       company_id AS "companyId",
+       owner_label AS "ownerLabel",
+       document_type AS "documentType",
+       document_side AS "documentSide",
+       verification_status AS "verificationStatus",
+       expiry_date::text AS "expiryDate",
+       uploaded_at AS "uploadedAt"
+     FROM (
+       SELECT
+         'user'::text AS kind,
+         ud.id,
+         ud.user_id AS owner_id,
+         NULL::int AS company_id,
+         u.full_name AS owner_label,
+         ud.document_type,
+         ud.document_side,
+         ud.verification_status,
+         ud.expiry_date,
+         ud.uploaded_at
+       FROM user_documents ud
+       JOIN users u ON u.id = ud.user_id
+       WHERE ud.verification_status = $1
+
+       UNION ALL
+
+       SELECT
+         'company'::text AS kind,
+         cd.id,
+         NULL::int AS owner_id,
+         cd.company_id,
+         c.company_name AS owner_label,
+         cd.document_type,
+         NULL::varchar AS document_side,
+         cd.verification_status,
+         NULL::date AS expiry_date,
+         cd.uploaded_at
+       FROM company_documents cd
+       JOIN companies c ON c.id = cd.company_id
+       WHERE cd.verification_status = $1
+     ) queue
+     ORDER BY uploaded_at ASC, id ASC`,
+    [status],
+  )
+
+  return rows
+}
+
+export async function lockAndUpdateUserDocumentStatus(
+  client: PoolClient,
+  input: {
+    documentId: number
+    status: ReviewDecision
+  },
+): Promise<UserDocumentRow | null> {
+  const locked = await client.query<{ id: number }>(
+    `SELECT id FROM user_documents WHERE id = $1 FOR UPDATE`,
+    [input.documentId],
+  )
+  if (locked.rowCount === 0) return null
+
+  const { rows } = await client.query<UserDocumentRow>(
+    `UPDATE user_documents
+     SET verification_status = $1
+     WHERE id = $2
+     RETURNING
+       id,
+       user_id AS "userId",
+       document_type AS "documentType",
+       document_side AS "documentSide",
+       file_url AS "fileUrl",
+       verification_status AS "verificationStatus",
+       expiry_date::text AS "expiryDate",
+       uploaded_at AS "uploadedAt"`,
+    [input.status, input.documentId],
+  )
+
+  return rows[0] ?? null
+}
+
+export async function lockAndUpdateCompanyDocumentStatus(
+  client: PoolClient,
+  input: {
+    documentId: number
+    status: ReviewDecision
+  },
+): Promise<CompanyDocumentRow | null> {
+  const locked = await client.query<{ id: number }>(
+    `SELECT id FROM company_documents WHERE id = $1 FOR UPDATE`,
+    [input.documentId],
+  )
+  if (locked.rowCount === 0) return null
+
+  const { rows } = await client.query<CompanyDocumentRow>(
+    `UPDATE company_documents
+     SET verification_status = $1
+     WHERE id = $2
+     RETURNING
+       id,
+       company_id AS "companyId",
+       document_type AS "documentType",
+       file_url AS "fileUrl",
+       verification_status AS "verificationStatus",
+       uploaded_at AS "uploadedAt"`,
+    [input.status, input.documentId],
+  )
+
+  return rows[0] ?? null
+}
+
+export async function insertVerificationReview(
+  client: PoolClient,
+  input: {
+    kind: 'user' | 'company'
+    documentId: number
+    adminId: number
+    decision: ReviewDecision
+    notes: string | null
+  },
+): Promise<{ id: number; reviewedAt: string }> {
+  const userDocId = input.kind === 'user' ? input.documentId : null
+  const companyDocId = input.kind === 'company' ? input.documentId : null
+
+  const { rows } = await client.query<{ id: number; reviewedAt: string }>(
+    `INSERT INTO verification_reviews (
+       document_id,
+       company_document_id,
+       admin_id,
+       decision,
+       notes
+     )
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING id, reviewed_at AS "reviewedAt"`,
+    [userDocId, companyDocId, input.adminId, input.decision, input.notes],
+  )
+
+  const review = rows[0]
+  if (!review) {
+    throw new Error('Failed to insert verification review.')
+  }
+  return review
+}

@@ -17,6 +17,10 @@ dist-ssr
 backend/uploads/*
 !backend/uploads/.gitkeep
 
+# Ignore the entire private-documents folder
+backend/storage/private-documents/
+
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
