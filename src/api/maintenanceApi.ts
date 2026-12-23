@@ -1,6 +1,6 @@
 import { apiRequest } from './client'
 import type { Paginated } from '../types/api'
-import type { Maintenance, MaintenanceInput, MaintenanceStatus } from '../types/maintenance'
+import type { CarCalendar, Maintenance, MaintenanceInput, MaintenanceStatus } from '../types/maintenance'
 
 export interface MaintenanceQuery {
   page?: number
@@ -23,4 +23,8 @@ export function updateMaintenance(id: number, input: MaintenanceInput): Promise<
 
 export function deleteMaintenance(id: number): Promise<void> {
   return apiRequest(`/maintenance/${id}`, { method: 'DELETE' })
+}
+
+export function getCarCalendar(carId: number): Promise<CarCalendar> {
+  return apiRequest(`/maintenance/cars/${carId}/calendar`)
 }
