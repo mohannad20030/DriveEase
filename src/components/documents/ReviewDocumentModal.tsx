@@ -6,7 +6,7 @@ import Button from '../common/Button'
 import Input from '../common/Input'
 import Modal from '../common/Modal'
 import StatusBadge from '../common/StatusBadge'
-import { isImage } from './DocumentCard'
+import PrivateFile from './PrivateFile'
 
 interface ReviewDocumentModalProps {
   document: PendingDocument | null
@@ -52,13 +52,14 @@ export default function ReviewDocumentModal({ document, onClose, onReview }: Rev
             {document.documentSide ? ` (${document.documentSide})` : ''} · uploaded {formatDate(document.uploadedAt)}
             {document.expiryDate ? ` · expires ${formatDate(document.expiryDate)}` : ''}
           </p>
-          {isImage(document.fileUrl) ? (
-            <img className="review-image" src={document.fileUrl} alt={document.documentType} />
-          ) : (
-            <a className="btn btn-secondary btn-sm" href={document.fileUrl} target="_blank" rel="noreferrer">
-              Open file
-            </a>
-          )}
+          <div className="review-file">
+            <PrivateFile
+              documentId={document.id}
+              companyId={document.companyId}
+              hasFile={document.hasFile}
+              name={document.documentType}
+            />
+          </div>
           <Input
             label="Notes for the customer"
             multiline

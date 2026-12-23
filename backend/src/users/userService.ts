@@ -1,57 +1,29 @@
-import { unlink } from "node:fs/promises";
-import path from "node:path";
 import { findPublicUserById } from "../auth/authRepository.js";
 import { changeEmail, changePasswordHash, findPasswordHashByUserId } from "../auth/credentialsRepository.js";
 import { HttpError } from "../errors/httpError.js";
-import { UPLOAD_DIR } from "../middleware/upload.js";
 import type { PublicUser } from "../types/auth.js";
 import { isUniqueViolation } from "../utils/databaseErrors.js";
 import { hashPassword, verifyPassword } from "../utils/password.js";
-import { getUserProfileImageUrl, updateUserMe } from "./userRepository.js";
+import { findAvatarById, saveAvatar, updateUserMe, type Avatar } from "./userRepository.js";
 import type { ChangeEmailInput, ChangePasswordInput, UpdateMeInput } from "./userValidation.js";
-
-const AVATAR_URL_START = "/uploads/avatars/";
-
-async function deleteAvatarFile(imageUrl: string | null | undefined) {
-  if (!imageUrl || !imageUrl.startsWith(AVATAR_URL_START)) return;
-
-  const filename = path.basename(imageUrl);
-  const filePath = path.join(UPLOAD_DIR, "avatars", filename);
-
-  try {
-    await unlink(filePath);
-  } catch {
-    return;
-  }
-}
 
 export async function updateCurrentUserProfile(
   userId: number,
   input: UpdateMeInput,
-  uploadedFilename?: string
+  newAvatar?: Avatar
 ): Promise<PublicUser> {
-  let oldImageUrl: string | null = null;
-  let newImageUrl: string | undefined = undefined;
-
-  if (uploadedFilename) {
-    oldImageUrl = await getUserProfileImageUrl(userId);
-    newImageUrl = AVATAR_URL_START + uploadedFilename;
-  }
-
   const userWasFound = await updateUserMe({
     userId: userId,
     fullName: input.fullName,
     phone: input.phone,
-    profileImageUrl: newImageUrl,
   });
 
   if (!userWasFound) {
-    await deleteAvatarFile(newImageUrl);
     throw new HttpError(404, "User not found.");
   }
 
-  if (newImageUrl && oldImageUrl !== newImageUrl) {
-    await deleteAvatarFile(oldImageUrl);
+  if (newAvatar) {
+    await saveAvatar(userId, newAvatar);
   }
 
   const user = await findPublicUserById(userId);
@@ -59,6 +31,14 @@ export async function updateCurrentUserProfile(
     throw new HttpError(404, "User not found.");
   }
   return user;
+}
+
+export async function getAvatar(avatarId: string): Promise<Avatar> {
+  const avatar = await findAvatarById(avatarId);
+  if (!avatar) {
+    throw new HttpError(404, "Photo not found.");
+  }
+  return avatar;
 }
 
 const WRONG_CURRENT_PASSWORD_MESSAGE = "Your current password is incorrect.";

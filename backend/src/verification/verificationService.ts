@@ -1,6 +1,5 @@
 import { pool } from '../db/database.js'
 import { HttpError } from '../errors/httpError.js'
-import { removePrivateDocumentFile } from '../middleware/upload.js'
 import {
   ACTION_TO_STATUS,
   isVerified,
@@ -11,16 +10,17 @@ import {
 import {
   createCompanyDocument,
   createUserDocument,
+  findCompanyDocumentFile,
   findCompanyDocumentsByCompanyId,
+  findUserDocumentFile,
   findUserDocumentsByUserId,
   insertVerificationReview,
   isCompanyManager,
   listPendingDocuments,
   lockAndUpdateCompanyDocumentStatus,
   lockAndUpdateUserDocumentStatus,
-  type CompanyDocumentRow,
+  type DocumentFile,
   type PendingDocumentQueueItem,
-  type UserDocumentRow,
 } from './verificationRepository.js'
 import type {
   UploadCompanyDocumentInput,
@@ -34,15 +34,7 @@ const ALLOWED_STATUSES: VerificationStatus[] = [
   'Resubmission Required',
 ]
 
-function toPublicDocument(doc: UserDocumentRow) {
-  const { fileUrl: _fileUrl, ...safeDoc } = doc
-  return safeDoc
-}
-
-function toPublicCompanyDocument(doc: CompanyDocumentRow) {
-  const { fileUrl: _fileUrl, ...safeDoc } = doc
-  return safeDoc
-}
+const FILE_NOT_FOUND_MESSAGE = 'Document file not found.'
 
 async function assertCompanyManager(companyId: number, userId: number, role: string) {
   const allowed = await isCompanyManager(companyId, userId, role)
@@ -54,49 +46,42 @@ async function assertCompanyManager(companyId: number, userId: number, role: str
 export async function uploadMyDocument(
   userId: number,
   input: UploadUserDocumentInput,
-  storedFilename: string,
+  file: DocumentFile,
 ) {
-  try {
-    const doc = await createUserDocument({
-      userId,
-      documentType: input.documentType,
-      documentSide: input.documentSide,
-      fileUrl: storedFilename,
-      expiryDate: input.expiryDate,
-    })
-
-    return toPublicDocument(doc)
-  } catch (error) {
-    await removePrivateDocumentFile(storedFilename)
-    throw error
-  }
+  return createUserDocument({
+    userId,
+    documentType: input.documentType,
+    documentSide: input.documentSide,
+    expiryDate: input.expiryDate,
+    file,
+  })
 }
 
 export async function getMyDocuments(userId: number) {
-  const docs = await findUserDocumentsByUserId(userId)
-  return docs.map(toPublicDocument)
+  return findUserDocumentsByUserId(userId)
+}
+
+export async function getUserDocumentFile(
+  documentId: number,
+  actor: { id: number; role: string },
+): Promise<DocumentFile> {
+  const file = await findUserDocumentFile(documentId)
+  const canOpenFile = file && (actor.role === 'Admin' || file.userId === actor.id)
+
+  if (!canOpenFile) {
+    throw new HttpError(404, FILE_NOT_FOUND_MESSAGE)
+  }
+  return file
 }
 
 export async function uploadCompanyDocument(
   companyId: number,
   actor: { id: number; role: string },
   input: UploadCompanyDocumentInput,
-  storedFilename: string,
+  file: DocumentFile,
 ) {
-  try {
-    await assertCompanyManager(companyId, actor.id, actor.role)
-
-    const doc = await createCompanyDocument({
-      companyId,
-      documentType: input.documentType,
-      fileUrl: storedFilename,
-    })
-
-    return toPublicCompanyDocument(doc)
-  } catch (error) {
-    await removePrivateDocumentFile(storedFilename)
-    throw error
-  }
+  await assertCompanyManager(companyId, actor.id, actor.role)
+  return createCompanyDocument({ companyId, documentType: input.documentType, file })
 }
 
 export async function getCompanyDocuments(
@@ -104,8 +89,21 @@ export async function getCompanyDocuments(
   actor: { id: number; role: string },
 ) {
   await assertCompanyManager(companyId, actor.id, actor.role)
-  const docs = await findCompanyDocumentsByCompanyId(companyId)
-  return docs.map(toPublicCompanyDocument)
+  return findCompanyDocumentsByCompanyId(companyId)
+}
+
+export async function getCompanyDocumentFile(
+  companyId: number,
+  documentId: number,
+  actor: { id: number; role: string },
+): Promise<DocumentFile> {
+  await assertCompanyManager(companyId, actor.id, actor.role)
+
+  const file = await findCompanyDocumentFile(companyId, documentId)
+  if (!file) {
+    throw new HttpError(404, FILE_NOT_FOUND_MESSAGE)
+  }
+  return file
 }
 
 export async function getAdminDocumentQueue(

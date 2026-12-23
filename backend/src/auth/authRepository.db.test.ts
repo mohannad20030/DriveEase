@@ -10,6 +10,7 @@ import { readFile } from "node:fs/promises";
 import type { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type * as AuthRepository from "./authRepository.js";
+import type * as UserRepository from "../users/userRepository.js";
 import type * as CredentialsRepository from "./credentialsRepository.js";
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
@@ -18,6 +19,7 @@ describe.skipIf(!testDatabaseUrl)("auth SQL against a real database", () => {
   let pool: Pool;
   let repo: typeof AuthRepository;
   let credentials: typeof CredentialsRepository;
+  let users: typeof UserRepository;
 
   const count = async (table: string) =>
     Number((await pool.query(`SELECT COUNT(*) FROM ${table}`)).rows[0].count);
@@ -42,6 +44,7 @@ describe.skipIf(!testDatabaseUrl)("auth SQL against a real database", () => {
     ({ pool } = await import("../db/database.js"));
     repo = await import("./authRepository.js");
     credentials = await import("./credentialsRepository.js");
+    users = await import("../users/userRepository.js");
     await pool.query(await readFile(new URL("../db/schema.sql", import.meta.url), "utf8"));
   });
 
@@ -190,6 +193,23 @@ describe.skipIf(!testDatabaseUrl)("auth SQL against a real database", () => {
     const log = await pool.query("SELECT action FROM activity_logs WHERE user_id = $1 ORDER BY id", [id]);
     expect(log.rows.map((row) => row.action)).toEqual(["Registered", "PASSWORD_CHANGED"]);
     expect(await credentials.findPasswordHashByUserId(999)).toBeNull();
+  });
+
+  it("keeps one photo per user, and gives every new photo a new address", async () => {
+    const { id } = await repo.createCustomerWithProfile(individual());
+    expect((await repo.findPublicUserById(id))!.profileImageUrl).toBeNull();
+
+    await users.saveAvatar(id, { image: Buffer.from("first"), mimeType: "image/png" });
+    const firstUrl = (await repo.findPublicUserById(id))!.profileImageUrl!;
+    await users.saveAvatar(id, { image: Buffer.from("second"), mimeType: "image/jpeg" });
+    const secondUrl = (await repo.findPublicUserById(id))!.profileImageUrl!;
+
+    expect(secondUrl).not.toBe(firstUrl);
+    expect(await users.findAvatarById(firstUrl.split("/").pop()!)).toBeNull();
+    expect(await users.findAvatarById(secondUrl.split("/").pop()!)).toEqual({
+      image: Buffer.from("second"),
+      mimeType: "image/jpeg",
+    });
   });
 
   it("changes an email: only the new one can log in, and old reset links stop working", async () => {

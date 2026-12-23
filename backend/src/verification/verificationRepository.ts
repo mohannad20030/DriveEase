@@ -2,12 +2,17 @@ import type { PoolClient } from 'pg'
 import { pool } from '../db/database.js'
 import type { ReviewDecision, VerificationStatus } from './verificationPolicy.js'
 
+export interface DocumentFile {
+  data: Buffer
+  mimeType: string
+}
+
 export interface UserDocumentRow {
   id: number
   userId: number
   documentType: string
   documentSide: 'Front' | 'Back' | null
-  fileUrl: string
+  hasFile: boolean
   verificationStatus: VerificationStatus
   expiryDate: string | null
   uploadedAt: string
@@ -17,7 +22,7 @@ export interface CompanyDocumentRow {
   id: number
   companyId: number
   documentType: string
-  fileUrl: string
+  hasFile: boolean
   verificationStatus: VerificationStatus
   uploadedAt: string
 }
@@ -33,13 +38,14 @@ export interface PendingDocumentQueueItem {
   verificationStatus: VerificationStatus
   expiryDate: string | null
   uploadedAt: string
+  hasFile: boolean
 }
 
 export async function createUserDocument(input: {
   userId: number
   documentType: string
   documentSide?: 'Front' | 'Back'
-  fileUrl: string
+  file: DocumentFile
   expiryDate?: string
 }): Promise<UserDocumentRow> {
   const { rows } = await pool.query<UserDocumentRow>(
@@ -47,16 +53,17 @@ export async function createUserDocument(input: {
        user_id,
        document_type,
        document_side,
-       file_url,
+       file_data,
+       mime_type,
        expiry_date
      )
-     VALUES ($1, $2, $3, $4, $5)
+     VALUES ($1, $2, $3, $4, $5, $6)
      RETURNING
        id,
        user_id AS "userId",
        document_type AS "documentType",
        document_side AS "documentSide",
-       file_url AS "fileUrl",
+       file_data IS NOT NULL AS "hasFile",
        verification_status AS "verificationStatus",
        expiry_date::text AS "expiryDate",
        uploaded_at AS "uploadedAt"`,
@@ -64,7 +71,8 @@ export async function createUserDocument(input: {
       input.userId,
       input.documentType,
       input.documentSide ?? null,
-      input.fileUrl,
+      input.file.data,
+      input.file.mimeType,
       input.expiryDate ?? null,
     ],
   )
@@ -85,7 +93,7 @@ export async function findUserDocumentsByUserId(
        user_id AS "userId",
        document_type AS "documentType",
        document_side AS "documentSide",
-       file_url AS "fileUrl",
+       file_data IS NOT NULL AS "hasFile",
        verification_status AS "verificationStatus",
        expiry_date::text AS "expiryDate",
        uploaded_at AS "uploadedAt"
@@ -121,23 +129,24 @@ export async function isCompanyManager(
 export async function createCompanyDocument(input: {
   companyId: number
   documentType: string
-  fileUrl: string
+  file: DocumentFile
 }): Promise<CompanyDocumentRow> {
   const { rows } = await pool.query<CompanyDocumentRow>(
     `INSERT INTO company_documents (
        company_id,
        document_type,
-       file_url
+       file_data,
+       mime_type
      )
-     VALUES ($1, $2, $3)
+     VALUES ($1, $2, $3, $4)
      RETURNING
        id,
        company_id AS "companyId",
        document_type AS "documentType",
-       file_url AS "fileUrl",
+       file_data IS NOT NULL AS "hasFile",
        verification_status AS "verificationStatus",
        uploaded_at AS "uploadedAt"`,
-    [input.companyId, input.documentType, input.fileUrl],
+    [input.companyId, input.documentType, input.file.data, input.file.mimeType],
   )
 
   const created = rows[0]
@@ -155,7 +164,7 @@ export async function findCompanyDocumentsByCompanyId(
        id,
        company_id AS "companyId",
        document_type AS "documentType",
-       file_url AS "fileUrl",
+       file_data IS NOT NULL AS "hasFile",
        verification_status AS "verificationStatus",
        uploaded_at AS "uploadedAt"
      FROM company_documents
@@ -165,6 +174,33 @@ export async function findCompanyDocumentsByCompanyId(
   )
 
   return rows
+}
+
+export async function findUserDocumentFile(
+  documentId: number,
+): Promise<(DocumentFile & { userId: number }) | null> {
+  const { rows } = await pool.query<DocumentFile & { userId: number }>(
+    `SELECT user_id AS "userId", file_data AS data, mime_type AS "mimeType"
+     FROM user_documents
+     WHERE id = $1 AND file_data IS NOT NULL`,
+    [documentId],
+  )
+
+  return rows[0] ?? null
+}
+
+export async function findCompanyDocumentFile(
+  companyId: number,
+  documentId: number,
+): Promise<DocumentFile | null> {
+  const { rows } = await pool.query<DocumentFile>(
+    `SELECT file_data AS data, mime_type AS "mimeType"
+     FROM company_documents
+     WHERE id = $1 AND company_id = $2 AND file_data IS NOT NULL`,
+    [documentId, companyId],
+  )
+
+  return rows[0] ?? null
 }
 
 export async function listPendingDocuments(
@@ -181,7 +217,8 @@ export async function listPendingDocuments(
        document_side AS "documentSide",
        verification_status AS "verificationStatus",
        expiry_date::text AS "expiryDate",
-       uploaded_at AS "uploadedAt"
+       uploaded_at AS "uploadedAt",
+       has_file AS "hasFile"
      FROM (
        SELECT
          'user'::text AS kind,
@@ -193,7 +230,8 @@ export async function listPendingDocuments(
          ud.document_side,
          ud.verification_status,
          ud.expiry_date,
-         ud.uploaded_at
+         ud.uploaded_at,
+         ud.file_data IS NOT NULL AS has_file
        FROM user_documents ud
        JOIN users u ON u.id = ud.user_id
        WHERE ud.verification_status = $1
@@ -210,7 +248,8 @@ export async function listPendingDocuments(
          NULL::varchar AS document_side,
          cd.verification_status,
          NULL::date AS expiry_date,
-         cd.uploaded_at
+         cd.uploaded_at,
+         cd.file_data IS NOT NULL AS has_file
        FROM company_documents cd
        JOIN companies c ON c.id = cd.company_id
        WHERE cd.verification_status = $1
@@ -244,7 +283,7 @@ export async function lockAndUpdateUserDocumentStatus(
        user_id AS "userId",
        document_type AS "documentType",
        document_side AS "documentSide",
-       file_url AS "fileUrl",
+       file_data IS NOT NULL AS "hasFile",
        verification_status AS "verificationStatus",
        expiry_date::text AS "expiryDate",
        uploaded_at AS "uploadedAt"`,
@@ -275,7 +314,7 @@ export async function lockAndUpdateCompanyDocumentStatus(
        id,
        company_id AS "companyId",
        document_type AS "documentType",
-       file_url AS "fileUrl",
+       file_data IS NOT NULL AS "hasFile",
        verification_status AS "verificationStatus",
        uploaded_at AS "uploadedAt"`,
     [input.status, input.documentId],
