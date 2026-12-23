@@ -11,6 +11,8 @@ vi.mock('../db/database.js', () => ({
 
 import {
   getCompanyMembers,
+  getEligibleDriversForUser,
+  getMyMemberships,
   requestJoinCompany,
   updateCompanyMemberStatus,
 } from './memberService.js'
@@ -21,14 +23,11 @@ describe('memberService — join, duplicate, approve, remove & verification stat
   })
 
   it('creates a Pending join request for a new user', async () => {
-    // 1. findCompanyOwner
-    mockPoolQuery.mockResolvedValueOnce({
-      rows: [{ companyId: 10, ownerUserId: 1 }],
-    })
-    // 2. upsertJoinRequest
-    mockPoolQuery.mockResolvedValueOnce({
-      rows: [{ companyId: 10, userId: 42, membershipStatus: 'Pending' }],
-    })
+    mockPoolQuery
+      .mockResolvedValueOnce({ rows: [{ companyId: 10, ownerUserId: 1 }] })
+      .mockResolvedValueOnce({
+        rows: [{ companyId: 10, userId: 42, membershipStatus: 'Pending' }],
+      })
 
     const result = await requestJoinCompany(10, 42)
 
@@ -41,7 +40,6 @@ describe('memberService — join, duplicate, approve, remove & verification stat
   })
 
   it('handles duplicate join requests safely (keeps Active or re-queues Pending)', async () => {
-    // Duplicate while already Active
     mockPoolQuery
       .mockResolvedValueOnce({ rows: [{ companyId: 10, ownerUserId: 1 }] })
       .mockResolvedValueOnce({
@@ -56,7 +54,6 @@ describe('memberService — join, duplicate, approve, remove & verification stat
       alreadyMember: true,
     })
 
-    // Duplicate while previously Pending (idempotent)
     mockPoolQuery
       .mockResolvedValueOnce({ rows: [{ companyId: 10, ownerUserId: 1 }] })
       .mockResolvedValueOnce({
@@ -90,11 +87,11 @@ describe('memberService — join, duplicate, approve, remove & verification stat
 
   it('approves a Pending member as Active', async () => {
     mockPoolQuery
-      .mockResolvedValueOnce({ rows: [{ companyId: 10, ownerUserId: 1 }] }) // findCompanyOwner
-      .mockResolvedValueOnce({ rows: [{ allowed: true }] }) // isActiveCompanyManager
+      .mockResolvedValueOnce({ rows: [{ companyId: 10, ownerUserId: 1 }] })
+      .mockResolvedValueOnce({ rows: [{ allowed: true }] })
       .mockResolvedValueOnce({
         rows: [{ companyId: 10, userId: 42, membershipStatus: 'Active' }],
-      }) // setMemberStatus
+      })
 
     const updated = await updateCompanyMemberStatus(10, 1, 42, 'Active')
 
@@ -106,7 +103,6 @@ describe('memberService — join, duplicate, approve, remove & verification stat
   })
 
   it('removes an existing member and blocks removing the company owner', async () => {
-    // Attempt to remove owner -> 400
     mockPoolQuery
       .mockResolvedValueOnce({ rows: [{ companyId: 10, ownerUserId: 1 }] })
       .mockResolvedValueOnce({ rows: [{ allowed: true }] })
@@ -115,7 +111,6 @@ describe('memberService — join, duplicate, approve, remove & verification stat
     expect(ownerErr).toBeInstanceOf(HttpError)
     expect(ownerErr).toMatchObject({ status: 400 })
 
-    // Remove regular member -> Removed
     mockPoolQuery
       .mockResolvedValueOnce({ rows: [{ companyId: 10, ownerUserId: 1 }] })
       .mockResolvedValueOnce({ rows: [{ allowed: true }] })
@@ -132,7 +127,6 @@ describe('memberService — join, duplicate, approve, remove & verification stat
   })
 
   it('rejects non-managers on status changes and returns 404 for missing members', async () => {
-    // Forbidden
     mockPoolQuery
       .mockResolvedValueOnce({ rows: [{ companyId: 10, ownerUserId: 1 }] })
       .mockResolvedValueOnce({ rows: [{ allowed: false }] })
@@ -141,7 +135,6 @@ describe('memberService — join, duplicate, approve, remove & verification stat
     expect(forbidErr).toBeInstanceOf(HttpError)
     expect(forbidErr).toMatchObject({ status: 403 })
 
-    // Missing member
     mockPoolQuery
       .mockResolvedValueOnce({ rows: [{ companyId: 10, ownerUserId: 1 }] })
       .mockResolvedValueOnce({ rows: [{ allowed: true }] })
@@ -157,8 +150,8 @@ describe('memberService — join, duplicate, approve, remove & verification stat
     const futureDate = '2030-01-01'
 
     mockPoolQuery
-      .mockResolvedValueOnce({ rows: [{ companyId: 10, ownerUserId: 1 }] }) // findCompanyOwner
-      .mockResolvedValueOnce({ rows: [{ allowed: true }] }) // isActiveCompanyManager
+      .mockResolvedValueOnce({ rows: [{ companyId: 10, ownerUserId: 1 }] })
+      .mockResolvedValueOnce({ rows: [{ allowed: true }] })
       .mockResolvedValueOnce({
         rows: [
           {
@@ -224,6 +217,111 @@ describe('memberService — join, duplicate, approve, remove & verification stat
         verificationStatus: 'Unverified',
         expiryDate: null,
       },
+    ])
+  })
+
+  it('returns memberships with ownership flags for getMyMemberships', async () => {
+    mockPoolQuery.mockResolvedValueOnce({
+      rows: [
+        {
+          companyId: 10,
+          companyName: 'DriveEase Fleet',
+          membershipStatus: 'Active',
+          ownerUserId: 1,
+        },
+        {
+          companyId: 22,
+          companyName: 'Partner Logistics',
+          membershipStatus: 'Pending',
+          ownerUserId: 9,
+        },
+      ],
+    })
+
+    const memberships = await getMyMemberships(1)
+
+    expect(memberships).toEqual([
+      {
+        companyId: 10,
+        companyName: 'DriveEase Fleet',
+        membershipStatus: 'Active',
+        isOwner: true,
+      },
+      {
+        companyId: 22,
+        companyName: 'Partner Logistics',
+        membershipStatus: 'Pending',
+        isOwner: false,
+      },
+    ])
+  })
+
+  it('returns deduplicated eligible drivers including self and Active verified/unverified members', async () => {
+    const futureDate = '2030-01-01'
+    const pastDate = '2020-01-01'
+
+    // 1. selfRows
+    mockPoolQuery
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            userId: 1,
+            fullName: 'Owner User',
+            docStatus: 'Approved',
+            docExpiryDate: futureDate,
+          },
+        ],
+      })
+      // 2. managedCompanies
+      .mockResolvedValueOnce({ rows: [{ companyId: 10 }] })
+      // 3. listCompanyMembersWithDocs(10)
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            userId: 1,
+            fullName: 'Owner User',
+            email: 'owner@example.com',
+            membershipStatus: 'Active',
+            isOwner: true,
+            docStatus: 'Approved',
+            docExpiryDate: futureDate,
+          },
+          {
+            userId: 42,
+            fullName: 'Active Driver',
+            email: 'driver@example.com',
+            membershipStatus: 'Active',
+            isOwner: false,
+            docStatus: 'Approved',
+            docExpiryDate: futureDate,
+          },
+          {
+            userId: 43,
+            fullName: 'Expired Driver',
+            email: 'expired@example.com',
+            membershipStatus: 'Active',
+            isOwner: false,
+            docStatus: 'Approved',
+            docExpiryDate: pastDate,
+          },
+          {
+            userId: 44,
+            fullName: 'Pending Member',
+            email: 'pending@example.com',
+            membershipStatus: 'Pending',
+            isOwner: false,
+            docStatus: 'Approved',
+            docExpiryDate: futureDate,
+          },
+        ],
+      })
+
+    const drivers = await getEligibleDriversForUser(1)
+
+    expect(drivers).toEqual([
+      { userId: 1, fullName: 'Owner User', isVerified: true },
+      { userId: 42, fullName: 'Active Driver', isVerified: true },
+      { userId: 43, fullName: 'Expired Driver', isVerified: false },
     ])
   })
 })

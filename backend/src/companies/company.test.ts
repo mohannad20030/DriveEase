@@ -13,7 +13,13 @@ vi.mock('../db/database.js', () => ({
   },
 }))
 
-import { createCompanyForUser, updateCompanyForUser } from './companyService.js'
+import {
+  createCompanyForUser,
+  getCompanyForUser,
+  searchCompaniesForUser,
+  updateCompanyForUser,
+  updateMyCompanyForUser,
+} from './companyService.js'
 
 describe('companyService — registration, uniqueness & ownership', () => {
   beforeEach(() => {
@@ -219,5 +225,84 @@ describe('companyService — registration, uniqueness & ownership', () => {
 
     expect(updated.companyName).toBe('New Name')
     expect(updated.address).toBe('Sidon')
+  })
+
+  it('returns the owned company for getCompanyForUser', async () => {
+    mockPoolQuery
+      .mockResolvedValueOnce({ rows: [{ id: 12, userId: 5, customerType: 'Company' }] })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: 77,
+            customerProfileId: 12,
+            companyName: 'DriveEase Fleet SARL',
+            registrationNumber: 'REG-2026-001',
+            address: 'Beirut',
+            contactEmail: 'fleet@driveease.example',
+            contactPhone: '+96170000000',
+          },
+        ],
+      })
+
+    const company = await getCompanyForUser(5)
+    expect(company?.id).toBe(77)
+    expect(company?.companyName).toBe('DriveEase Fleet SARL')
+  })
+
+  it('falls back to active company membership for getCompanyForUser when user does not own a company', async () => {
+    mockPoolQuery
+      .mockResolvedValueOnce({ rows: [{ id: 20, userId: 88, customerType: 'Company' }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: 77,
+            customerProfileId: 12,
+            companyName: 'DriveEase Fleet SARL',
+            registrationNumber: 'REG-2026-001',
+            address: null,
+            contactEmail: null,
+            contactPhone: null,
+          },
+        ],
+      })
+
+    const company = await getCompanyForUser(88)
+    expect(company?.id).toBe(77)
+  })
+
+  it('returns 404 from updateMyCompanyForUser when caller has no company', async () => {
+    mockPoolQuery
+      .mockResolvedValueOnce({ rows: [{ id: 20, userId: 88, customerType: 'Company' }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+
+    const err = await updateMyCompanyForUser(88, { companyName: 'Ghost Co' }).catch((e) => e)
+    expect(err).toBeInstanceOf(HttpError)
+    expect(err).toMatchObject({ status: 404 })
+  })
+
+  it('returns empty array for blank search and queries matching companies otherwise', async () => {
+    const empty = await searchCompaniesForUser('')
+    expect(empty).toEqual([])
+    expect(mockPoolQuery).not.toHaveBeenCalled()
+
+    mockPoolQuery.mockResolvedValueOnce({
+      rows: [
+        {
+          id: 77,
+          customerProfileId: 12,
+          companyName: 'DriveEase Fleet SARL',
+          registrationNumber: 'REG-2026-001',
+          address: 'Beirut',
+          contactEmail: null,
+          contactPhone: null,
+        },
+      ],
+    })
+
+    const results = await searchCompaniesForUser('DriveEase')
+    expect(results).toHaveLength(1)
+    expect(results[0].companyName).toBe('DriveEase Fleet SARL')
   })
 })
