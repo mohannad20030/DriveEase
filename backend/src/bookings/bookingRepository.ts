@@ -3,6 +3,10 @@ import type { PoolClient } from 'pg'
 import { withTransaction } from '../db/database.js'
 import type { CreateBookingInput } from './bookingValidation.js'
 import { HttpError } from '../errors/httpError.js'
+import {
+  isCompanyVerifiedForBooking,
+  isUserVerifiedForBooking,
+} from '../verification/verificationService.js'
 
 const OFFICE_ADDRESS = 'DriveEase HQ, Beirut'
 const DELIVERY_FEE = 25
@@ -13,6 +17,11 @@ interface CarPriceRow {
   daily_price: string
   weekly_price: string | null
   monthly_price: string | null
+}
+
+interface CustomerProfileRow {
+  customer_type: 'Individual' | 'Company'
+  company_id: number | null
 }
 
 function calculateRentalPrice(
@@ -82,6 +91,28 @@ export async function insertBooking(
   input: CreateBookingInput,
 ): Promise<number> {
   return withTransaction(async (client) => {
+    const customerResult = await client.query<CustomerProfileRow>(
+      `SELECT customer_profiles.customer_type, companies.id AS company_id
+       FROM customer_profiles
+       LEFT JOIN companies
+         ON companies.customer_profile_id = customer_profiles.id
+       WHERE customer_profiles.user_id = $1`,
+      [userId],
+    )
+    const customer = customerResult.rows[0]
+    const companyId = customer?.company_id ?? null
+
+    let isVerified = false
+    if (customer?.customer_type === 'Company' && companyId !== null) {
+      isVerified = await isCompanyVerifiedForBooking(companyId, client)
+    } else if (customer?.customer_type === 'Individual') {
+      isVerified = await isUserVerifiedForBooking(userId, client)
+    }
+
+    if (!isVerified) {
+      throw new HttpError(403, 'Approved customer documents are required to book a car.')
+    }
+
     // Lock the cars in a consistent order to avoid conflicting bookings.
     const carIds = [...new Set(input.items.map((item) => item.carId))].sort(
       (a, b) => a - b,
@@ -132,18 +163,6 @@ export async function insertBooking(
         )
       }
     }
-
-    // Find the company associated with this customer, if any.
-    const companyResult = await client.query<{ company_id: number | null }>(
-      `SELECT companies.id AS company_id
-       FROM customer_profiles
-       LEFT JOIN companies
-         ON companies.customer_profile_id = customer_profiles.id
-       WHERE customer_profiles.user_id = $1`,
-      [userId],
-    )
-
-    const companyId = companyResult.rows[0]?.company_id ?? null
 
     const totalAmount = input.items.reduce((sum, item) => {
       const deliveryFee = item.pickupType === 'Delivery' ? DELIVERY_FEE : 0

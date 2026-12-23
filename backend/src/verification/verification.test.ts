@@ -238,4 +238,33 @@ describe('verificationService — verified-customer booking rules', () => {
 
     await expect(isCompanyVerifiedForBooking(2)).resolves.toBe(false)
   })
+
+  it('uses the supplied transaction client when checking user verification', async () => {
+    mockClientQuery.mockResolvedValueOnce({
+      rows: [
+        {
+          verificationStatus: 'Approved',
+          expiryDate: '2090-01-01',
+        },
+      ],
+    })
+    const client = { query: mockClientQuery } as never
+
+    await expect(isUserVerifiedForBooking(7, client)).resolves.toBe(true)
+
+    expect(mockClientQuery).toHaveBeenCalledWith(expect.stringContaining('FROM user_documents'), [7])
+    expect(mockPoolQuery).not.toHaveBeenCalled()
+  })
+
+  it('uses the supplied transaction client when checking company verification', async () => {
+    mockClientQuery.mockResolvedValueOnce({
+      rows: [{ verificationStatus: 'Approved' }],
+    })
+    const client = { query: mockClientQuery } as never
+
+    await expect(isCompanyVerifiedForBooking(2, client)).resolves.toBe(true)
+
+    expect(mockClientQuery).toHaveBeenCalledWith(expect.stringContaining('FROM company_documents'), [2])
+    expect(mockPoolQuery).not.toHaveBeenCalled()
+  })
 })
