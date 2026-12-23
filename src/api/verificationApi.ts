@@ -105,9 +105,8 @@ export async function listDocumentsForReview(
       item.documentType,
       item.documentSide ?? '',
       item.verificationStatus,
-      (item as PendingDocument & { ownerLabel?: string }).ownerLabel ?? '',
-      (item as PendingDocument & { ownerName?: string }).ownerName ?? '',
-      (item as PendingDocument & { ownerEmail?: string }).ownerEmail ?? '',
+      item.ownerName,
+      item.ownerEmail ?? '',
     ]
       .join(' ')
       .toLowerCase()

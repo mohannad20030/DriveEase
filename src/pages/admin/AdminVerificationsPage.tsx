@@ -75,6 +75,7 @@ export default function AdminVerificationsPage() {
         </>
       )}
       <ReviewDocumentModal
+        key={reviewing ? `${reviewing.kind}-${reviewing.id}` : 'closed'}
         document={reviewing}
         onClose={() => setReviewing(null)}
         onReview={async (decision, notes) => {

@@ -16,6 +16,7 @@ export interface UserDocumentRow {
   verificationStatus: VerificationStatus
   expiryDate: string | null
   uploadedAt: string
+  reviewNotes?: string | null
 }
 
 export interface CompanyDocumentRow {
@@ -25,6 +26,7 @@ export interface CompanyDocumentRow {
   hasFile: boolean
   verificationStatus: VerificationStatus
   uploadedAt: string
+  reviewNotes?: string | null
 }
 
 export interface PendingDocumentQueueItem {
@@ -32,7 +34,8 @@ export interface PendingDocumentQueueItem {
   id: number
   ownerId: number | null
   companyId: number | null
-  ownerLabel: string
+  ownerName: string
+  ownerEmail: string | null
   documentType: string
   documentSide: 'Front' | 'Back' | null
   verificationStatus: VerificationStatus
@@ -98,7 +101,14 @@ export async function findUserDocumentsByUserId(
        file_data IS NOT NULL AS "hasFile",
        verification_status AS "verificationStatus",
        expiry_date::text AS "expiryDate",
-       uploaded_at AS "uploadedAt"
+       uploaded_at AS "uploadedAt",
+       (
+         SELECT notes
+         FROM verification_reviews
+         WHERE document_id = user_documents.id
+         ORDER BY reviewed_at DESC, id DESC
+         LIMIT 1
+       ) AS "reviewNotes"
      FROM user_documents
      WHERE user_id = $1
      ORDER BY uploaded_at DESC`,
@@ -170,7 +180,14 @@ export async function findCompanyDocumentsByCompanyId(
        document_type AS "documentType",
        file_data IS NOT NULL AS "hasFile",
        verification_status AS "verificationStatus",
-       uploaded_at AS "uploadedAt"
+       uploaded_at AS "uploadedAt",
+       (
+         SELECT notes
+         FROM verification_reviews
+         WHERE company_document_id = company_documents.id
+         ORDER BY reviewed_at DESC, id DESC
+         LIMIT 1
+       ) AS "reviewNotes"
      FROM company_documents
      WHERE company_id = $1
      ORDER BY uploaded_at DESC`,
@@ -216,7 +233,8 @@ export async function listPendingDocuments(
        id,
        owner_id AS "ownerId",
        company_id AS "companyId",
-       owner_label AS "ownerLabel",
+       owner_name AS "ownerName",
+       owner_email AS "ownerEmail",
        document_type AS "documentType",
        document_side AS "documentSide",
        verification_status AS "verificationStatus",
@@ -229,7 +247,8 @@ export async function listPendingDocuments(
          ud.id,
          ud.user_id AS owner_id,
          NULL::int AS company_id,
-         u.full_name AS owner_label,
+         u.full_name AS owner_name,
+         uc.email AS owner_email,
          ud.document_type,
          ud.document_side,
          ud.verification_status,
@@ -238,6 +257,7 @@ export async function listPendingDocuments(
          ud.file_data IS NOT NULL AS has_file
        FROM user_documents ud
        JOIN users u ON u.id = ud.user_id
+       LEFT JOIN user_credentials uc ON uc.user_id = u.id
        WHERE ud.verification_status = $1
 
        UNION ALL
@@ -247,7 +267,8 @@ export async function listPendingDocuments(
          cd.id,
          NULL::int AS owner_id,
          cd.company_id,
-         c.company_name AS owner_label,
+         c.company_name AS owner_name,
+         COALESCE(c.contact_email, uc.email) AS owner_email,
          cd.document_type,
          NULL::varchar AS document_side,
          cd.verification_status,
@@ -256,6 +277,8 @@ export async function listPendingDocuments(
          cd.file_data IS NOT NULL AS has_file
        FROM company_documents cd
        JOIN companies c ON c.id = cd.company_id
+       JOIN customer_profiles cp ON cp.id = c.customer_profile_id
+       LEFT JOIN user_credentials uc ON uc.user_id = cp.user_id
        WHERE cd.verification_status = $1
      ) queue
      ORDER BY uploaded_at ASC, id ASC`,

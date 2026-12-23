@@ -30,7 +30,7 @@ export interface PendingDocument {
   id: number
   companyId: number | null
   ownerName: string
-  ownerEmail: string
+  ownerEmail: string | null
   documentType: string
   documentSide: DocumentSide | null
   hasFile: boolean
