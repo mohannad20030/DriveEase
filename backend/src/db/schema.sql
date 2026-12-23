@@ -1,6 +1,7 @@
 Begin;
 -- pg_trgm: lets PostgreSQL search for text anywhere inside a value quickly (used by the car search)
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS btree_gist;
 
 CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
@@ -166,6 +167,33 @@ CREATE TABLE IF NOT EXISTS booking_items (
   CONSTRAINT fk_booking_items_booking_id_bookings FOREIGN KEY (booking_id) REFERENCES bookings (id),
   CONSTRAINT fk_booking_items_car_id_cars FOREIGN KEY (car_id) REFERENCES cars (id)
 );
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'booking_items_valid_date_range'
+      AND conrelid = 'booking_items'::regclass
+  ) THEN
+    ALTER TABLE booking_items
+      ADD CONSTRAINT booking_items_valid_date_range
+      CHECK (end_date > start_date);
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'booking_items_no_overlapping_active_bookings'
+      AND conrelid = 'booking_items'::regclass
+  ) THEN
+    ALTER TABLE booking_items
+      ADD CONSTRAINT booking_items_no_overlapping_active_bookings
+      EXCLUDE USING gist (
+        car_id WITH =,
+        tstzrange(start_date, end_date, '[)') WITH &&
+      ) WHERE (item_status IN ('Pending', 'Approved', 'Active'));
+  END IF;
+END;
+$$;
 
 CREATE TABLE IF NOT EXISTS booking_drivers (
   id SERIAL PRIMARY KEY,
