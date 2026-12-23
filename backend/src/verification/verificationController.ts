@@ -1,16 +1,18 @@
 import type { NextFunction, Request, Response } from 'express'
 import type { ZodError } from 'zod'
 import { HttpError } from '../errors/httpError.js'
-import { removePrivateDocumentFile } from '../middleware/upload.js'
 import type { ReviewAction } from './verificationPolicy.js'
 import {
   getAdminDocumentQueue,
+  getCompanyDocumentFile,
   getCompanyDocuments,
   getMyDocuments,
+  getUserDocumentFile,
   reviewDocumentAsAdmin,
   uploadCompanyDocument,
   uploadMyDocument,
 } from './verificationService.js'
+import type { DocumentFile } from './verificationRepository.js'
 import {
   uploadCompanyDocumentSchema,
   uploadUserDocumentSchema,
@@ -49,6 +51,29 @@ function requireUser(req: Request) {
   return req.user
 }
 
+function sendPrivateFile(res: Response, file: DocumentFile) {
+  res.setHeader('Content-Type', file.mimeType)
+  res.setHeader('Cache-Control', 'private, no-store')
+  res.send(file.data)
+}
+
+export async function handleGetUserDocumentFile(req: Request, res: Response) {
+  const user = requireUser(req)
+  const documentId = parsePositiveIntId(req.params.id, 'documentId')
+
+  const file = await getUserDocumentFile(documentId, user)
+  sendPrivateFile(res, file)
+}
+
+export async function handleGetCompanyDocumentFile(req: Request, res: Response) {
+  const user = requireUser(req)
+  const companyId = parsePositiveIntId(req.params.id, 'companyId')
+  const documentId = parsePositiveIntId(req.params.documentId, 'documentId')
+
+  const file = await getCompanyDocumentFile(companyId, documentId, user)
+  sendPrivateFile(res, file)
+}
+
 export async function handleUploadDocument(
   req: Request,
   res: Response,
@@ -65,11 +90,13 @@ export async function handleUploadDocument(
 
     const parsed = uploadUserDocumentSchema.safeParse(req.body)
     if (!parsed.success) {
-      await removePrivateDocumentFile(req.file.filename)
       throw new HttpError(400, 'Invalid document data.', zodIssuesToFieldErrors(parsed.error))
     }
 
-    const document = await uploadMyDocument(user.id, parsed.data, req.file.filename)
+    const document = await uploadMyDocument(user.id, parsed.data, {
+      data: req.file.buffer,
+      mimeType: req.file.mimetype,
+    })
     res.status(201).json({ document })
   } catch (error) {
     next(error)
@@ -107,7 +134,6 @@ export async function handleUploadCompanyDocument(
 
     const parsed = uploadCompanyDocumentSchema.safeParse(req.body)
     if (!parsed.success) {
-      await removePrivateDocumentFile(req.file.filename)
       throw new HttpError(400, 'Invalid document data.', zodIssuesToFieldErrors(parsed.error))
     }
 
@@ -115,7 +141,7 @@ export async function handleUploadCompanyDocument(
       companyId,
       user,
       parsed.data,
-      req.file.filename,
+      { data: req.file.buffer, mimeType: req.file.mimetype },
     )
     res.status(201).json({ document })
   } catch (error) {

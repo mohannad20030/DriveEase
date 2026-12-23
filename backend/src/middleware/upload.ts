@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
-import { unlink, writeFile } from 'node:fs/promises'
+import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { NextFunction, Request, Response } from 'express'
 import multer from 'multer'
@@ -8,11 +8,6 @@ import { HttpError } from '../errors/httpError.js'
 
 /** Folder for public uploaded files (UPLOAD_DIR in .env), served at /uploads. */
 export const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR ?? 'uploads')
-
-/** Private folder for user documents (NOT served statically by Express). */
-export const PRIVATE_DOCUMENTS_DIR = path.resolve(
-  process.env.PRIVATE_DOCUMENTS_DIR ?? path.join('storage', 'private-documents')
-)
 
 const MAX_SIZE_MB = Number(process.env.MAX_UPLOAD_SIZE_MB ?? 5)
 
@@ -22,10 +17,7 @@ const IMAGE_TYPES: Record<string, string> = {
   'image/webp': '.webp',
 }
 
-const DOC_TYPES: Record<string, string> = {
-  ...IMAGE_TYPES,
-  'application/pdf': '.pdf',
-}
+const DOCUMENT_TYPES = [...Object.keys(IMAGE_TYPES), 'application/pdf']
 
 /** The first bytes of each allowed format, to catch files that only pretend to be images. */
 const startsLikeImage = (bytes: Buffer) =>
@@ -40,17 +32,12 @@ const startsLikeDocument = (bytes: Buffer, mimeType: string) => {
   return startsLikeImage(bytes)
 }
 
-/**
- * Accepts one image in the "image" form field (JPG, PNG or WEBP, up to
- * MAX_UPLOAD_SIZE_MB) and saves it as uploads/<folder>/<random name>.
- */
-export function imageUpload(folder: string) {
-  const destination = path.join(UPLOAD_DIR, folder)
-  mkdirSync(destination, { recursive: true })
+const MAX_AVATAR_SIZE_MB = 1
 
+function receiveImage(maxSizeMb: number, saveImage?: (file: Express.Multer.File) => Promise<void>) {
   const upload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: MAX_SIZE_MB * 1024 * 1024, files: 1 },
+    limits: { fileSize: maxSizeMb * 1024 * 1024, files: 1 },
     fileFilter: (_req, file, accept) => {
       if (IMAGE_TYPES[file.mimetype]) return accept(null, true)
       accept(
@@ -67,7 +54,7 @@ export function imageUpload(folder: string) {
         if (error instanceof multer.MulterError) {
           const message =
             error.code === 'LIMIT_FILE_SIZE'
-              ? `The photo can be at most ${MAX_SIZE_MB} MB.`
+              ? `The photo can be at most ${maxSizeMb} MB.`
               : 'Send one photo in the "image" field.'
           throw new HttpError(400, message, { image: message })
         }
@@ -78,9 +65,7 @@ export function imageUpload(folder: string) {
               image: 'This file is not a real JPG, PNG or WEBP photo.',
             })
           }
-          const filename = `${randomUUID()}${IMAGE_TYPES[req.file.mimetype]}`
-          await writeFile(path.join(destination, filename), req.file.buffer)
-          req.file.filename = filename
+          if (saveImage) await saveImage(req.file)
         }
         next()
       } catch (failure) {
@@ -90,18 +75,31 @@ export function imageUpload(folder: string) {
   }
 }
 
+/** Saves the photo as a file: uploads/<folder>/<random name>. */
+export function imageUpload(folder: string) {
+  const destination = path.join(UPLOAD_DIR, folder)
+  mkdirSync(destination, { recursive: true })
+
+  return receiveImage(MAX_SIZE_MB, async (file) => {
+    const filename = `${randomUUID()}${IMAGE_TYPES[file.mimetype]}`
+    await writeFile(path.join(destination, filename), file.buffer)
+    file.filename = filename
+  })
+}
+
+/** Keeps the photo in memory, because profile photos are saved in the database. */
+export const avatarUpload = receiveImage(MAX_AVATAR_SIZE_MB)
+
 /**
- * Accepts one private document (PDF, JPG, PNG or WEBP) and stores it in
- * PRIVATE_DOCUMENTS_DIR under a random UUID filename.
+ * Accepts one private document (PDF, JPG, PNG or WEBP) and keeps it in memory,
+ * because documents are saved in the database.
  */
 export function documentUpload(fieldName = 'file') {
-  mkdirSync(PRIVATE_DOCUMENTS_DIR, { recursive: true })
-
   const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: MAX_SIZE_MB * 1024 * 1024, files: 1 },
     fileFilter: (_req, file, accept) => {
-      if (DOC_TYPES[file.mimetype]) return accept(null, true)
+      if (DOCUMENT_TYPES.includes(file.mimetype)) return accept(null, true)
       accept(
         new HttpError(400, 'Only PDF, JPG, PNG, or WEBP files are allowed.', {
           [fieldName]: 'Only PDF, JPG, PNG, or WEBP files are allowed.',
@@ -111,7 +109,7 @@ export function documentUpload(fieldName = 'file') {
   }).single(fieldName)
 
   return (req: Request, res: Response, next: NextFunction) => {
-    upload(req, res, async (error: unknown) => {
+    upload(req, res, (error: unknown) => {
       try {
         if (error instanceof multer.MulterError) {
           const message =
@@ -128,11 +126,6 @@ export function documentUpload(fieldName = 'file') {
               [fieldName]: 'File contents do not match its declared type.',
             })
           }
-          const filename = `${randomUUID()}${DOC_TYPES[req.file.mimetype]}`
-          const fullPath = path.join(PRIVATE_DOCUMENTS_DIR, filename)
-          await writeFile(fullPath, req.file.buffer)
-          req.file.filename = filename
-          req.file.path = fullPath
         }
         next()
       } catch (failure) {
@@ -140,9 +133,4 @@ export function documentUpload(fieldName = 'file') {
       }
     })
   }
-}
-
-export async function removePrivateDocumentFile(filename: string) {
-  const safeName = path.basename(filename)
-  await unlink(path.join(PRIVATE_DOCUMENTS_DIR, safeName)).catch(() => undefined)
 }

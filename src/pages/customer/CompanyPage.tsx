@@ -20,11 +20,15 @@ import { useToast } from '../../hooks/useToast'
 import type { CompanyInput } from '../../types/company'
 import { COMPANY_DOCUMENT_TYPES } from '../../utils/constants'
 
-function ManagerView() {
+interface ManagerViewProps {
+  companyId: number
+}
+
+function ManagerView({ companyId }: ManagerViewProps) {
   const toast = useToast()
   const { refreshUser } = useAuth()
   const company = useFetch(getMyCompany)
-  const documents = useFetch(getCompanyDocuments)
+  const documents = useFetch(() => getCompanyDocuments(companyId), [companyId])
   const [saving, setSaving] = useState(false)
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({})
 
@@ -77,7 +81,7 @@ function ManagerView() {
             withSide={false}
             withExpiry={false}
             onUpload={async (input) => {
-              await uploadCompanyDocument(input)
+              await uploadCompanyDocument(companyId, input)
               toast.show('Company document uploaded.')
               documents.reload()
               refreshUser()
@@ -191,6 +195,9 @@ function MemberView() {
 }
 
 export default function CompanyPage() {
-  const { isCompanyManager } = useAuth()
-  return isCompanyManager ? <ManagerView /> : <MemberView />
+  const { user } = useAuth()
+  const companyId = user?.companyId
+
+  if (companyId) return <ManagerView companyId={companyId} />
+  return <MemberView />
 }

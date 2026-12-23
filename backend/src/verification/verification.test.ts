@@ -20,11 +20,6 @@ vi.mock('../db/database.js', () => ({
   },
 }))
 
-// Mock upload cleanup so tests don't touch the filesystem
-vi.mock('../middleware/upload.js', () => ({
-  removePrivateDocumentFile: vi.fn().mockResolvedValue(undefined),
-}))
-
 import {
   getAdminDocumentQueue,
   isCompanyVerifiedForBooking,

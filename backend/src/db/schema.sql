@@ -21,6 +21,14 @@ CREATE TABLE IF NOT EXISTS user_credentials (
   CONSTRAINT fk_user_credentials_user_id_users FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS user_avatars (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id INTEGER NOT NULL UNIQUE,
+  image BYTEA NOT NULL,
+  mime_type VARCHAR(20) NOT NULL CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp')),
+  CONSTRAINT fk_user_avatars_user_id_users FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS customer_profiles (
   id SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL UNIQUE,
@@ -109,7 +117,9 @@ CREATE TABLE IF NOT EXISTS user_documents (
   user_id INTEGER NOT NULL,
   document_type VARCHAR(50) NOT NULL,
   document_side VARCHAR(20) CHECK (document_side IN ('Front', 'Back')),
-  file_url TEXT NOT NULL,
+  file_url TEXT,
+  file_data BYTEA,
+  mime_type VARCHAR(30) CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')),
   verification_status VARCHAR(30) NOT NULL DEFAULT 'Pending' CHECK (verification_status IN ('Pending', 'Approved', 'Rejected', 'Resubmission Required')),
   expiry_date DATE,
   uploaded_at TIMESTAMPTZ DEFAULT NOW(),
@@ -120,7 +130,9 @@ CREATE TABLE IF NOT EXISTS company_documents (
   id SERIAL PRIMARY KEY,
   company_id INTEGER NOT NULL,
   document_type VARCHAR(100) NOT NULL,
-  file_url TEXT NOT NULL,
+  file_url TEXT,
+  file_data BYTEA,
+  mime_type VARCHAR(30) CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')),
   verification_status VARCHAR(30) NOT NULL DEFAULT 'Pending' CHECK (verification_status IN ('Pending', 'Approved', 'Rejected', 'Resubmission Required')),
   uploaded_at TIMESTAMPTZ DEFAULT NOW(),
   CONSTRAINT fk_company_documents_company_id_companies FOREIGN KEY (company_id) REFERENCES companies (id)

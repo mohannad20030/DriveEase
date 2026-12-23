@@ -9,10 +9,11 @@ import { initials } from '../../components/layout/Sidebar'
 import { useAuth } from '../../hooks/useAuth'
 import { useToast } from '../../hooks/useToast'
 import { formatDate } from '../../utils/formatDate'
+import { shrinkPhoto } from '../../utils/shrinkPhoto'
 import { EMAIL_PATTERN, PHONE_PATTERN, passwordProblem } from '../../utils/validation'
 
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
-const MAX_PHOTO_SIZE_MB = 5
+const MAX_PHOTO_SIZE_MB = 10
 
 export default function ProfilePage() {
   const { user, setUser, logout } = useAuth()
@@ -67,7 +68,8 @@ export default function ProfilePage() {
 
     setPhotoUploading(true)
     try {
-      const updatedUser = await uploadProfilePhoto(photo)
+      const smallPhoto = await shrinkPhoto(photo)
+      const updatedUser = await uploadProfilePhoto(smallPhoto)
       setUser(updatedUser)
       toast.show('Profile photo updated.')
     } catch (err) {

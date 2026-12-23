@@ -3,8 +3,10 @@ import { authenticate } from '../middleware/auth.js'
 import { documentUpload } from '../middleware/upload.js'
 import {
   handleGetAdminPendingDocuments,
+  handleGetCompanyDocumentFile,
   handleGetCompanyDocuments,
   handleGetMyDocuments,
+  handleGetUserDocumentFile,
   handleReviewDocument,
   handleUploadCompanyDocument,
   handleUploadDocument,
@@ -29,6 +31,7 @@ router.use(authenticate)
 // User documents
 router.post('/', documentUpload('file'), handleUploadDocument)
 router.get('/me', handleGetMyDocuments)
+router.get('/:id/file', handleGetUserDocumentFile)
 
 // Admin verification queue & review (mounted under /api/verification -> /api/verification/admin/...)
 router.get('/admin/documents/pending', requireAdmin, handleGetAdminPendingDocuments)
@@ -40,5 +43,6 @@ export const companyDocumentRoutes = Router()
 companyDocumentRoutes.use(authenticate)
 companyDocumentRoutes.post('/:id/documents', documentUpload('file'), handleUploadCompanyDocument)
 companyDocumentRoutes.get('/:id/documents', handleGetCompanyDocuments)
+companyDocumentRoutes.get('/:id/documents/:documentId/file', handleGetCompanyDocumentFile)
 
 export default router

@@ -2,8 +2,8 @@ import type { Request, Response } from "express";
 import { clearLoginCookie } from "../auth/authController.js";
 import { HttpError } from "../errors/httpError.js";
 import { validate } from "../middleware/validate.js";
-import { changeMyEmail, changeMyPassword, updateCurrentUserProfile } from "./userService.js";
-import { changeEmailSchema, changePasswordSchema, updateMeSchema } from "./userValidation.js";
+import { changeMyEmail, changeMyPassword, getAvatar, updateCurrentUserProfile } from "./userService.js";
+import { avatarParamsSchema, changeEmailSchema, changePasswordSchema, updateMeSchema } from "./userValidation.js";
 
 export async function updateMe(req: Request, res: Response) {
   if (!req.user) {
@@ -11,10 +11,20 @@ export async function updateMe(req: Request, res: Response) {
   }
 
   const input = validate(updateMeSchema, req.body ?? {});
-  const uploadedFilename = req.file ? req.file.filename : undefined;
+  const newAvatar = req.file ? { image: req.file.buffer, mimeType: req.file.mimetype } : undefined;
 
-  const user = await updateCurrentUserProfile(req.user.id, input, uploadedFilename);
+  const user = await updateCurrentUserProfile(req.user.id, input, newAvatar);
   return res.status(200).json(user);
+}
+
+export async function sendAvatar(req: Request, res: Response) {
+  const { avatarId } = validate(avatarParamsSchema, req.params);
+  const avatar = await getAvatar(avatarId);
+
+  res.setHeader("Content-Type", avatar.mimeType);
+  res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+  res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+  return res.send(avatar.image);
 }
 
 export async function changePassword(req: Request, res: Response) {

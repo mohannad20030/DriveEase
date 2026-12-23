@@ -1391,11 +1391,12 @@ a.stat-card:hover {
   text-transform: uppercase;
 }
 
-.review-image {
-  width: 100%;
-  max-height: 420px;
+.review-file .doc-preview {
+  height: 420px;
+}
+
+.review-file .doc-preview img {
   object-fit: contain;
-  background: #000;
 }
 
 /* ===== Notifications ===== */

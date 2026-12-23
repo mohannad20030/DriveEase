@@ -1,4 +1,4 @@
-import { ApiError, apiRequest } from './client'
+import { ApiError, apiRequest, downloadFile } from './client'
 import type { Paginated } from '../types/api'
 import type {
   CompanyDocument,
@@ -8,6 +8,7 @@ import type {
   UserDocument,
   VerificationStatus,
 } from '../types/document'
+import { shrinkDocument } from '../utils/shrinkPhoto'
 
 const MAX_UPLOAD_MB = 5
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
@@ -18,9 +19,9 @@ export function validateUpload(file: File): string | null {
   return null
 }
 
-function toFormData(input: UploadDocumentInput): FormData {
+async function toFormData(input: UploadDocumentInput): Promise<FormData> {
   const form = new FormData()
-  form.append('file', input.file)
+  form.append('file', await shrinkDocument(input.file))
   form.append('documentType', input.documentType)
   if (input.documentSide) form.append('documentSide', input.documentSide)
   if (input.expiryDate) form.append('expiryDate', input.expiryDate)
@@ -34,11 +35,20 @@ export function getMyDocuments(): Promise<UserDocument[]> {
 export async function uploadMyDocument(input: UploadDocumentInput): Promise<UserDocument> {
   const problem = validateUpload(input.file)
   if (problem) throw new ApiError(400, problem)
-  return apiRequest('/documents', { method: 'POST', body: toFormData(input) })
+  return apiRequest('/documents', { method: 'POST', body: await toFormData(input) })
 }
 
-export function getCompanyDocuments(companyId: number): Promise<CompanyDocument[]> {
-  return apiRequest(`/companies/${companyId}/documents`)
+export function getUserDocumentFile(documentId: number): Promise<Blob> {
+  return downloadFile(`/documents/${documentId}/file`)
+}
+
+export function getCompanyDocumentFile(companyId: number, documentId: number): Promise<Blob> {
+  return downloadFile(`/companies/${companyId}/documents/${documentId}/file`)
+}
+
+export async function getCompanyDocuments(companyId: number): Promise<CompanyDocument[]> {
+  const response = await apiRequest<{ documents: CompanyDocument[] }>(`/companies/${companyId}/documents`)
+  return response.documents
 }
 
 export async function uploadCompanyDocument(
@@ -47,7 +57,7 @@ export async function uploadCompanyDocument(
 ): Promise<CompanyDocument> {
   const problem = validateUpload(input.file)
   if (problem) throw new ApiError(400, problem)
-  return apiRequest(`/companies/${companyId}/documents`, { method: 'POST', body: toFormData(input) })
+  return apiRequest(`/companies/${companyId}/documents`, { method: 'POST', body: await toFormData(input) })
 }
 
 export interface DocumentQuery {

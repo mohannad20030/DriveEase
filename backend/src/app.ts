@@ -52,16 +52,6 @@ app.use(
   express.static(UPLOAD_DIR, { fallthrough: false, index: false, dotfiles: 'deny' }),
 )
 
-// Uploaded photos. The website runs on another port, so allow it to show them.
-app.use(
-  '/uploads',
-  (_req, res, next) => {
-    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
-    next()
-  },
-  express.static(UPLOAD_DIR, { fallthrough: false, index: false, dotfiles: 'deny' }),
-)
-
 app.use((_req, res) => {
   return res.status(404).json({ error: 'Route not found.' })
 })
