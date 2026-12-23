@@ -1,0 +1,62 @@
+import type { NextFunction, Request, Response } from 'express'
+import type { ZodError } from 'zod'
+import { HttpError } from '../errors/httpError.js'
+import { createCompanyForUser, updateCompanyForUser } from './companyService.js'
+import { createCompanySchema, updateCompanySchema } from './companyValidation.js'
+
+function parsePositiveIntId(raw: string | string[] | undefined, name = 'id'): number {
+  const value = Array.isArray(raw) ? raw[0] : raw
+  const id = Number(value)
+  if (!value || !Number.isInteger(id) || id <= 0) {
+    throw new HttpError(400, `Invalid ${name}.`, { [name]: `Invalid ${name}.` })
+  }
+  return id
+}
+
+function zodIssuesToFieldErrors(error: ZodError): Record<string, string> {
+  const details: Record<string, string> = {}
+  for (const issue of error.issues) {
+    const key = typeof issue.path[0] === 'string' ? issue.path[0] : 'form'
+    if (!Object.prototype.hasOwnProperty.call(details, key)) {
+      details[key] = issue.message
+    }
+  }
+  return details
+}
+
+export async function handleCreateCompany(req: Request, res: Response, next: NextFunction) {
+  try {
+    if (!req.user) {
+      throw new HttpError(401, 'Please log in to continue.')
+    }
+
+    const parsed = createCompanySchema.safeParse(req.body)
+    if (!parsed.success) {
+      throw new HttpError(400, 'Invalid company data.', zodIssuesToFieldErrors(parsed.error))
+    }
+
+    const company = await createCompanyForUser(req.user.id, parsed.data)
+    res.status(201).json({ company })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function handleUpdateCompany(req: Request, res: Response, next: NextFunction) {
+  try {
+    if (!req.user) {
+      throw new HttpError(401, 'Please log in to continue.')
+    }
+
+    const companyId = parsePositiveIntId(req.params.id, 'companyId')
+    const parsed = updateCompanySchema.safeParse(req.body)
+    if (!parsed.success) {
+      throw new HttpError(400, 'Invalid company data.', zodIssuesToFieldErrors(parsed.error))
+    }
+
+    const company = await updateCompanyForUser(companyId, req.user.id, parsed.data)
+    res.status(200).json({ company })
+  } catch (error) {
+    next(error)
+  }
+}
