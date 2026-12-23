@@ -45,8 +45,8 @@ describe('maintenanceRepository', () => {
 
     await isCarAvailable(1, '2026-12-22', '2026-12-25')
 
-    expect(mockQuery.mock.calls[0][0]).toContain('booking_items')
-    expect(mockQuery.mock.calls[0][0]).toContain('maintenance')
+    expect(mockQuery.mock.calls[0][0]).toContain("item_status IN ('Pending', 'Approved', 'Active')")
+    expect(mockQuery.mock.calls[0][0]).toContain("maintenance_status IN ('Scheduled', 'In Progress')")
   })
 
   it('returns booked and maintenance periods for a car', async () => {

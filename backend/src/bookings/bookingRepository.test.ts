@@ -309,6 +309,10 @@ describe('bookingRepository', () => {
     mockQuery.mockClear()
     mockCancellationStatus.value = null
     await expect(cancelBookingByCreator(6, 100)).resolves.toBe('not-found')
+    const unauthorizedLockCall = mockQuery.mock.calls.find(([sql]) => String(sql).includes('FOR UPDATE'))
+    expect(String(unauthorizedLockCall?.[0])).toContain('user_id = $2')
+    expect(unauthorizedLockCall?.[1]).toEqual([100, 6])
     expect(mockQuery.mock.calls.some(([sql]) => String(sql).includes('UPDATE bookings'))).toBe(false)
+    expect(mockQuery.mock.calls.some(([sql]) => String(sql).includes('UPDATE booking_items'))).toBe(false)
   })
 })
