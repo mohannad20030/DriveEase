@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { authenticate } from "../middleware/auth.js";
-import { imageUpload } from "../middleware/upload.js";
-import { changeEmail, changePassword, updateMe } from "./userController.js";
+import { avatarUpload } from "../middleware/upload.js";
+import { changeEmail, changePassword, sendAvatar, updateMe } from "./userController.js";
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
 
@@ -17,8 +17,9 @@ const limitPasswordAttempts = rateLimit({
 
 const router = Router();
 
-router.patch("/me", authenticate, imageUpload("avatars"), updateMe);
-router.put("/me", authenticate, imageUpload("avatars"), updateMe);
+router.get("/avatars/:avatarId", sendAvatar);
+router.patch("/me", authenticate, avatarUpload, updateMe);
+router.put("/me", authenticate, avatarUpload, updateMe);
 router.patch("/me/password", authenticate, limitPasswordAttempts, changePassword);
 router.patch("/me/email", authenticate, limitPasswordAttempts, changeEmail);
 

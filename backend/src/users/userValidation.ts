@@ -23,6 +23,10 @@ export const updateMeSchema = z.object({
 
 export type UpdateMeInput = z.output<typeof updateMeSchema>;
 
+export const avatarParamsSchema = z.object({
+  avatarId: z.uuid("Photo id is not valid."),
+});
+
 const currentPassword = z
   .string({ error: "Enter your current password." })
   .min(1, "Enter your current password.");

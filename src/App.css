@@ -1391,11 +1391,12 @@ a.stat-card:hover {
   text-transform: uppercase;
 }
 
-.review-image {
-  width: 100%;
-  max-height: 420px;
+.review-file .doc-preview {
+  height: 420px;
+}
+
+.review-file .doc-preview img {
   object-fit: contain;
-  background: #000;
 }
 
 /* ===== Notifications ===== */
@@ -1897,4 +1898,16 @@ code {
 
 .legend-maintenance {
   background: #ffc857;
+}
+
+.car-calendar {
+  margin-top: 28px;
+}
+
+.car-calendar .grid-2 {
+  margin-top: 20px;
+}
+
+.car-calendar .panel-title {
+  margin-bottom: 18px;
 }

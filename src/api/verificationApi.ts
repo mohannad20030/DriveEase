@@ -1,4 +1,4 @@
-import { ApiError, apiRequest } from './client'
+import { ApiError, apiRequest, downloadFile } from './client'
 import type { Paginated } from '../types/api'
 import type {
   CompanyDocument,
@@ -8,6 +8,7 @@ import type {
   UserDocument,
   VerificationStatus,
 } from '../types/document'
+import { shrinkDocument } from '../utils/shrinkPhoto'
 
 const MAX_UPLOAD_MB = 5
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
@@ -18,9 +19,9 @@ export function validateUpload(file: File): string | null {
   return null
 }
 
-function toFormData(input: UploadDocumentInput): FormData {
+async function toFormData(input: UploadDocumentInput): Promise<FormData> {
   const form = new FormData()
-  form.append('file', input.file)
+  form.append('file', await shrinkDocument(input.file))
   form.append('documentType', input.documentType)
   if (input.documentSide) form.append('documentSide', input.documentSide)
   if (input.expiryDate) form.append('expiryDate', input.expiryDate)
@@ -34,17 +35,29 @@ export function getMyDocuments(): Promise<UserDocument[]> {
 export async function uploadMyDocument(input: UploadDocumentInput): Promise<UserDocument> {
   const problem = validateUpload(input.file)
   if (problem) throw new ApiError(400, problem)
-  return apiRequest('/documents/me', { method: 'POST', body: toFormData(input) })
+  return apiRequest('/documents', { method: 'POST', body: await toFormData(input) })
 }
 
-export function getCompanyDocuments(): Promise<CompanyDocument[]> {
-  return apiRequest('/companies/me/documents')
+export function getUserDocumentFile(documentId: number): Promise<Blob> {
+  return downloadFile(`/documents/${documentId}/file`)
 }
 
-export async function uploadCompanyDocument(input: UploadDocumentInput): Promise<CompanyDocument> {
+export function getCompanyDocumentFile(companyId: number, documentId: number): Promise<Blob> {
+  return downloadFile(`/companies/${companyId}/documents/${documentId}/file`)
+}
+
+export async function getCompanyDocuments(companyId: number): Promise<CompanyDocument[]> {
+  const response = await apiRequest<{ documents: CompanyDocument[] }>(`/companies/${companyId}/documents`)
+  return response.documents
+}
+
+export async function uploadCompanyDocument(
+  companyId: number,
+  input: UploadDocumentInput,
+): Promise<CompanyDocument> {
   const problem = validateUpload(input.file)
   if (problem) throw new ApiError(400, problem)
-  return apiRequest('/companies/me/documents', { method: 'POST', body: toFormData(input) })
+  return apiRequest(`/companies/${companyId}/documents`, { method: 'POST', body: await toFormData(input) })
 }
 
 export interface DocumentQuery {
@@ -55,10 +68,75 @@ export interface DocumentQuery {
   kind?: 'user' | 'company' | ''
 }
 
-export function listDocumentsForReview(query: DocumentQuery): Promise<Paginated<PendingDocument>> {
-  return apiRequest('/verification/documents', { query: { ...query } })
+type BackendReviewAction = 'approve' | 'reject' | 'resubmit'
+
+function decisionToAction(decision: ReviewInput['decision']): BackendReviewAction {
+  switch (decision) {
+    case 'Approved':
+      return 'approve'
+    case 'Rejected':
+      return 'reject'
+    case 'Resubmission Required':
+      return 'resubmit'
+  }
 }
 
-export function reviewDocument(input: ReviewInput): Promise<void> {
-  return apiRequest('/verification/reviews', { method: 'POST', body: input })
+export async function listDocumentsForReview(
+  query: DocumentQuery,
+): Promise<Paginated<PendingDocument>> {
+  const page = query.page ?? 1
+  const limit = query.limit ?? 20
+  const statusFilter = query.status || 'Pending'
+
+  const response = await apiRequest<{ documents?: PendingDocument[] } | PendingDocument[]>(
+    '/documents/admin/documents/pending',
+    { query: { status: statusFilter } },
+  )
+
+  const rawItems = Array.isArray(response) ? response : (response.documents ?? [])
+  const normalizedSearch = query.search?.trim().toLowerCase() ?? ''
+
+  const filtered = rawItems.filter((item) => {
+    if (query.kind && item.kind !== query.kind) return false
+    if (query.status && item.verificationStatus !== query.status) return false
+    if (!normalizedSearch) return true
+
+    const haystack = [
+      item.documentType,
+      item.documentSide ?? '',
+      item.verificationStatus,
+      (item as PendingDocument & { ownerLabel?: string }).ownerLabel ?? '',
+      (item as PendingDocument & { ownerName?: string }).ownerName ?? '',
+      (item as PendingDocument & { ownerEmail?: string }).ownerEmail ?? '',
+    ]
+      .join(' ')
+      .toLowerCase()
+
+    return haystack.includes(normalizedSearch)
+  })
+
+  const total = filtered.length
+  const totalPages = Math.max(1, Math.ceil(total / limit))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const start = (safePage - 1) * limit
+
+  return {
+    data: filtered.slice(start, start + limit),
+    page: safePage,
+    limit,
+    totalPages,
+    total,
+  }
+}
+
+export async function reviewDocument(input: ReviewInput): Promise<void> {
+  await apiRequest('/documents/admin/documents/review', {
+    method: 'POST',
+    body: {
+      kind: input.kind,
+      documentId: input.id,
+      action: decisionToAction(input.decision),
+      notes: input.notes ?? null,
+    },
+  })
 }

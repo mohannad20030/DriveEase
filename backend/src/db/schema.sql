@@ -21,6 +21,14 @@ CREATE TABLE IF NOT EXISTS user_credentials (
   CONSTRAINT fk_user_credentials_user_id_users FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS user_avatars (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id INTEGER NOT NULL UNIQUE,
+  image BYTEA NOT NULL,
+  mime_type VARCHAR(20) NOT NULL CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp')),
+  CONSTRAINT fk_user_avatars_user_id_users FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS customer_profiles (
   id SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL UNIQUE,
@@ -109,7 +117,9 @@ CREATE TABLE IF NOT EXISTS user_documents (
   user_id INTEGER NOT NULL,
   document_type VARCHAR(50) NOT NULL,
   document_side VARCHAR(20) CHECK (document_side IN ('Front', 'Back')),
-  file_url TEXT NOT NULL,
+  file_url TEXT,
+  file_data BYTEA,
+  mime_type VARCHAR(30) CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')),
   verification_status VARCHAR(30) NOT NULL DEFAULT 'Pending' CHECK (verification_status IN ('Pending', 'Approved', 'Rejected', 'Resubmission Required')),
   expiry_date DATE,
   uploaded_at TIMESTAMPTZ DEFAULT NOW(),
@@ -120,7 +130,9 @@ CREATE TABLE IF NOT EXISTS company_documents (
   id SERIAL PRIMARY KEY,
   company_id INTEGER NOT NULL,
   document_type VARCHAR(100) NOT NULL,
-  file_url TEXT NOT NULL,
+  file_url TEXT,
+  file_data BYTEA,
+  mime_type VARCHAR(30) CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')),
   verification_status VARCHAR(30) NOT NULL DEFAULT 'Pending' CHECK (verification_status IN ('Pending', 'Approved', 'Rejected', 'Resubmission Required')),
   uploaded_at TIMESTAMPTZ DEFAULT NOW(),
   CONSTRAINT fk_company_documents_company_id_companies FOREIGN KEY (company_id) REFERENCES companies (id)
@@ -173,6 +185,29 @@ CREATE TABLE IF NOT EXISTS maintenance (
   maintenance_status VARCHAR(30) NOT NULL CHECK (maintenance_status IN ('Scheduled', 'In Progress', 'Completed', 'Cancelled')),
   CONSTRAINT fk_maintenance_car_id_cars FOREIGN KEY (car_id) REFERENCES cars (id)
 );
+
+CREATE OR REPLACE FUNCTION block_booking_during_maintenance()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.item_status IN ('Pending', 'Approved', 'Active') AND EXISTS (
+    SELECT 1
+    FROM maintenance
+    WHERE maintenance.car_id = NEW.car_id
+      AND maintenance.maintenance_status IN ('Scheduled', 'In Progress')
+      AND maintenance.start_date < NEW.end_date
+      AND maintenance.end_date > NEW.start_date
+  ) THEN
+    RAISE EXCEPTION 'This car is in maintenance during these dates.'
+      USING ERRCODE = 'exclusion_violation', CONSTRAINT = 'booking_items_not_during_maintenance';
+  END IF;
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE TRIGGER booking_items_not_during_maintenance
+BEFORE INSERT OR UPDATE OF car_id, start_date, end_date, item_status ON booking_items
+FOR EACH ROW EXECUTE FUNCTION block_booking_during_maintenance();
 
 CREATE TABLE IF NOT EXISTS booking_locations (
   id SERIAL PRIMARY KEY,

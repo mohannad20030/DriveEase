@@ -9,7 +9,7 @@ const PUBLIC_USER_COLUMNS = `
   users.phone,
   users.role,
   users.account_status AS "accountStatus",
-  users.profile_image_url AS "profileImageUrl",
+  '/api/users/avatars/' || user_avatars.id AS "profileImageUrl",
   users.created_at AS "createdAt",
   customer_profiles.customer_type AS "customerType",
   companies.id AS "companyId",
@@ -38,7 +38,6 @@ interface NewUserRow {
   phone: string | null;
   role: PublicUser["role"];
   accountStatus: AccountStatus;
-  profileImageUrl: string | null;
   createdAt: string;
 }
 
@@ -47,6 +46,7 @@ export async function findPublicUserById(id: number): Promise<PublicUser | null>
     `SELECT ${PUBLIC_USER_COLUMNS}
      FROM users
      JOIN user_credentials ON user_credentials.user_id = users.id
+     LEFT JOIN user_avatars ON user_avatars.user_id = users.id
      LEFT JOIN customer_profiles ON customer_profiles.user_id = users.id
      LEFT JOIN companies ON companies.customer_profile_id = customer_profiles.id
      WHERE users.id = $1`,
@@ -80,7 +80,6 @@ export async function createCustomerWithProfile(params: CreateCustomerParams): P
          phone,
          role,
          account_status AS "accountStatus",
-         profile_image_url AS "profileImageUrl",
          created_at AS "createdAt"`,
       [params.fullName, params.phone ?? null]
     );
@@ -126,6 +125,7 @@ export async function createCustomerWithProfile(params: CreateCustomerParams): P
     return {
       ...newUser,
       email: savedEmail,
+      profileImageUrl: null,
       customerType: params.customerType,
       companyId: companyId,
       isVerified: false,

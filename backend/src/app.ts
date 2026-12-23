@@ -6,10 +6,12 @@ import authRoutes from './auth/authRoutes.js'
 import { carRoutes } from './cars/carRoutes.js'
 import { categoryRoutes } from './categories/categoryRoutes.js'
 import { featureRoutes } from './features/featureRoutes.js'
+import { maintenanceRoutes } from './maintenance/maintenanceRoutes.js'
 import userRoutes from './users/userRoutes.js'
 import { errorHandler } from './middleware/errorHandler.js'
 import { UPLOAD_DIR } from './middleware/upload.js'
 import { bookingRoutes } from './bookings/bookingRoutes.js'
+import verificationRoutes, { companyDocumentRoutes } from './verification/verificationRoutes.js'
 
 const corsOrigin = process.env.CORS_ORIGIN ?? 'http://localhost:5173'
 
@@ -38,15 +40,9 @@ app.use('/api/cars', carRoutes)
 app.use('/api/categories', categoryRoutes)
 app.use('/api/features', featureRoutes)
 app.use('/api/bookings', bookingRoutes)
-// Uploaded photos. The website runs on another port, so allow it to show them.
-app.use(
-  '/uploads',
-  (_req, res, next) => {
-    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
-    next()
-  },
-  express.static(UPLOAD_DIR, { fallthrough: false, index: false, dotfiles: 'deny' }),
-)
+app.use('/api/documents', verificationRoutes)
+app.use('/api/companies', companyDocumentRoutes)
+app.use('/api/maintenance', maintenanceRoutes)
 
 // Uploaded photos. The website runs on another port, so allow it to show them.
 app.use(

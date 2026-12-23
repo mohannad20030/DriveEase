@@ -12,8 +12,18 @@ import { useFetch } from '../../hooks/useFetch'
 import { useToast } from '../../hooks/useToast'
 import type { UserDocument, VerificationStatus } from '../../types/document'
 
-function requirementStatus(docs: UserDocument[], match: (d: UserDocument) => boolean): VerificationStatus | 'Missing' {
-  const found = docs.filter(match)
+function normalizeDocuments(data: unknown): UserDocument[] {
+  if (Array.isArray(data)) return data
+  if (data && typeof data === 'object' && 'documents' in data) {
+    const nested = (data as { documents?: unknown }).documents
+    if (Array.isArray(nested)) return nested
+  }
+  return []
+}
+
+function requirementStatus(docs: unknown, match: (d: UserDocument) => boolean): VerificationStatus | 'Missing' {
+  const items = normalizeDocuments(docs)
+  const found = items.filter(match)
   if (found.some((d) => d.verificationStatus === 'Approved')) return 'Approved'
   return found[0]?.verificationStatus ?? 'Missing'
 }
@@ -22,7 +32,7 @@ export default function DocumentsPage() {
   const { user, isCompanyManager, refreshUser } = useAuth()
   const toast = useToast()
   const docs = useFetch(getMyDocuments)
-  const list = docs.data ?? []
+  const list = normalizeDocuments(docs.data)
 
   const requirements: [string, VerificationStatus | 'Missing'][] = [
     ['ID card or passport', requirementStatus(list, (d) => d.documentType === 'National ID' || d.documentType === 'Passport')],

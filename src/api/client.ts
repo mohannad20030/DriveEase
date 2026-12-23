@@ -81,6 +81,17 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   return data as T
 }
 
+export async function downloadFile(path: string): Promise<Blob> {
+  const response = await fetch(buildUrl(path), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  }).catch(() => {
+    throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.')
+  })
+
+  if (!response.ok) throw new ApiError(response.status, 'This file could not be opened.')
+  return response.blob()
+}
+
 export function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message
   return 'Something went wrong.'

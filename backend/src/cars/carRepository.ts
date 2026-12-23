@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg'
 import { pool, withTransaction } from '../db/database.js'
 import type { CarSort } from './carService.js'
 import type { CarInput } from './carValidation.js'
+import { toSearchPattern } from '../utils/search.js'
 
 export interface CarRow {
   id: number
@@ -73,10 +74,6 @@ export interface CarFilters {
   featureIds?: number[]
 }
 
-function escapeLikeWildcards(text: string): string {
-  return text.replace(/[\\%_]/g, (character) => `\\${character}`)
-}
-
 function buildWhereClause(
   status: string | null,
   filters: CarFilters,
@@ -96,7 +93,7 @@ function buildWhereClause(
   }
 
   if (filters.search) {
-    const searchPattern = `%${escapeLikeWildcards(filters.search)}%`
+    const searchPattern = toSearchPattern(filters.search)
     if (searchPlates) {
       addCondition(
         searchPattern,
