@@ -9,6 +9,23 @@ export function listCars(filters: CarFilters = {}): Promise<Paginated<Car>> {
   })
 }
 
+const MOST_CARS_PER_PAGE = 50
+
+export async function listAllCars(): Promise<Car[]> {
+  const cars: Car[] = []
+  let page = 1
+  let totalPages = 1
+
+  while (page <= totalPages) {
+    const result = await listCars({ status: 'All', sort: 'name', page, limit: MOST_CARS_PER_PAGE })
+    cars.push(...result.data)
+    totalPages = result.totalPages
+    page = page + 1
+  }
+
+  return cars
+}
+
 export function getCar(id: number): Promise<Car> {
   return apiRequest(`/cars/${id}`)
 }

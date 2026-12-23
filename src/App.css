@@ -1898,3 +1898,15 @@ code {
 .legend-maintenance {
   background: #ffc857;
 }
+
+.car-calendar {
+  margin-top: 28px;
+}
+
+.car-calendar .grid-2 {
+  margin-top: 20px;
+}
+
+.car-calendar .panel-title {
+  margin-bottom: 18px;
+}
