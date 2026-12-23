@@ -6,6 +6,7 @@ import authRoutes from './auth/authRoutes.js'
 import { carRoutes } from './cars/carRoutes.js'
 import { categoryRoutes } from './categories/categoryRoutes.js'
 import { featureRoutes } from './features/featureRoutes.js'
+import { maintenanceRoutes } from './maintenance/maintenanceRoutes.js'
 import userRoutes from './users/userRoutes.js'
 import { errorHandler } from './middleware/errorHandler.js'
 import { UPLOAD_DIR } from './middleware/upload.js'
@@ -39,6 +40,17 @@ app.use('/api/categories', categoryRoutes)
 app.use('/api/features', featureRoutes)
 app.use('/api/documents', verificationRoutes)
 app.use('/api/companies', companyDocumentRoutes)
+app.use('/api/maintenance', maintenanceRoutes)
+
+// Uploaded photos. The website runs on another port, so allow it to show them.
+app.use(
+  '/uploads',
+  (_req, res, next) => {
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
+    next()
+  },
+  express.static(UPLOAD_DIR, { fallthrough: false, index: false, dotfiles: 'deny' }),
+)
 
 // Uploaded photos. The website runs on another port, so allow it to show them.
 app.use(

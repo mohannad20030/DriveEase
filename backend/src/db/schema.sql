@@ -174,16 +174,42 @@ CREATE TABLE IF NOT EXISTS maintenance (
   CONSTRAINT fk_maintenance_car_id_cars FOREIGN KEY (car_id) REFERENCES cars (id)
 );
 
+CREATE OR REPLACE FUNCTION block_booking_during_maintenance()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.item_status IN ('Pending', 'Approved', 'Active') AND EXISTS (
+    SELECT 1
+    FROM maintenance
+    WHERE maintenance.car_id = NEW.car_id
+      AND maintenance.maintenance_status IN ('Scheduled', 'In Progress')
+      AND maintenance.start_date < NEW.end_date
+      AND maintenance.end_date > NEW.start_date
+  ) THEN
+    RAISE EXCEPTION 'This car is in maintenance during these dates.'
+      USING ERRCODE = 'exclusion_violation', CONSTRAINT = 'booking_items_not_during_maintenance';
+  END IF;
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE TRIGGER booking_items_not_during_maintenance
+BEFORE INSERT OR UPDATE OF car_id, start_date, end_date, item_status ON booking_items
+FOR EACH ROW EXECUTE FUNCTION block_booking_during_maintenance();
+
 CREATE TABLE IF NOT EXISTS booking_locations (
   id SERIAL PRIMARY KEY,
   booking_item_id INTEGER NOT NULL UNIQUE,
-  pickup_type VARCHAR(30) NOT NULL,
+  pickup_type VARCHAR(30) NOT NULL CHECK (pickup_type IN ('Office', 'Delivery')),
   pickup_address TEXT,
   delivery_address TEXT,
-  delivery_status VARCHAR(30) NOT NULL DEFAULT 'Pending' CHECK (delivery_status IN ('Pending', 'Scheduled', 'Out for Delivery', 'Delivered', 'Picked Up', 'Returned', 'Cancelled')),
+  delivery_status VARCHAR(30) NOT NULL DEFAULT 'Pending' CHECK
+  (delivery_status IN ('Pending', 'Scheduled', 'Out for Delivery', 'Delivered', 'Picked Up', 'Returned', 'Cancelled')),
   scheduled_time TIMESTAMPTZ,
-  delivery_fee DECIMAL(10,2) DEFAULT 0 CHECK (delivery_fee >= 0),
-  CONSTRAINT fk_booking_locations_booking_item_id_booking_items FOREIGN KEY (booking_item_id) REFERENCES booking_items (id)
+  delivery_fee DECIMAL(10,2) NOT NULL DEFAULT 0 CHECK (delivery_fee >= 0),
+  CONSTRAINT
+  fk_booking_locations_booking_item_id_booking_items
+  FOREIGN KEY (booking_item_id) REFERENCES booking_items (id)
 );
 
 CREATE TABLE IF NOT EXISTS payments (
