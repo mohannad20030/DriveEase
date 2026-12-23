@@ -88,7 +88,7 @@ export default function AdminPaymentsPage() {
       <ConfirmDialog
         open={Boolean(change)}
         title="Update payment?"
-        message={`Payment of ${formatPrice(change?.payment.amount)} for booking #${change?.payment.bookingId ?? ''} will be marked as “${change?.status ?? ''}”. The customer is notified.`}
+        message={`Payment of ${formatPrice(change?.payment.amount)} for booking #${change?.payment.bookingId ?? ''} will be marked as “${change?.status ?? ''}”.`}
         confirmText="Update"
         loading={saving}
         onConfirm={apply}
