@@ -1,0 +1,149 @@
+import type { PoolClient } from 'pg'
+import { pool } from '../db/database.js'
+
+export type MembershipStatus = 'Pending' | 'Active' | 'Rejected' | 'Removed'
+
+export interface CompanyOwnerInfo {
+  companyId: number
+  ownerUserId: number
+}
+
+export interface CompanyMemberRow {
+  userId: number
+  fullName: string
+  email: string | null
+  membershipStatus: MembershipStatus
+  isOwner: boolean
+  docStatus: string | null
+  docExpiryDate: string | Date | null
+}
+
+export async function findCompanyOwner(
+  companyId: number,
+  client: PoolClient | typeof pool = pool,
+): Promise<CompanyOwnerInfo | null> {
+  const { rows } = await client.query<CompanyOwnerInfo>(
+    `SELECT c.id AS "companyId",
+            cp.user_id AS "ownerUserId"
+     FROM companies c
+     JOIN customer_profiles cp ON cp.id = c.customer_profile_id
+     WHERE c.id = $1`,
+    [companyId],
+  )
+  return rows[0] ?? null
+}
+
+export async function isActiveCompanyManager(
+  companyId: number,
+  userId: number,
+  client: PoolClient | typeof pool = pool,
+): Promise<boolean> {
+  const { rows } = await client.query<{ allowed: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1
+       FROM companies c
+       JOIN customer_profiles cp ON cp.id = c.customer_profile_id
+       WHERE c.id = $1 AND cp.user_id = $2
+     ) OR EXISTS (
+       SELECT 1
+       FROM company_members cm
+       WHERE cm.company_id = $1
+         AND cm.user_id = $2
+         AND cm.membership_status = 'Active'
+     ) AS allowed`,
+    [companyId, userId],
+  )
+  return rows[0]?.allowed ?? false
+}
+
+export async function upsertJoinRequest(
+  companyId: number,
+  userId: number,
+  client: PoolClient | typeof pool = pool,
+): Promise<{ companyId: number; userId: number; membershipStatus: MembershipStatus }> {
+  const { rows } = await client.query<{
+    companyId: number
+    userId: number
+    membershipStatus: MembershipStatus
+  }>(
+    `INSERT INTO company_members (company_id, user_id, membership_status)
+     VALUES ($1, $2, 'Pending')
+     ON CONFLICT (company_id, user_id)
+     DO UPDATE SET membership_status = CASE
+       WHEN company_members.membership_status = 'Active' THEN 'Active'
+       ELSE 'Pending'
+     END
+     RETURNING company_id AS "companyId",
+               user_id AS "userId",
+               membership_status AS "membershipStatus"`,
+    [companyId, userId],
+  )
+  return rows[0]
+}
+
+export async function setMemberStatus(
+  companyId: number,
+  targetUserId: number,
+  status: Exclude<MembershipStatus, 'Pending'>,
+  client: PoolClient | typeof pool = pool,
+): Promise<{ companyId: number; userId: number; membershipStatus: MembershipStatus } | null> {
+  const { rows } = await client.query<{
+    companyId: number
+    userId: number
+    membershipStatus: MembershipStatus
+  }>(
+    `UPDATE company_members
+     SET membership_status = $3
+     WHERE company_id = $1 AND user_id = $2
+     RETURNING company_id AS "companyId",
+               user_id AS "userId",
+               membership_status AS "membershipStatus"`,
+    [companyId, targetUserId, status],
+  )
+  return rows[0] ?? null
+}
+
+export async function listCompanyMembersWithDocs(
+  companyId: number,
+  client: PoolClient | typeof pool = pool,
+): Promise<CompanyMemberRow[]> {
+  const { rows } = await client.query<CompanyMemberRow>(
+    `WITH owner_info AS (
+       SELECT cp.user_id AS owner_user_id
+       FROM companies c
+       JOIN customer_profiles cp ON cp.id = c.customer_profile_id
+       WHERE c.id = $1
+     ),
+     member_union AS (
+       SELECT owner_user_id AS user_id, 'Active'::varchar(20) AS membership_status, true AS is_owner
+       FROM owner_info
+       UNION
+       SELECT cm.user_id, cm.membership_status, (cm.user_id = oi.owner_user_id) AS is_owner
+       FROM company_members cm
+       CROSS JOIN owner_info oi
+       WHERE cm.company_id = $1
+     ),
+     latest_doc AS (
+       SELECT DISTINCT ON (ud.user_id)
+         ud.user_id,
+         ud.verification_status AS doc_status,
+         ud.expiry_date AS doc_expiry_date
+       FROM user_documents ud
+       ORDER BY ud.user_id, ud.uploaded_at DESC, ud.id DESC
+     )
+     SELECT mu.user_id AS "userId",
+            u.full_name AS "fullName",
+            uc.email,
+            mu.membership_status AS "membershipStatus",
+            mu.is_owner AS "isOwner",
+            ld.doc_status AS "docStatus",
+            ld.doc_expiry_date AS "docExpiryDate"
+     FROM member_union mu
+     JOIN users u ON u.id = mu.user_id
+     LEFT JOIN user_credentials uc ON uc.user_id = u.id
+     LEFT JOIN latest_doc ld ON ld.user_id = u.id
+     ORDER BY mu.is_owner DESC, u.full_name ASC, mu.user_id ASC`,
+    [companyId],
+  )
+  return rows
+}
