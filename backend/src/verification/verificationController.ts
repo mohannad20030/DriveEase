@@ -2,9 +2,12 @@ import type { NextFunction, Request, Response } from 'express'
 import type { ZodError } from 'zod'
 import { HttpError } from '../errors/httpError.js'
 import { removePrivateDocumentFile } from '../middleware/upload.js'
+import type { ReviewAction } from './verificationPolicy.js'
 import {
+  getAdminDocumentQueue,
   getCompanyDocuments,
   getMyDocuments,
+  reviewDocumentAsAdmin,
   uploadCompanyDocument,
   uploadMyDocument,
 } from './verificationService.js'
@@ -130,6 +133,73 @@ export async function handleGetCompanyDocuments(
     const companyId = parsePositiveIntId(req.params.id, 'companyId')
     const documents = await getCompanyDocuments(companyId, user)
     res.status(200).json({ documents })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function handleGetAdminPendingDocuments(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    requireUser(req)
+    const status =
+      typeof req.query.status === 'string' ? req.query.status : undefined
+    const documents = await getAdminDocumentQueue(status)
+    res.status(200).json({ documents })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function handleReviewDocument(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const admin = requireUser(req)
+    const body = req.body as {
+      kind?: 'user' | 'company'
+      documentId?: unknown
+      action?: ReviewAction
+      notes?: string | null
+    }
+
+    const documentId = parsePositiveIntId(
+      body.documentId === undefined || body.documentId === null
+        ? undefined
+        : String(body.documentId),
+      'documentId',
+    )
+
+    if (body.kind !== 'user' && body.kind !== 'company') {
+      throw new HttpError(400, 'Document kind must be "user" or "company".', {
+        kind: 'Document kind must be "user" or "company".',
+      })
+    }
+
+    if (
+      body.action !== 'approve' &&
+      body.action !== 'reject' &&
+      body.action !== 'resubmit'
+    ) {
+      throw new HttpError(400, 'Action must be approve, reject, or resubmit.', {
+        action: 'Action must be approve, reject, or resubmit.',
+      })
+    }
+
+    const review = await reviewDocumentAsAdmin({
+      adminId: admin.id,
+      kind: body.kind,
+      documentId,
+      action: body.action,
+      notes: body.notes ?? null,
+    })
+
+    res.status(200).json({ review })
   } catch (error) {
     next(error)
   }

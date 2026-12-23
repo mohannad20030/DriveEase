@@ -58,10 +58,75 @@ export interface DocumentQuery {
   kind?: 'user' | 'company' | ''
 }
 
-export function listDocumentsForReview(query: DocumentQuery): Promise<Paginated<PendingDocument>> {
-  return apiRequest('/verification/documents', { query: { ...query } })
+type BackendReviewAction = 'approve' | 'reject' | 'resubmit'
+
+function decisionToAction(decision: ReviewInput['decision']): BackendReviewAction {
+  switch (decision) {
+    case 'Approved':
+      return 'approve'
+    case 'Rejected':
+      return 'reject'
+    case 'Resubmission Required':
+      return 'resubmit'
+  }
 }
 
-export function reviewDocument(input: ReviewInput): Promise<void> {
-  return apiRequest('/verification/reviews', { method: 'POST', body: input })
+export async function listDocumentsForReview(
+  query: DocumentQuery,
+): Promise<Paginated<PendingDocument>> {
+  const page = query.page ?? 1
+  const limit = query.limit ?? 20
+  const statusFilter = query.status || 'Pending'
+
+  const response = await apiRequest<{ documents?: PendingDocument[] } | PendingDocument[]>(
+    '/documents/admin/documents/pending',
+    { query: { status: statusFilter } },
+  )
+
+  const rawItems = Array.isArray(response) ? response : (response.documents ?? [])
+  const normalizedSearch = query.search?.trim().toLowerCase() ?? ''
+
+  const filtered = rawItems.filter((item) => {
+    if (query.kind && item.kind !== query.kind) return false
+    if (query.status && item.verificationStatus !== query.status) return false
+    if (!normalizedSearch) return true
+
+    const haystack = [
+      item.documentType,
+      item.documentSide ?? '',
+      item.verificationStatus,
+      (item as PendingDocument & { ownerLabel?: string }).ownerLabel ?? '',
+      (item as PendingDocument & { ownerName?: string }).ownerName ?? '',
+      (item as PendingDocument & { ownerEmail?: string }).ownerEmail ?? '',
+    ]
+      .join(' ')
+      .toLowerCase()
+
+    return haystack.includes(normalizedSearch)
+  })
+
+  const total = filtered.length
+  const totalPages = Math.max(1, Math.ceil(total / limit))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const start = (safePage - 1) * limit
+
+  return {
+    data: filtered.slice(start, start + limit),
+    page: safePage,
+    limit,
+    totalPages,
+    total,
+  }
+}
+
+export async function reviewDocument(input: ReviewInput): Promise<void> {
+  await apiRequest('/documents/admin/documents/review', {
+    method: 'POST',
+    body: {
+      kind: input.kind,
+      documentId: input.id,
+      action: decisionToAction(input.decision),
+      notes: input.notes ?? null,
+    },
+  })
 }
