@@ -17,8 +17,8 @@ export interface BookingQuery {
   search?: string
 }
 
-export function createBooking(input: CreateBookingInput): Promise<Booking> {
-  return apiRequest('/bookings', { method: 'POST', body: input })
+export function createBooking(input: CreateBookingInput): Promise<{ id: number }> {
+    return apiRequest('/bookings', { method: 'POST', body: input })
 }
 
 export function getMyBookings(query: BookingQuery = {}): Promise<Paginated<Booking>> {

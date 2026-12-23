@@ -1,0 +1,228 @@
+
+import type { PoolClient } from 'pg'
+import { withTransaction } from '../db/database.js'
+import type { CreateBookingInput } from './bookingValidation.js'
+import { HttpError } from '../errors/httpError.js'
+
+const OFFICE_ADDRESS = 'DriveEase HQ, Beirut'
+const DELIVERY_FEE = 25
+const DAY_MS = 24 * 60 * 60 * 1000
+
+interface CarPriceRow {
+  id: number
+  daily_price: string
+  weekly_price: string | null
+  monthly_price: string | null
+}
+
+function calculateRentalPrice(
+  car: CarPriceRow,
+  startDate: string,
+  endDate: string,
+  deliveryFee: number,
+): number {
+  const days = Math.ceil(
+    (new Date(endDate).getTime() - new Date(startDate).getTime()) / DAY_MS,
+  )
+
+  let remainingDays = days
+  let total = 0
+
+  const dailyPrice = Number(car.daily_price)
+  const weeklyPrice = car.weekly_price === null ? null : Number(car.weekly_price)
+  const monthlyPrice = car.monthly_price === null ? null : Number(car.monthly_price)
+
+  if (monthlyPrice !== null && monthlyPrice < dailyPrice * 30) {
+    const months = Math.floor(remainingDays / 30)
+    total += months * monthlyPrice
+    remainingDays -= months * 30
+  }
+
+  if (weeklyPrice !== null && weeklyPrice < dailyPrice * 7) {
+    const weeks = Math.floor(remainingDays / 7)
+    total += weeks * weeklyPrice
+    remainingDays -= weeks * 7
+  }
+
+  total += remainingDays * dailyPrice
+
+  return Math.round((total + deliveryFee) * 100) / 100
+}
+
+async function checkCarAvailability(
+  client: PoolClient,
+  carId: number,
+  startDate: string,
+  endDate: string,
+): Promise<boolean> {
+  const result = await client.query<{ is_available: boolean }>(
+    `SELECT
+       NOT EXISTS (
+         SELECT 1 FROM booking_items
+         WHERE car_id = $1
+           AND item_status IN ('Pending', 'Approved', 'Active')
+           AND start_date < $3
+           AND end_date > $2
+       )
+       AND NOT EXISTS (
+         SELECT 1 FROM maintenance
+         WHERE car_id = $1
+           AND maintenance_status IN ('Scheduled', 'In Progress')
+           AND start_date < $3
+           AND end_date > $2
+       ) AS is_available`,
+    [carId, startDate, endDate],
+  )
+
+  return result.rows[0].is_available
+}
+
+export async function insertBooking(
+  userId: number,
+  input: CreateBookingInput,
+): Promise<number> {
+  return withTransaction(async (client) => {
+    // Lock the cars in a consistent order to avoid conflicting bookings.
+    const carIds = [...new Set(input.items.map((item) => item.carId))].sort(
+      (a, b) => a - b,
+    )
+
+    for (const carId of carIds) {
+      const result = await client.query<CarPriceRow>(
+        `SELECT id, daily_price, weekly_price, monthly_price
+         FROM cars
+         WHERE id = $1 AND car_status = 'Active'
+         FOR UPDATE`,
+        [carId],
+      )
+
+      if (result.rows.length === 0) {
+        throw new HttpError(
+          404,
+          `Car ${carId} does not exist or is not available for booking.`,
+        )
+      }
+    }
+
+    const cars = new Map<number, CarPriceRow>()
+
+    for (const carId of carIds) {
+      const result = await client.query<CarPriceRow>(
+        `SELECT id, daily_price, weekly_price, monthly_price
+         FROM cars WHERE id = $1`,
+        [carId],
+      )
+
+      cars.set(carId, result.rows[0])
+    }
+
+    // Check availability before saving anything.
+    for (const item of input.items) {
+      const available = await checkCarAvailability(
+        client,
+        item.carId,
+        item.startDate,
+        item.endDate,
+      )
+
+      if (!available) {
+        throw new HttpError(
+          409,
+          `Car ${item.carId} is not available for the selected dates.`,
+        )
+      }
+    }
+
+    // Find the company associated with this customer, if any.
+    const companyResult = await client.query<{ company_id: number | null }>(
+      `SELECT companies.id AS company_id
+       FROM customer_profiles
+       LEFT JOIN companies
+         ON companies.customer_profile_id = customer_profiles.id
+       WHERE customer_profiles.user_id = $1`,
+      [userId],
+    )
+
+    const companyId = companyResult.rows[0]?.company_id ?? null
+
+    const totalAmount = input.items.reduce((sum, item) => {
+      const deliveryFee = item.pickupType === 'Delivery' ? DELIVERY_FEE : 0
+      const car = cars.get(item.carId)!
+
+      return (
+        sum +
+        calculateRentalPrice(
+          car,
+          item.startDate,
+          item.endDate,
+          deliveryFee,
+        )
+      )
+    }, 0)
+
+    const bookingResult = await client.query<{ id: number }>(
+      `INSERT INTO bookings (user_id, company_id, total_amount)
+       VALUES ($1, $2, $3)
+       RETURNING id`,
+      [userId, companyId, Math.round(totalAmount * 100) / 100],
+    )
+
+    const bookingId = bookingResult.rows[0].id
+
+    for (const item of input.items) {
+      const car = cars.get(item.carId)!
+      const deliveryFee = item.pickupType === 'Delivery' ? DELIVERY_FEE : 0
+
+      const itemTotal = calculateRentalPrice(
+        car,
+        item.startDate,
+        item.endDate,
+        deliveryFee,
+      )
+
+      const itemResult = await client.query<{ id: number }>(
+        `INSERT INTO booking_items (
+           booking_id, car_id, start_date, end_date,
+           daily_price_snapshot, item_total
+         )
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING id`,
+        [
+          bookingId,
+          item.carId,
+          item.startDate,
+          item.endDate,
+          car.daily_price,
+          itemTotal,
+        ],
+      )
+
+      const bookingItemId = itemResult.rows[0].id
+
+      await client.query(
+        `INSERT INTO booking_locations (
+           booking_item_id, pickup_type, pickup_address,
+           delivery_address, delivery_status, delivery_fee
+         )
+         VALUES ($1, $2, $3, $4, 'Pending', $5)`,
+        [
+          bookingItemId,
+          item.pickupType,
+          item.pickupType === 'Office' ? OFFICE_ADDRESS : null,
+          item.pickupType === 'Delivery' ? item.deliveryAddress!.trim() : null,
+          deliveryFee,
+        ],
+      )
+
+      for (const driverUserId of item.driverUserIds) {
+        await client.query(
+          `INSERT INTO booking_drivers (booking_item_id, driver_user_id)
+           VALUES ($1, $2)`,
+          [bookingItemId, driverUserId],
+        )
+      }
+    }
+
+    return bookingId
+  })
+}

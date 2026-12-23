@@ -10,6 +10,7 @@ import { maintenanceRoutes } from './maintenance/maintenanceRoutes.js'
 import userRoutes from './users/userRoutes.js'
 import { errorHandler } from './middleware/errorHandler.js'
 import { UPLOAD_DIR } from './middleware/upload.js'
+import { bookingRoutes } from './bookings/bookingRoutes.js'
 import verificationRoutes, { companyDocumentRoutes } from './verification/verificationRoutes.js'
 
 const corsOrigin = process.env.CORS_ORIGIN ?? 'http://localhost:5173'
@@ -38,6 +39,7 @@ app.use('/api/users', userRoutes)
 app.use('/api/cars', carRoutes)
 app.use('/api/categories', categoryRoutes)
 app.use('/api/features', featureRoutes)
+app.use('/api/bookings', bookingRoutes)
 app.use('/api/documents', verificationRoutes)
 app.use('/api/companies', companyDocumentRoutes)
 app.use('/api/maintenance', maintenanceRoutes)
