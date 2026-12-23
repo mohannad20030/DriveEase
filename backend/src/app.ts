@@ -7,6 +7,7 @@ import { carRoutes } from './cars/carRoutes.js'
 import { categoryRoutes } from './categories/categoryRoutes.js'
 import { customerRoutes } from './customers/customerRoutes.js'
 import { featureRoutes } from './features/featureRoutes.js'
+import { invoiceRoutes } from './invoices/invoiceRoutes.js'
 import { maintenanceRoutes } from './maintenance/maintenanceRoutes.js'
 import userRoutes from './users/userRoutes.js'
 import { errorHandler } from './middleware/errorHandler.js'
@@ -45,6 +46,7 @@ app.use('/api/bookings', bookingRoutes)
 app.use('/api/documents', verificationRoutes)
 app.use('/api/companies', companyDocumentRoutes)
 app.use('/api/maintenance', maintenanceRoutes)
+app.use('/api/invoices', invoiceRoutes)
 
 // Uploaded photos. The website runs on another port, so allow it to show them.
 app.use(

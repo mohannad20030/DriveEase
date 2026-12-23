@@ -30,6 +30,7 @@ const ADMIN_REQUESTS = [
   { method: 'post', url: '/api/maintenance' },
   { method: 'put', url: '/api/maintenance/1' },
   { method: 'delete', url: '/api/maintenance/1' },
+  { method: 'post', url: '/api/invoices' },
   { method: 'get', url: '/api/documents/admin/documents/pending' },
   { method: 'post', url: '/api/documents/admin/documents/review' },
 ] as const
