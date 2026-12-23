@@ -7,6 +7,7 @@ const {
   mockIsCompanyVerifiedForBooking,
   mockClient,
   mockCustomerProfile,
+  mockUnavailableCarId,
 } = vi.hoisted(() => {
   const query = vi.fn()
   return {
@@ -19,6 +20,7 @@ const {
       customer_type: 'Individual' as 'Individual' | 'Company',
       company_id: null as number | null,
     },
+    mockUnavailableCarId: { value: null as number | null },
   }
 })
 
@@ -47,6 +49,11 @@ const baseItem = {
   driverUserIds: [7],
 }
 
+const hasBookingInsert = () =>
+  mockQuery.mock.calls.some(([sql]) =>
+    /INSERT INTO (bookings|booking_items|booking_locations|booking_drivers)/.test(String(sql)),
+  )
+
 describe('bookingRepository', () => {
   beforeEach(() => {
     mockQuery.mockReset()
@@ -55,13 +62,14 @@ describe('bookingRepository', () => {
     mockIsCompanyVerifiedForBooking.mockReset().mockResolvedValue(true)
     mockCustomerProfile.customer_type = 'Individual'
     mockCustomerProfile.company_id = null
+    mockUnavailableCarId.value = null
 
     mockWithTransaction.mockImplementation(
       async (work: (client: { query: typeof mockQuery }) => Promise<unknown>) =>
         work(mockClient),
     )
 
-    mockQuery.mockImplementation(async (sql: string) => {
+    mockQuery.mockImplementation(async (sql: string, values?: unknown[]) => {
       if (sql.includes('FOR UPDATE')) {
         return { rows: [car] }
       }
@@ -71,7 +79,7 @@ describe('bookingRepository', () => {
       }
 
       if (sql.includes('AS is_available')) {
-        return { rows: [{ is_available: true }] }
+        return { rows: [{ is_available: values?.[0] !== mockUnavailableCarId.value }] }
       }
 
       if (sql.includes('FROM customer_profiles')) {
@@ -151,6 +159,21 @@ describe('bookingRepository', () => {
     expect(mockIsUserVerifiedForBooking).not.toHaveBeenCalled()
   })
 
+  it('rejects an unverified company before inserting booking records', async () => {
+    mockCustomerProfile.customer_type = 'Company'
+    mockCustomerProfile.company_id = 42
+    mockIsCompanyVerifiedForBooking.mockResolvedValue(false)
+
+    await expect(
+      insertBooking(5, {
+        items: [{ ...baseItem, pickupType: 'Office' }],
+      }),
+    ).rejects.toMatchObject({ status: 403 })
+
+    expect(mockIsCompanyVerifiedForBooking).toHaveBeenCalledWith(42, mockClient)
+    expect(hasBookingInsert()).toBe(false)
+  })
+
   it('rejects an unverified customer before inserting booking records', async () => {
     mockIsUserVerifiedForBooking.mockResolvedValue(false)
 
@@ -161,22 +184,22 @@ describe('bookingRepository', () => {
     ).rejects.toMatchObject({ status: 403 })
 
     expect(mockIsUserVerifiedForBooking).toHaveBeenCalledWith(5, mockClient)
-    expect(mockQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO bookings'))).toBe(false)
-    expect(mockQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO booking_items'))).toBe(false)
+    expect(hasBookingInsert()).toBe(false)
   })
 
   it('stores each item total and the sum as total_amount', async () => {
+    const secondItem = {
+      ...baseItem,
+      carId: 2,
+      startDate: '2026-12-26T10:00:00.000Z',
+      endDate: '2026-12-28T10:00:00.000Z',
+      pickupType: 'Delivery' as const,
+      deliveryAddress: 'Beirut, Lebanon',
+    }
     await insertBooking(5, {
       items: [
         { ...baseItem, pickupType: 'Office' },
-        {
-          ...baseItem,
-          carId: 2,
-          startDate: '2026-12-26T10:00:00.000Z',
-          endDate: '2026-12-28T10:00:00.000Z',
-          pickupType: 'Delivery',
-          deliveryAddress: 'Beirut, Lebanon',
-        },
+        secondItem,
       ],
     })
 
@@ -189,5 +212,39 @@ describe('bookingRepository', () => {
 
     expect(bookingCall?.[1]).toEqual([5, null, 175])
     expect(itemCalls.map(([, values]) => values?.[5])).toEqual([50, 125])
+    const availabilityCalls = mockQuery.mock.calls.filter(([sql]) =>
+      String(sql).includes('AS is_available'),
+    )
+    expect(availabilityCalls.map(([, values]) => values)).toEqual([
+      [baseItem.carId, baseItem.startDate, baseItem.endDate],
+      [secondItem.carId, secondItem.startDate, secondItem.endDate],
+    ])
+  })
+
+  it('rejects the whole request when any car is unavailable', async () => {
+    const secondItem = {
+      ...baseItem,
+      carId: 2,
+      startDate: '2026-12-26T10:00:00.000Z',
+      endDate: '2026-12-28T10:00:00.000Z',
+      pickupType: 'Office' as const,
+    }
+    mockUnavailableCarId.value = secondItem.carId
+
+    await expect(
+      insertBooking(5, {
+        items: [
+          { ...baseItem, pickupType: 'Office' },
+          secondItem,
+        ],
+      }),
+    ).rejects.toMatchObject({ status: 409 })
+
+    expect(mockQuery.mock.calls.filter(([sql]) => String(sql).includes('AS is_available'))
+      .map(([, values]) => values)).toEqual([
+      [baseItem.carId, baseItem.startDate, baseItem.endDate],
+      [secondItem.carId, secondItem.startDate, secondItem.endDate],
+    ])
+    expect(hasBookingInsert()).toBe(false)
   })
 })
