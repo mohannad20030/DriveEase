@@ -1911,3 +1911,9 @@ code {
 .car-calendar .panel-title {
   margin-bottom: 18px;
 }
+
+.customer-details h3 {
+  margin-top: 10px;
+  font-size: 20px;
+  font-style: italic;
+}

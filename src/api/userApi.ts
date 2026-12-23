@@ -1,6 +1,6 @@
 import { apiRequest } from './client'
 import type { Paginated } from '../types/api'
-import type { AccountStatus, UpdateProfileInput, User } from '../types/user'
+import type { AccountStatus, CustomerDetails, UpdateProfileInput, User } from '../types/user'
 
 export interface CustomerQuery {
   page?: number
@@ -13,6 +13,10 @@ export interface CustomerQuery {
 
 export function listCustomers(query: CustomerQuery): Promise<Paginated<User>> {
   return apiRequest('/users', { query: { ...query } })
+}
+
+export function getCustomerDetails(customerId: number): Promise<CustomerDetails> {
+  return apiRequest(`/users/${customerId}`)
 }
 
 export function updateUserStatus(userId: number, accountStatus: AccountStatus): Promise<User> {
