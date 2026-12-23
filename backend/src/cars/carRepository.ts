@@ -263,6 +263,40 @@ function getCarValues(car: CarInput): unknown[] {
   ]
 }
 
+export interface CarPhoto {
+  image: Buffer
+  mimeType: string
+}
+
+export async function insertCarPhoto(photo: CarPhoto): Promise<string> {
+  const result = await pool.query<{ id: string }>(
+    'INSERT INTO uploaded_car_photos (image, mime_type) VALUES ($1, $2) RETURNING id',
+    [photo.image, photo.mimeType],
+  )
+  return result.rows[0].id
+}
+
+export async function findCarPhotoById(id: string): Promise<CarPhoto | null> {
+  const result = await pool.query<CarPhoto>(
+    'SELECT image, mime_type AS "mimeType" FROM uploaded_car_photos WHERE id = $1',
+    [id],
+  )
+
+  if (result.rows.length === 0) return null
+  return result.rows[0]
+}
+
+async function deleteUnusedCarPhotos(client: PoolClient): Promise<void> {
+  await client.query(`
+    DELETE FROM uploaded_car_photos
+    WHERE created_at < NOW() - INTERVAL '1 day'
+      AND NOT EXISTS (
+        SELECT 1 FROM car_images
+        WHERE car_images.image_url = '/api/cars/photos/' || uploaded_car_photos.id
+      )
+  `)
+}
+
 async function replaceImagesAndFeatures(client: PoolClient, carId: number, car: CarInput): Promise<void> {
   await client.query('DELETE FROM car_images WHERE car_id = $1', [carId])
 
@@ -309,6 +343,7 @@ export async function updateCarById(id: number, car: CarInput): Promise<boolean>
     if (result.rowCount === 0) return false
 
     await replaceImagesAndFeatures(client, id, car)
+    await deleteUnusedCarPhotos(client)
     return true
   })
 }
@@ -322,6 +357,7 @@ export async function deleteCarById(id: number): Promise<boolean> {
   return withTransaction(async (client) => {
     await client.query('DELETE FROM maintenance WHERE car_id = $1', [id])
     const result = await client.query('DELETE FROM cars WHERE id = $1', [id])
+    await deleteUnusedCarPhotos(client)
     return result.rowCount === 1
   })
 }

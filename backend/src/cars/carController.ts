@@ -8,9 +8,11 @@ import {
   createCar,
   deleteCar,
   getCarForAdmin,
+  getCarPhoto,
   getVisibleCar,
   listActiveCars,
   listCarsForAdmin,
+  saveCarPhoto,
   updateCar,
 } from './carService.js'
 import {
@@ -18,6 +20,7 @@ import {
   carAvailabilityQuerySchema,
   carIdParamsSchema,
   carInputSchema,
+  carPhotoParamsSchema,
   listCarsQuerySchema,
 } from './carValidation.js'
 
@@ -69,9 +72,18 @@ export async function uploadCarImage(req: Request, res: Response) {
     throw new HttpError(400, 'Choose a photo to upload.', { image: 'Choose a photo to upload.' })
   }
 
-  const serverAddress = `${req.protocol}://${req.get('host')}`
-  const imageUrl = `${serverAddress}/uploads/cars/${req.file.filename}`
+  const imageUrl = await saveCarPhoto({ image: req.file.buffer, mimeType: req.file.mimetype })
   return res.status(201).json({ imageUrl })
+}
+
+export async function sendCarPhoto(req: Request, res: Response) {
+  const { photoId } = validate(carPhotoParamsSchema, req.params)
+  const photo = await getCarPhoto(photoId)
+
+  res.setHeader('Content-Type', photo.mimeType)
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
+  return res.send(photo.image)
 }
 
 export async function getCarAvailability(req: Request, res: Response) {

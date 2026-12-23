@@ -1,23 +1,11 @@
-import { randomUUID } from 'node:crypto'
-import { mkdirSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
-import path from 'node:path'
 import type { NextFunction, Request, Response } from 'express'
 import multer from 'multer'
 import { HttpError } from '../errors/httpError.js'
 
-/** Folder for public uploaded files (UPLOAD_DIR in .env), served at /uploads. */
-export const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR ?? 'uploads')
-
 const MAX_SIZE_MB = Number(process.env.MAX_UPLOAD_SIZE_MB ?? 5)
 
-const IMAGE_TYPES: Record<string, string> = {
-  'image/jpeg': '.jpg',
-  'image/png': '.png',
-  'image/webp': '.webp',
-}
-
-const DOCUMENT_TYPES = [...Object.keys(IMAGE_TYPES), 'application/pdf']
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const DOCUMENT_TYPES = [...IMAGE_TYPES, 'application/pdf']
 
 /** The first bytes of each allowed format, to catch files that only pretend to be images. */
 const startsLikeImage = (bytes: Buffer) =>
@@ -34,12 +22,12 @@ const startsLikeDocument = (bytes: Buffer, mimeType: string) => {
 
 const MAX_AVATAR_SIZE_MB = 1
 
-function receiveImage(maxSizeMb: number, saveImage?: (file: Express.Multer.File) => Promise<void>) {
+function receiveImage(maxSizeMb: number) {
   const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: maxSizeMb * 1024 * 1024, files: 1 },
     fileFilter: (_req, file, accept) => {
-      if (IMAGE_TYPES[file.mimetype]) return accept(null, true)
+      if (IMAGE_TYPES.includes(file.mimetype)) return accept(null, true)
       accept(
         new HttpError(400, 'Only JPG, PNG or WEBP photos are allowed.', {
           image: 'Only JPG, PNG or WEBP photos are allowed.',
@@ -49,7 +37,7 @@ function receiveImage(maxSizeMb: number, saveImage?: (file: Express.Multer.File)
   }).single('image')
 
   return (req: Request, res: Response, next: NextFunction) => {
-    upload(req, res, async (error: unknown) => {
+    upload(req, res, (error: unknown) => {
       try {
         if (error instanceof multer.MulterError) {
           const message =
@@ -59,13 +47,10 @@ function receiveImage(maxSizeMb: number, saveImage?: (file: Express.Multer.File)
           throw new HttpError(400, message, { image: message })
         }
         if (error) throw error
-        if (req.file) {
-          if (!startsLikeImage(req.file.buffer)) {
-            throw new HttpError(400, 'This file is not a real JPG, PNG or WEBP photo.', {
-              image: 'This file is not a real JPG, PNG or WEBP photo.',
-            })
-          }
-          if (saveImage) await saveImage(req.file)
+        if (req.file && !startsLikeImage(req.file.buffer)) {
+          throw new HttpError(400, 'This file is not a real JPG, PNG or WEBP photo.', {
+            image: 'This file is not a real JPG, PNG or WEBP photo.',
+          })
         }
         next()
       } catch (failure) {
@@ -75,20 +60,8 @@ function receiveImage(maxSizeMb: number, saveImage?: (file: Express.Multer.File)
   }
 }
 
-/** Saves the photo as a file: uploads/<folder>/<random name>. */
-export function imageUpload(folder: string) {
-  const destination = path.join(UPLOAD_DIR, folder)
-  mkdirSync(destination, { recursive: true })
-
-  return receiveImage(MAX_SIZE_MB, async (file) => {
-    const filename = `${randomUUID()}${IMAGE_TYPES[file.mimetype]}`
-    await writeFile(path.join(destination, filename), file.buffer)
-    file.filename = filename
-  })
-}
-
-/** Keeps the photo in memory, because profile photos are saved in the database. */
 export const avatarUpload = receiveImage(MAX_AVATAR_SIZE_MB)
+export const carPhotoUpload = receiveImage(MAX_SIZE_MB)
 
 /**
  * Accepts one private document (PDF, JPG, PNG or WEBP) and keeps it in memory,

@@ -1,5 +1,6 @@
 const AVATAR_SIZE = 400
 const LONGEST_DOCUMENT_SIDE = 1800
+const LONGEST_CAR_PHOTO_SIDE = 1600
 const JPEG_QUALITY = 0.85
 
 interface PhotoArea {
@@ -42,14 +43,22 @@ export async function shrinkPhoto(photo: File): Promise<File> {
   return drawAsJpeg(image, squareInTheMiddle, AVATAR_SIZE, AVATAR_SIZE)
 }
 
+async function shrinkWholePhoto(photo: File, longestSideAllowed: number): Promise<File> {
+  const image = await createImageBitmap(photo)
+  const longestSide = Math.max(image.width, image.height)
+  const scale = Math.min(1, longestSideAllowed / longestSide)
+
+  const wholePhoto = { left: 0, top: 0, width: image.width, height: image.height }
+  return drawAsJpeg(image, wholePhoto, Math.round(image.width * scale), Math.round(image.height * scale))
+}
+
 export async function shrinkDocument(file: File): Promise<File> {
   const isPdf = file.type === 'application/pdf'
   if (isPdf) return file
 
-  const image = await createImageBitmap(file)
-  const longestSide = Math.max(image.width, image.height)
-  const scale = Math.min(1, LONGEST_DOCUMENT_SIDE / longestSide)
+  return shrinkWholePhoto(file, LONGEST_DOCUMENT_SIDE)
+}
 
-  const wholePhoto = { left: 0, top: 0, width: image.width, height: image.height }
-  return drawAsJpeg(image, wholePhoto, Math.round(image.width * scale), Math.round(image.height * scale))
+export function shrinkCarPhoto(photo: File): Promise<File> {
+  return shrinkWholePhoto(photo, LONGEST_CAR_PHOTO_SIDE)
 }

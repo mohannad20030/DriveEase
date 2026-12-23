@@ -84,6 +84,10 @@ export const carIdParamsSchema = z.object({
     .max(POSTGRES_MAX_INT, 'Car id is too large.'),
 })
 
+export const carPhotoParamsSchema = z.object({
+  photoId: z.uuid('Photo id is not valid.'),
+})
+
 export const CAR_STATUSES = ['Active', 'Inactive', 'Under Maintenance', 'Retired'] as const
 export const IMAGE_TYPES = ['Exterior', 'Interior'] as const
 
@@ -124,15 +128,17 @@ const price = (label: string) =>
     .min(0, `${label} can't be negative.`)
     .max(MAX_PRICE, `${label} can be at most ${MAX_PRICE}.`)
 
-/** A photo is a web address (https://...) or a file uploaded to this server (/uploads/...). */
-const isPhotoUrl = (url: string) => /^https?:\/\/\S+$/i.test(url) || /^\/uploads\/\S+$/.test(url)
+/** A photo is a link (https://...) or a photo uploaded to our database (/api/cars/photos/...). */
+const isLink = (url: string) => /^https?:\/\/\S+$/i.test(url)
+const isUploadedPhoto = (url: string) => /^\/api\/cars\/photos\/[0-9a-f-]{36}$/.test(url)
+const isPhotoUrl = (url: string) => isLink(url) || isUploadedPhoto(url)
 
 const carImageSchema = z.object({
   imageUrl: z
     .string({ error: 'Photo URL is required.' })
     .trim()
     .max(2000, 'Photo URL can be at most 2000 characters.')
-    .refine(isPhotoUrl, 'Photo URL must start with http://, https:// or /uploads/.'),
+    .refine(isPhotoUrl, 'Photo URL must start with http:// or https://, or be an uploaded photo.'),
   imageType: z.enum(IMAGE_TYPES, { error: 'Photo type must be Exterior or Interior.' }),
   isPrimary: z.boolean({ error: 'isPrimary must be true or false.' }).default(false),
 })

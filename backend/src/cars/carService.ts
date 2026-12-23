@@ -11,9 +11,12 @@ import {
   countExisting,
   deleteCarById,
   findCarById,
+  findCarPhotoById,
   findCarsByStatus,
   insertCar,
+  insertCarPhoto,
   updateCarById,
+  type CarPhoto,
   type CarRow,
 } from './carRepository.js'
 import type { AdminListCarsQuery, CAR_SORTS, CarAvailabilityQuery, CarInput, ListCarsQuery } from './carValidation.js'
@@ -260,4 +263,17 @@ export async function getCarScheduleService(
   }
 
   return getCarSchedule(carId)
+}
+
+export async function saveCarPhoto(photo: CarPhoto): Promise<string> {
+  const photoId = await insertCarPhoto(photo)
+  return `/api/cars/photos/${photoId}`
+}
+
+export async function getCarPhoto(photoId: string): Promise<CarPhoto> {
+  const photo = await findCarPhotoById(photoId)
+  if (!photo) {
+    throw new HttpError(404, 'Photo not found.')
+  }
+  return photo
 }

@@ -1,3 +1,4 @@
+import { fileUrl } from '../../api/client'
 import { Link } from 'react-router-dom'
 import { getMyBookings } from '../../api/bookingApi'
 import { getMyInvoices } from '../../api/invoiceApi'
@@ -91,7 +92,7 @@ export default function CustomerDashboardPage() {
                     <StatusBadge status={b.bookingStatus} />
                   </div>
                   <div className="booking-car">
-                    <img src={b.items[0]?.carImage ?? FALLBACK_CAR_IMAGE} alt="" />
+                    <img src={fileUrl(b.items[0]?.carImage ?? null) ?? FALLBACK_CAR_IMAGE} alt="" />
                     <div>
                       <strong>
                         {b.items[0]?.carName}

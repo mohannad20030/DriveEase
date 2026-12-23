@@ -1,6 +1,7 @@
 import { apiRequest } from './client'
 import type { Paginated } from '../types/api'
 import type { Availability, Car, CarFilters, CarInput } from '../types/car'
+import { shrinkCarPhoto } from '../utils/shrinkPhoto'
 
 /** Public catalogue. Customers only see Active cars; admins can pass status to see every car. */
 export function listCars(filters: CarFilters = {}): Promise<Paginated<Car>> {
@@ -55,4 +56,12 @@ export function updateCar(id: number, input: CarInput): Promise<Car> {
 
 export function deleteCar(id: number): Promise<void> {
   return apiRequest(`/cars/${id}`, { method: 'DELETE' })
+}
+
+export async function uploadCarPhoto(photo: File): Promise<string> {
+  const form = new FormData()
+  form.append('image', await shrinkCarPhoto(photo))
+
+  const response = await apiRequest<{ imageUrl: string }>('/cars/images', { method: 'POST', body: form })
+  return response.imageUrl
 }

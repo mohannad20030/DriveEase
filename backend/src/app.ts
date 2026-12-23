@@ -12,7 +12,6 @@ import { invoiceRoutes } from './invoices/invoiceRoutes.js'
 import { maintenanceRoutes } from './maintenance/maintenanceRoutes.js'
 import userRoutes from './users/userRoutes.js'
 import { errorHandler } from './middleware/errorHandler.js'
-import { UPLOAD_DIR } from './middleware/upload.js'
 import { bookingRoutes } from './bookings/bookingRoutes.js'
 import verificationRoutes, { companyDocumentRoutes } from './verification/verificationRoutes.js'
 import memberRoutes from './companies/memberRoutes.js'
@@ -51,16 +50,6 @@ app.use('/api/companies', memberRoutes)
 app.use('/api/companies', companyDocumentRoutes)
 app.use('/api/maintenance', maintenanceRoutes)
 app.use('/api/invoices', invoiceRoutes)
-
-// Uploaded photos. The website runs on another port, so allow it to show them.
-app.use(
-  '/uploads',
-  (_req, res, next) => {
-    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
-    next()
-  },
-  express.static(UPLOAD_DIR, { fallthrough: false, index: false, dotfiles: 'deny' }),
-)
 
 app.use((_req, res) => {
   return res.status(404).json({ error: 'Route not found.' })
