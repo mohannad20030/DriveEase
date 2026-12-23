@@ -1,6 +1,6 @@
 
 import type { PoolClient } from 'pg'
-import { withTransaction } from '../db/database.js'
+import { pool, withTransaction } from '../db/database.js'
 import type { CreateBookingInput } from './bookingValidation.js'
 import { HttpError } from '../errors/httpError.js'
 import {
@@ -22,6 +22,118 @@ interface CarPriceRow {
 interface CustomerProfileRow {
   customer_type: 'Individual' | 'Company'
   company_id: number | null
+}
+
+export interface BookingItemSummary {
+  id: number
+  carId: number
+  car: string
+  startDate: string
+  endDate: string
+  itemStatus: string
+  dailyPrice: number
+  itemTotal: number | null
+}
+
+export interface BookingSummary {
+  id: number
+  bookingStatus: string
+  totalAmount: number | null
+  createdAt: Date | null
+  items: BookingItemSummary[]
+}
+
+export async function findMyBookings(
+  userId: number,
+  limit: number,
+  offset: number,
+): Promise<{ rows: BookingSummary[]; total: number }> {
+  const scope = `
+    WHERE bookings.user_id = $1
+       OR EXISTS (
+         SELECT 1
+         FROM company_members
+         WHERE company_members.company_id = bookings.company_id
+           AND company_members.user_id = $1
+           AND company_members.membership_status = 'Active'
+       )
+  `
+
+  const countResult = await pool.query<{ total: number }>(
+    `SELECT COUNT(*)::int AS total FROM bookings ${scope}`,
+    [userId],
+  )
+
+  const pageResult = await pool.query<BookingSummary>(
+    `SELECT
+       bookings.id,
+       bookings.booking_status AS "bookingStatus",
+       bookings.total_amount::float AS "totalAmount",
+       bookings.created_at AS "createdAt",
+       COALESCE(
+         json_agg(
+           json_build_object(
+             'id', booking_items.id,
+             'carId', booking_items.car_id,
+             'car', cars.brand || ' ' || cars.model,
+             'startDate', booking_items.start_date,
+             'endDate', booking_items.end_date,
+             'itemStatus', booking_items.item_status,
+             'dailyPrice', booking_items.daily_price_snapshot::float,
+             'itemTotal', booking_items.item_total::float
+           ) ORDER BY booking_items.id
+         ) FILTER (WHERE booking_items.id IS NOT NULL),
+         '[]'::json
+       ) AS items
+     FROM bookings
+     LEFT JOIN booking_items ON booking_items.booking_id = bookings.id
+     LEFT JOIN cars ON cars.id = booking_items.car_id
+     ${scope}
+     GROUP BY bookings.id
+     ORDER BY bookings.created_at DESC, bookings.id DESC
+     LIMIT $2 OFFSET $3`,
+    [userId, limit, offset],
+  )
+
+  return { rows: pageResult.rows, total: countResult.rows[0].total }
+}
+
+export async function cancelBookingByCreator(
+  userId: number,
+  bookingId: number,
+): Promise<'cancelled' | 'not-found' | 'not-pending'> {
+  return withTransaction(async (client) => {
+    const bookingResult = await client.query<{ booking_status: string }>(
+      `SELECT booking_status
+       FROM bookings
+       WHERE id = $1 AND user_id = $2
+       FOR UPDATE`,
+      [bookingId, userId],
+    )
+
+    const booking = bookingResult.rows[0]
+    if (!booking) return 'not-found'
+    if (booking.booking_status !== 'Pending') return 'not-pending'
+
+    await client.query(
+      "SELECT set_config('app.booking_status_changed_by', $1, true)",
+      [String(userId)],
+    )
+    await client.query(
+      `UPDATE bookings
+       SET booking_status = 'Cancelled'
+       WHERE id = $1 AND user_id = $2`,
+      [bookingId, userId],
+    )
+    await client.query(
+      `UPDATE booking_items
+       SET item_status = 'Cancelled'
+       WHERE booking_id = $1 AND item_status = 'Pending'`,
+      [bookingId],
+    )
+
+    return 'cancelled'
+  })
 }
 
 function calculateRentalPrice(

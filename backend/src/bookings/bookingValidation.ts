@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { paginationQuery } from '../utils/pagination.js'
 
 const POSTGRES_MAX_INT = 2_147_483_647
 
@@ -48,3 +49,14 @@ export const createBookingSchema = z.object({
 })
 
 export type CreateBookingInput = z.infer<typeof createBookingSchema>
+
+export const bookingIdParamsSchema = z.object({
+  id: z.coerce.number({ error: 'Booking id must be a whole number of 1 or more.' })
+    .int('Booking id must be a whole number of 1 or more.')
+    .min(1, 'Booking id must be a whole number of 1 or more.')
+    .max(POSTGRES_MAX_INT, 'Booking id is too large.'),
+})
+
+export const listMyBookingsQuerySchema = paginationQuery(10)
+
+export type ListMyBookingsQuery = z.infer<typeof listMyBookingsQuerySchema>
