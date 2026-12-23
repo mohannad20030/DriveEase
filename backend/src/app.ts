@@ -5,6 +5,7 @@ import helmet from 'helmet'
 import authRoutes from './auth/authRoutes.js'
 import { carRoutes } from './cars/carRoutes.js'
 import { categoryRoutes } from './categories/categoryRoutes.js'
+import { customerRoutes } from './customers/customerRoutes.js'
 import { featureRoutes } from './features/featureRoutes.js'
 import { maintenanceRoutes } from './maintenance/maintenanceRoutes.js'
 import userRoutes from './users/userRoutes.js'
@@ -36,6 +37,7 @@ app.get('/health', (_req, res) => {
 
 app.use('/api/auth', authRoutes)
 app.use('/api/users', userRoutes)
+app.use('/api/users', customerRoutes)
 app.use('/api/cars', carRoutes)
 app.use('/api/categories', categoryRoutes)
 app.use('/api/features', featureRoutes)
