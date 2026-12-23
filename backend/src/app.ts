@@ -9,7 +9,7 @@ import { featureRoutes } from './features/featureRoutes.js'
 import userRoutes from './users/userRoutes.js'
 import { errorHandler } from './middleware/errorHandler.js'
 import { UPLOAD_DIR } from './middleware/upload.js'
-import verificationRoutes from './verification/verificationRoutes.js'
+import verificationRoutes, { companyDocumentRoutes } from './verification/verificationRoutes.js'
 
 const corsOrigin = process.env.CORS_ORIGIN ?? 'http://localhost:5173'
 
@@ -38,6 +38,7 @@ app.use('/api/cars', carRoutes)
 app.use('/api/categories', categoryRoutes)
 app.use('/api/features', featureRoutes)
 app.use('/api/documents', verificationRoutes)
+app.use('/api/companies', companyDocumentRoutes)
 
 // Uploaded photos. The website runs on another port, so allow it to show them.
 app.use(

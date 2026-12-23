@@ -9,4 +9,9 @@ export const uploadUserDocumentSchema = z.object({
     .optional(),
 })
 
+export const uploadCompanyDocumentSchema = z.object({
+  documentType: z.string().trim().min(1, 'Document type is required.').max(100),
+})
+
 export type UploadUserDocumentInput = z.infer<typeof uploadUserDocumentSchema>
+export type UploadCompanyDocumentInput = z.infer<typeof uploadCompanyDocumentSchema>

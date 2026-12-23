@@ -34,17 +34,20 @@ export function getMyDocuments(): Promise<UserDocument[]> {
 export async function uploadMyDocument(input: UploadDocumentInput): Promise<UserDocument> {
   const problem = validateUpload(input.file)
   if (problem) throw new ApiError(400, problem)
-  return apiRequest('/documents/me', { method: 'POST', body: toFormData(input) })
+  return apiRequest('/documents', { method: 'POST', body: toFormData(input) })
 }
 
-export function getCompanyDocuments(): Promise<CompanyDocument[]> {
-  return apiRequest('/companies/me/documents')
+export function getCompanyDocuments(companyId: number): Promise<CompanyDocument[]> {
+  return apiRequest(`/companies/${companyId}/documents`)
 }
 
-export async function uploadCompanyDocument(input: UploadDocumentInput): Promise<CompanyDocument> {
+export async function uploadCompanyDocument(
+  companyId: number,
+  input: UploadDocumentInput,
+): Promise<CompanyDocument> {
   const problem = validateUpload(input.file)
   if (problem) throw new ApiError(400, problem)
-  return apiRequest('/companies/me/documents', { method: 'POST', body: toFormData(input) })
+  return apiRequest(`/companies/${companyId}/documents`, { method: 'POST', body: toFormData(input) })
 }
 
 export interface DocumentQuery {
