@@ -86,8 +86,10 @@ export async function createUserDocument(input: {
 
 export async function findUserDocumentsByUserId(
   userId: number,
+  client?: PoolClient,
 ): Promise<UserDocumentRow[]> {
-  const { rows } = await pool.query<UserDocumentRow>(
+  const database = client ?? pool
+  const { rows } = await database.query<UserDocumentRow>(
     `SELECT
        id,
        user_id AS "userId",
@@ -158,8 +160,10 @@ export async function createCompanyDocument(input: {
 
 export async function findCompanyDocumentsByCompanyId(
   companyId: number,
+  client?: PoolClient,
 ): Promise<CompanyDocumentRow[]> {
-  const { rows } = await pool.query<CompanyDocumentRow>(
+  const database = client ?? pool
+  const { rows } = await database.query<CompanyDocumentRow>(
     `SELECT
        id,
        company_id AS "companyId",

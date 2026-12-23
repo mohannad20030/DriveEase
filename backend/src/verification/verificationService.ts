@@ -1,4 +1,5 @@
 import { pool } from '../db/database.js'
+import type { PoolClient } from 'pg'
 import { HttpError } from '../errors/httpError.js'
 import {
   ACTION_TO_STATUS,
@@ -190,13 +191,19 @@ export async function reviewDocumentAsAdmin(input: {
   }
 }
 
-export async function isUserVerifiedForBooking(userId: number): Promise<boolean> {
-  const docs = await findUserDocumentsByUserId(userId)
+export async function isUserVerifiedForBooking(
+  userId: number,
+  client?: PoolClient,
+): Promise<boolean> {
+  const docs = await findUserDocumentsByUserId(userId, client)
   return docs.some((doc) => isVerified(doc))
 }
 
-export async function isCompanyVerifiedForBooking(companyId: number): Promise<boolean> {
-  const docs = await findCompanyDocumentsByCompanyId(companyId)
+export async function isCompanyVerifiedForBooking(
+  companyId: number,
+  client?: PoolClient,
+): Promise<boolean> {
+  const docs = await findCompanyDocumentsByCompanyId(companyId, client)
   return docs.some((doc) =>
     isVerified({ verificationStatus: doc.verificationStatus, expiryDate: null }),
   )
