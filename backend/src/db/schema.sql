@@ -177,13 +177,16 @@ CREATE TABLE IF NOT EXISTS maintenance (
 CREATE TABLE IF NOT EXISTS booking_locations (
   id SERIAL PRIMARY KEY,
   booking_item_id INTEGER NOT NULL UNIQUE,
-  pickup_type VARCHAR(30) NOT NULL,
+  pickup_type VARCHAR(30) NOT NULL CHECK (pickup_type IN ('Office', 'Delivery')),
   pickup_address TEXT,
   delivery_address TEXT,
-  delivery_status VARCHAR(30) NOT NULL DEFAULT 'Pending' CHECK (delivery_status IN ('Pending', 'Scheduled', 'Out for Delivery', 'Delivered', 'Picked Up', 'Returned', 'Cancelled')),
+  delivery_status VARCHAR(30) NOT NULL DEFAULT 'Pending' CHECK
+  (delivery_status IN ('Pending', 'Scheduled', 'Out for Delivery', 'Delivered', 'Picked Up', 'Returned', 'Cancelled')),
   scheduled_time TIMESTAMPTZ,
-  delivery_fee DECIMAL(10,2) DEFAULT 0 CHECK (delivery_fee >= 0),
-  CONSTRAINT fk_booking_locations_booking_item_id_booking_items FOREIGN KEY (booking_item_id) REFERENCES booking_items (id)
+  delivery_fee DECIMAL(10,2) NOT NULL DEFAULT 0 CHECK (delivery_fee >= 0),
+  CONSTRAINT
+  fk_booking_locations_booking_item_id_booking_items
+  FOREIGN KEY (booking_item_id) REFERENCES booking_items (id)
 );
 
 CREATE TABLE IF NOT EXISTS payments (
