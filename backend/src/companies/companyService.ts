@@ -1,0 +1,97 @@
+import { pool } from '../db/database.js'
+import { HttpError } from '../errors/httpError.js'
+import {
+  canUserManageCompany,
+  findCompanyByCustomerProfileId,
+  findCompanyById,
+  findCustomerProfileByUserId,
+  insertCompany,
+  updateCompanyById,
+  type CompanyRecord,
+} from './companyRepository.js'
+import type { CreateCompanyInput, UpdateCompanyInput } from './companyValidation.js'
+
+function isPgUniqueViolation(error: unknown): error is { code: string; constraint?: string } {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: string }).code === '23505'
+  )
+}
+
+function mapUniqueViolation(error: unknown): never {
+  if (isPgUniqueViolation(error)) {
+    if (error.constraint?.includes('registration_number')) {
+      throw new HttpError(409, 'A company with this registration number already exists.', {
+        registrationNumber: 'Registration number is already in use.',
+      })
+    }
+    throw new HttpError(409, 'A company profile already exists for this account.', {
+      customerProfileId: 'Company already exists.',
+    })
+  }
+  throw error
+}
+
+export async function createCompanyForUser(
+  userId: number,
+  input: CreateCompanyInput,
+): Promise<CompanyRecord> {
+  const profile = await findCustomerProfileByUserId(userId)
+  if (!profile) {
+    throw new HttpError(403, 'Customer profile not found.')
+  }
+  if (profile.customerType !== 'Company') {
+    throw new HttpError(403, 'Only Company customer accounts can create a company.')
+  }
+
+  const existing = await findCompanyByCustomerProfileId(profile.id)
+  if (existing) {
+    throw new HttpError(409, 'This customer profile already has a company.')
+  }
+
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    const company = await insertCompany(profile.id, userId, input, client)
+    await client.query('COMMIT')
+    return company
+  } catch (error) {
+    await client.query('ROLLBACK')
+    mapUniqueViolation(error)
+  } finally {
+    client.release()
+  }
+}
+
+export async function updateCompanyForUser(
+  companyId: number,
+  userId: number,
+  input: UpdateCompanyInput,
+): Promise<CompanyRecord> {
+  const profile = await findCustomerProfileByUserId(userId)
+  if (!profile || profile.customerType !== 'Company') {
+    throw new HttpError(403, 'Only Company customer accounts can update a company.')
+  }
+
+  const existing = await findCompanyById(companyId)
+  if (!existing) {
+    throw new HttpError(404, 'Company not found.')
+  }
+
+  const allowed = await canUserManageCompany(companyId, userId)
+  if (!allowed) {
+    throw new HttpError(403, 'You do not have permission to update this company.')
+  }
+
+  try {
+    const updated = await updateCompanyById(companyId, input)
+    if (!updated) {
+      throw new HttpError(404, 'Company not found.')
+    }
+    return updated
+  } catch (error) {
+    mapUniqueViolation(error)
+  }
+}

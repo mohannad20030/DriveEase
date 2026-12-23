@@ -5,6 +5,7 @@ import helmet from 'helmet'
 import authRoutes from './auth/authRoutes.js'
 import { carRoutes } from './cars/carRoutes.js'
 import { categoryRoutes } from './categories/categoryRoutes.js'
+import companyRoutes from './companies/companyRoutes.js'
 import { customerRoutes } from './customers/customerRoutes.js'
 import { featureRoutes } from './features/featureRoutes.js'
 import { invoiceRoutes } from './invoices/invoiceRoutes.js'
@@ -14,6 +15,7 @@ import { errorHandler } from './middleware/errorHandler.js'
 import { UPLOAD_DIR } from './middleware/upload.js'
 import { bookingRoutes } from './bookings/bookingRoutes.js'
 import verificationRoutes, { companyDocumentRoutes } from './verification/verificationRoutes.js'
+import memberRoutes from './companies/memberRoutes.js'
 
 const corsOrigin = process.env.CORS_ORIGIN ?? 'http://localhost:5173'
 
@@ -44,6 +46,8 @@ app.use('/api/categories', categoryRoutes)
 app.use('/api/features', featureRoutes)
 app.use('/api/bookings', bookingRoutes)
 app.use('/api/documents', verificationRoutes)
+app.use('/api/companies', companyRoutes)
+app.use('/api/companies', memberRoutes)
 app.use('/api/companies', companyDocumentRoutes)
 app.use('/api/maintenance', maintenanceRoutes)
 app.use('/api/invoices', invoiceRoutes)
