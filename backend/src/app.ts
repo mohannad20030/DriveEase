@@ -9,6 +9,7 @@ import companyRoutes from './companies/companyRoutes.js'
 import { customerRoutes } from './customers/customerRoutes.js'
 import { featureRoutes } from './features/featureRoutes.js'
 import { invoiceRoutes } from './invoices/invoiceRoutes.js'
+import { paymentRoutes } from './payments/paymentRoutes.js'
 import { maintenanceRoutes } from './maintenance/maintenanceRoutes.js'
 import userRoutes from './users/userRoutes.js'
 import { errorHandler } from './middleware/errorHandler.js'
@@ -50,6 +51,7 @@ app.use('/api/companies', memberRoutes)
 app.use('/api/companies', companyDocumentRoutes)
 app.use('/api/maintenance', maintenanceRoutes)
 app.use('/api/invoices', invoiceRoutes)
+app.use('/api/payments', paymentRoutes)
 
 app.use((_req, res) => {
   return res.status(404).json({ error: 'Route not found.' })

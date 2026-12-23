@@ -1,8 +1,13 @@
 import type { Request, Response } from 'express'
 import { HttpError } from '../errors/httpError.js'
 import { validate } from '../middleware/validate.js'
-import { createInvoice, getMyInvoices } from './invoiceService.js'
-import { createInvoiceSchema } from './invoiceValidation.js'
+import { changeInvoiceStatus, createInvoice, getMyInvoices, listInvoices } from './invoiceService.js'
+import {
+  changeInvoiceStatusSchema,
+  createInvoiceSchema,
+  invoiceIdParamsSchema,
+  listInvoicesQuerySchema,
+} from './invoiceValidation.js'
 
 export async function getInvoicesOfMe(req: Request, res: Response) {
   if (!req.user) {
@@ -11,6 +16,20 @@ export async function getInvoicesOfMe(req: Request, res: Response) {
 
   const invoices = await getMyInvoices(req.user.id)
   return res.json(invoices)
+}
+
+export async function getInvoices(req: Request, res: Response) {
+  const query = validate(listInvoicesQuerySchema, req.query)
+  const invoices = await listInvoices(query)
+  return res.json(invoices)
+}
+
+export async function patchInvoiceStatus(req: Request, res: Response) {
+  const { id } = validate(invoiceIdParamsSchema, req.params)
+  const { invoiceStatus } = validate(changeInvoiceStatusSchema, req.body)
+
+  const invoice = await changeInvoiceStatus(id, invoiceStatus)
+  return res.json(invoice)
 }
 
 export async function postInvoice(req: Request, res: Response) {

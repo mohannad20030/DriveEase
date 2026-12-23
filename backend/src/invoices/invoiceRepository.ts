@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import { pool } from '../db/database.js'
+import { toSearchPattern } from '../utils/search.js'
 
 export type InvoiceStatus = 'Unpaid' | 'Paid' | 'Cancelled'
 
@@ -11,6 +12,11 @@ export interface Invoice {
   totalAmount: number
   issueDate: Date
   invoiceStatus: InvoiceStatus
+}
+
+export interface InvoiceFilters {
+  search?: string
+  status?: InvoiceStatus
 }
 
 const SELECT_INVOICE = `
@@ -26,6 +32,65 @@ const SELECT_INVOICE = `
   JOIN bookings ON bookings.id = invoices.booking_id
   JOIN users ON users.id = bookings.user_id
 `
+
+const MATCHES_FILTERS = `
+  WHERE (
+      $1::text IS NULL
+      OR "customerName" ILIKE $1
+      OR '#' || "bookingId" ILIKE $1
+      OR "invoiceNumber" ILIKE $1
+    )
+    AND ($2::text IS NULL OR "invoiceStatus" = $2)
+`
+
+export async function findInvoices(
+  filters: InvoiceFilters,
+  limit: number,
+  offset: number,
+): Promise<{ rows: Invoice[]; total: number }> {
+  const filterValues = [filters.search ? toSearchPattern(filters.search) : null, filters.status ?? null]
+
+  const countResult = await pool.query<{ total: number }>(
+    `SELECT COUNT(*)::int AS total FROM (${SELECT_INVOICE}) AS invoices ${MATCHES_FILTERS}`,
+    filterValues,
+  )
+
+  const pageResult = await pool.query<Invoice>(
+    `SELECT * FROM (${SELECT_INVOICE}) AS invoices
+     ${MATCHES_FILTERS}
+     ORDER BY "issueDate" DESC, id DESC
+     LIMIT $3 OFFSET $4`,
+    [...filterValues, limit, offset],
+  )
+
+  return { rows: pageResult.rows, total: countResult.rows[0].total }
+}
+
+export async function findInvoiceById(client: PoolClient, invoiceId: number): Promise<Invoice | null> {
+  const result = await client.query<Invoice>(`${SELECT_INVOICE} WHERE invoices.id = $1`, [invoiceId])
+
+  if (result.rows.length === 0) return null
+  return result.rows[0]
+}
+
+export async function bookingHasAnotherInvoice(client: PoolClient, invoice: Invoice): Promise<boolean> {
+  const result = await client.query<{ hasAnotherInvoice: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM invoices
+       WHERE booking_id = $1 AND id <> $2 AND invoice_status <> 'Cancelled'
+     ) AS "hasAnotherInvoice"`,
+    [invoice.bookingId, invoice.id],
+  )
+  return result.rows[0].hasAnotherInvoice
+}
+
+export async function updateInvoiceStatus(
+  client: PoolClient,
+  invoiceId: number,
+  newStatus: InvoiceStatus,
+): Promise<void> {
+  await client.query('UPDATE invoices SET invoice_status = $2 WHERE id = $1', [invoiceId, newStatus])
+}
 
 export async function findInvoicesOfUser(userId: number): Promise<Invoice[]> {
   const result = await pool.query<Invoice>(
