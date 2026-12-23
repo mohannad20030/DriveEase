@@ -155,6 +155,33 @@ describe.skipIf(!testDatabaseUrl)('admin SQL against a real database', () => {
       expect(await cars.deleteCarById(id)).toBe(false)
     })
 
+    it('saves an uploaded photo and gives the same photo back', async () => {
+      const photo = { image: Buffer.from('a car photo'), mimeType: 'image/jpeg' }
+
+      const photoId = await cars.insertCarPhoto(photo)
+
+      expect(await cars.findCarPhotoById(photoId)).toEqual(photo)
+    })
+
+    it('deletes old uploaded photos that no car uses anymore', async () => {
+      const photo = { image: Buffer.from('a car photo'), mimeType: 'image/jpeg' }
+      const usedPhotoId = await cars.insertCarPhoto(photo)
+      const unusedPhotoId = await cars.insertCarPhoto(photo)
+      await pool.query("UPDATE uploaded_car_photos SET created_at = NOW() - INTERVAL '2 days'")
+      const newPhotoId = await cars.insertCarPhoto(photo)
+
+      const images = [{ imageUrl: `/api/cars/photos/${usedPhotoId}`, imageType: 'Exterior' as const, isPrimary: true }]
+      const carId = await cars.insertCar(car({ images }))
+      await cars.updateCarById(carId, car({ images }))
+
+      expect(await cars.findCarPhotoById(usedPhotoId)).not.toBeNull()
+      expect(await cars.findCarPhotoById(newPhotoId)).not.toBeNull()
+      expect(await cars.findCarPhotoById(unusedPhotoId)).toBeNull()
+
+      await cars.deleteCarById(carId)
+      expect(await cars.findCarPhotoById(usedPhotoId)).toBeNull()
+    })
+
     it('knows when a car has bookings, and the database refuses to delete it', async () => {
       const id = await cars.insertCar(car())
       expect(await cars.carHasBookings(id)).toBe(false)

@@ -2,19 +2,13 @@
  * Tests for the admin side of /api/cars without a database: the admin lock,
  * creating, editing and deleting cars, admin-only views, and photo upload.
  */
-import { existsSync, readdirSync, rmSync } from 'node:fs'
-import path from 'node:path'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// Uploads go to a throwaway folder with a 1 MB limit. vi.hoisted runs before the
-// imports below, which is needed because the app reads these settings when it loads.
-const uploadDir = vi.hoisted(() => {
-  const dir = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'driveease-uploads-'))
-  process.env.UPLOAD_DIR = dir
+// The app reads this limit when it loads, so it must be set before the imports below.
+vi.hoisted(() => {
   process.env.MAX_UPLOAD_SIZE_MB = '1'
-  return dir as string
 })
 
 vi.mock('../auth/authRepository.js', () => ({
@@ -33,6 +27,8 @@ vi.mock('./carRepository.js', () => ({
   updateCarById: vi.fn(),
   carHasBookings: vi.fn(),
   deleteCarById: vi.fn(),
+  insertCarPhoto: vi.fn(),
+  findCarPhotoById: vi.fn(),
 }))
 
 import { app } from '../app.js'
@@ -122,9 +118,8 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-afterAll(() => {
-  rmSync(uploadDir, { recursive: true, force: true })
-})
+const PHOTO_ID = '3f2b8c1e-5d4a-4b6f-9c7d-1a2b3c4d5e6f'
+const PHOTO_URL = `/api/cars/photos/${PHOTO_ID}`
 
 /** The CarInput the service handed to the database. */
 const savedInput = () => repo.insertCar.mock.calls[0][0]
@@ -143,7 +138,7 @@ describe('admin lock on /api/cars', () => {
     expect(repo.insertCar).not.toHaveBeenCalled()
     expect(repo.updateCarById).not.toHaveBeenCalled()
     expect(repo.deleteCarById).not.toHaveBeenCalled()
-    expect(readdirSync(uploadDir).flatMap((dir) => readdirSync(path.join(uploadDir, dir)))).toEqual([])
+    expect(repo.insertCarPhoto).not.toHaveBeenCalled()
   })
 
   it('shows customers only Active cars, whatever status they ask for', async () => {
@@ -289,9 +284,9 @@ describe('POST /api/cars (admin)', () => {
     expect(savedInput().images.map((image) => image.isPrimary)).toEqual([true, false])
   })
 
-  it('accepts a photo uploaded to this server (/uploads/...)', async () => {
+  it('accepts a photo that was uploaded to our database', async () => {
     const car = validCar()
-    car.images = [{ imageUrl: '/uploads/cars/abc.jpg', imageType: 'Exterior', isPrimary: true }]
+    car.images = [{ imageUrl: PHOTO_URL, imageType: 'Exterior', isPrimary: true }]
 
     expect((await asAdmin().post('/api/cars').send(car)).status).toBe(201)
   })
@@ -333,7 +328,7 @@ describe('POST /api/cars (admin)', () => {
     expect(res.body.details).toEqual({ images: 'Only one photo can be the main photo.' })
   })
 
-  it.each(['javascript:alert(1)', 'ftp://example.com/a.jpg', 'uploads/a.jpg', 'https://exa mple.com/a.jpg'])(
+  it.each(['javascript:alert(1)', 'ftp://example.com/a.jpg', '/uploads/a.jpg', '/api/cars/photos/1', 'https://exa mple.com/a.jpg'])(
     'refuses the photo URL %s',
     async (imageUrl) => {
       const car = validCar()
@@ -342,7 +337,7 @@ describe('POST /api/cars (admin)', () => {
       const res = await asAdmin().post('/api/cars').send(car)
 
       expect(res.status).toBe(400)
-      expect(res.body.details['images.0.imageUrl']).toBe('Photo URL must start with http://, https:// or /uploads/.')
+      expect(res.body.details['images.0.imageUrl']).toBe('Photo URL must start with http:// or https://, or be an uploaded photo.')
     },
   )
 
@@ -460,29 +455,30 @@ describe('POST /api/cars/images (admin)', () => {
   const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)])
   const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64)])
   const WEBP = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP'), Buffer.alloc(64)])
-  const savedFiles = () => (existsSync(path.join(uploadDir, 'cars')) ? readdirSync(path.join(uploadDir, 'cars')) : [])
 
   it.each([
-    ['PNG', PNG, 'image/png', '.png'],
-    ['JPG', JPG, 'image/jpeg', '.jpg'],
-    ['WEBP', WEBP, 'image/webp', '.webp'],
-  ])('accepts a %s photo, saves it under a random name and returns its address', async (_name, bytes, type, extension) => {
-    const res = await asAdmin().post('/api/cars/images').attach('image', bytes, { filename: 'my photo', contentType: type })
+    ['PNG', PNG, 'image/png'],
+    ['JPG', JPG, 'image/jpeg'],
+    ['WEBP', WEBP, 'image/webp'],
+  ])('accepts a %s photo, saves it in the database and returns its address', async (_name, bytes, mimeType) => {
+    repo.insertCarPhoto.mockResolvedValue(PHOTO_ID)
+
+    const res = await asAdmin().post('/api/cars/images').attach('image', bytes, { filename: 'my photo', contentType: mimeType })
 
     expect(res.status).toBe(201)
-    expect(res.body.imageUrl).toMatch(new RegExp(`^http://127\\.0\\.0\\.1:\\d+/uploads/cars/[0-9a-f-]{36}\\${extension}$`))
-    expect(savedFiles()).toContain(path.basename(res.body.imageUrl))
+    expect(res.body).toEqual({ imageUrl: PHOTO_URL })
+    expect(repo.insertCarPhoto).toHaveBeenCalledWith({ image: bytes, mimeType })
   })
 
-  it('serves an uploaded photo so the website can show it', async () => {
-    const upload = await asAdmin().post('/api/cars/images').attach('image', PNG, { filename: 'a.png', contentType: 'image/png' })
-    const address = new URL(upload.body.imageUrl).pathname
+  it('sends an uploaded photo to visitors', async () => {
+    repo.findCarPhotoById.mockResolvedValue({ image: PNG, mimeType: 'image/png' })
 
-    const res = await asAdmin().get(address)
+    const res = await request(app).get(PHOTO_URL)
 
     expect(res.status).toBe(200)
     expect(res.headers['content-type']).toBe('image/png')
     expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin')
+    expect(res.body).toEqual(PNG)
   })
 
   it.each([
@@ -490,13 +486,11 @@ describe('POST /api/cars/images (admin)', () => {
     ['a text file pretending to be a PNG', Buffer.from('hello, not a photo'), 'image/png', 'This file is not a real JPG, PNG or WEBP photo.'],
     ['a photo over the size limit', Buffer.concat([JPG, Buffer.alloc(1024 * 1024)]), 'image/jpeg', 'The photo can be at most 1 MB.'],
   ])('refuses %s with 400 and saves nothing', async (_name, bytes, type, message) => {
-    const before = savedFiles()
-
     const res = await asAdmin().post('/api/cars/images').attach('image', bytes, { filename: 'x', contentType: type })
 
     expect(res.status).toBe(400)
     expect(res.body.details).toEqual({ image: message })
-    expect(savedFiles()).toEqual(before)
+    expect(repo.insertCarPhoto).not.toHaveBeenCalled()
   })
 
   it('asks for a photo when none is sent', async () => {
@@ -515,7 +509,10 @@ describe('POST /api/cars/images (admin)', () => {
     expect(res.status).toBe(400)
   })
 
-  it('answers 404 for an uploaded photo that does not exist', async () => {
-    expect((await asAdmin().get('/uploads/cars/nope.png')).status).toBe(404)
+  it('answers 404 for a photo that does not exist, and 400 for a wrong id', async () => {
+    repo.findCarPhotoById.mockResolvedValue(null)
+
+    expect((await request(app).get(PHOTO_URL)).status).toBe(404)
+    expect((await request(app).get('/api/cars/photos/nope')).status).toBe(400)
   })
 })

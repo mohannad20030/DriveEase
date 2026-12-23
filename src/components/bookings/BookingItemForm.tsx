@@ -1,3 +1,4 @@
+import { fileUrl } from '../../api/client'
 import type { EligibleDriver } from '../../api/companyApi'
 import type { Availability } from '../../types/car'
 import type { DraftItem } from '../../types/booking'
@@ -25,7 +26,7 @@ export default function BookingItemForm({ item, index, drivers, availability, er
 
   return (
     <article className="booking-item">
-      <img src={item.carImage ?? FALLBACK_CAR_IMAGE} alt={item.carName} onError={(e) => (e.currentTarget.src = FALLBACK_CAR_IMAGE)} />
+      <img src={fileUrl(item.carImage) ?? FALLBACK_CAR_IMAGE} alt={item.carName} onError={(e) => (e.currentTarget.src = FALLBACK_CAR_IMAGE)} />
       <div className="stack">
         <div className="row-between">
           <div>

@@ -1,11 +1,12 @@
 import { useState } from 'react'
+import { fileUrl } from '../../api/client'
 import type { Car } from '../../types/car'
 import { FALLBACK_CAR_IMAGE } from '../../utils/constants'
 
 export default function CarGallery({ car }: { car: Car }) {
   const images = car.images.length ? [...car.images].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary)) : []
   const [index, setIndex] = useState(0)
-  const current = images[index]?.imageUrl ?? FALLBACK_CAR_IMAGE
+  const current = fileUrl(images[index]?.imageUrl ?? null) ?? FALLBACK_CAR_IMAGE
 
   return (
     <div>
@@ -23,7 +24,7 @@ export default function CarGallery({ car }: { car: Car }) {
               onClick={() => setIndex(i)}
               aria-label={`Show ${img.imageType ?? ''} photo ${i + 1}`}
             >
-              <img src={img.imageUrl} alt="" />
+              <img src={fileUrl(img.imageUrl) ?? ''} alt="" />
             </button>
           ))}
         </div>

@@ -98,6 +98,13 @@ CREATE TABLE IF NOT EXISTS car_images (
   CONSTRAINT fk_car_images_car_id_cars FOREIGN KEY (car_id) REFERENCES cars (id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS uploaded_car_photos (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  image BYTEA NOT NULL,
+  mime_type VARCHAR(20) NOT NULL CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS features (
   id SERIAL PRIMARY KEY,
   name VARCHAR(100) NOT NULL UNIQUE,

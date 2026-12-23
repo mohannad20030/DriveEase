@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { fileUrl } from '../../api/client'
 import type { Car } from '../../types/car'
 import { FALLBACK_CAR_IMAGE } from '../../utils/constants'
 import { formatPrice } from '../../utils/formatPrice'
@@ -7,7 +8,8 @@ import { useAuth } from '../../hooks/useAuth'
 import { useToast } from '../../hooks/useToast'
 
 export function primaryImage(car: Car): string {
-  return car.images.find((i) => i.isPrimary)?.imageUrl ?? car.images[0]?.imageUrl ?? FALLBACK_CAR_IMAGE
+  const mainImage = car.images.find((image) => image.isPrimary) ?? car.images[0]
+  return fileUrl(mainImage?.imageUrl ?? null) ?? FALLBACK_CAR_IMAGE
 }
 
 export default function CarCard({ car }: { car: Car }) {

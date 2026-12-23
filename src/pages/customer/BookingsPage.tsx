@@ -1,3 +1,4 @@
+import { fileUrl } from '../../api/client'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getMyBookings } from '../../api/bookingApi'
@@ -75,7 +76,7 @@ export default function BookingsPage() {
               <div className="booking-cars">
                 {b.items.map((i) => (
                   <div key={i.id} className="booking-car">
-                    <img src={i.carImage ?? FALLBACK_CAR_IMAGE} alt="" />
+                    <img src={fileUrl(i.carImage) ?? FALLBACK_CAR_IMAGE} alt="" />
                     <div>
                       <strong>{i.carName}</strong>
                       <span>
