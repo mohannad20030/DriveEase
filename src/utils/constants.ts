@@ -1,5 +1,5 @@
 import type { AccountStatus } from '../types/user'
-import type { BookingStatus, DeliveryStatus, ItemStatus } from '../types/booking'
+import type { BookingStatus, DeliveryStatus, ItemStatus, PickupType } from '../types/booking'
 import type { CarStatus } from '../types/car'
 import type { MaintenanceStatus } from '../types/maintenance'
 import type { PaymentMethod, PaymentStatus } from '../types/payment'
@@ -22,6 +22,10 @@ export const DELIVERY_STATUSES: DeliveryStatus[] = [
   'Returned',
   'Cancelled',
 ]
+export const STATUSES_BY_PICKUP_TYPE: Record<PickupType, DeliveryStatus[]> = {
+  Office: ['Pending', 'Scheduled', 'Picked Up', 'Returned', 'Cancelled'],
+  Delivery: ['Pending', 'Scheduled', 'Out for Delivery', 'Delivered', 'Returned', 'Cancelled'],
+}
 export const MAINTENANCE_STATUSES: MaintenanceStatus[] = ['Scheduled', 'In Progress', 'Completed', 'Cancelled']
 export const PAYMENT_STATUSES: PaymentStatus[] = ['Pending', 'Paid', 'Failed', 'Refunded']
 export const PAYMENT_METHODS: PaymentMethod[] = ['Card', 'Cash on pickup', 'Bank transfer']

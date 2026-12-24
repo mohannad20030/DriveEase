@@ -34,6 +34,8 @@ const ADMIN_REQUESTS = [
   { method: 'post', url: '/api/invoices' },
   { method: 'patch', url: '/api/invoices/1/status' },
   { method: 'get', url: '/api/payments' },
+  { method: 'get', url: '/api/bookings/locations' },
+  { method: 'patch', url: '/api/bookings/locations/1' },
   { method: 'patch', url: '/api/payments/1/status' },
   { method: 'get', url: '/api/documents/admin/documents/pending' },
   { method: 'post', url: '/api/documents/admin/documents/review' },

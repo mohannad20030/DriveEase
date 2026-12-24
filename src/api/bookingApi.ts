@@ -51,6 +51,7 @@ export interface DeliveryQuery {
   limit?: number
   status?: DeliveryStatus | ''
   pickupType?: 'Office' | 'Delivery' | ''
+  date?: string
 }
 
 export function listDeliveries(query: DeliveryQuery): Promise<Paginated<DeliveryRow>> {
@@ -59,7 +60,7 @@ export function listDeliveries(query: DeliveryQuery): Promise<Paginated<Delivery
 
 export function updateDelivery(
   locationId: number,
-  input: { deliveryStatus: DeliveryStatus; scheduledTime: string | null },
-): Promise<void> {
+  input: { deliveryStatus: DeliveryStatus; scheduledTime: string | null; deliveryFee: number },
+): Promise<DeliveryRow> {
   return apiRequest(`/bookings/locations/${locationId}`, { method: 'PATCH', body: input })
 }
