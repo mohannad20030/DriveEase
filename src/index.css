@@ -614,6 +614,22 @@ h4 {
   box-shadow: none;
 }
 
+.nav-links .notification-bell {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.notification-bell svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
 .nav-toggle {
   display: none;
   width: 44px;

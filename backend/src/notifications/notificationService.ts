@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg'
-import { insertNotification } from './notificationRepository.js'
+import { countUnreadNotifications, insertNotification } from './notificationRepository.js'
 
 export function notify(
   userId: number,
@@ -8,4 +8,8 @@ export function notify(
   client?: PoolClient,
 ): Promise<void> {
   return insertNotification(userId, title, message, client)
+}
+
+export function getUnreadNotificationCount(userId: number): Promise<number> {
+  return countUnreadNotifications(userId)
 }

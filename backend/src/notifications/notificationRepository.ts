@@ -17,3 +17,13 @@ export async function insertNotification(
     await pool.query(sql, values)
   }
 }
+
+export async function countUnreadNotifications(userId: number): Promise<number> {
+  const { rows } = await pool.query<{ count: number }>(
+    `SELECT COUNT(*)::int AS count
+     FROM notifications
+     WHERE user_id = $1 AND is_read = false`,
+    [userId],
+  )
+  return rows[0]?.count ?? 0
+}
