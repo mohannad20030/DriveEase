@@ -12,6 +12,13 @@ export interface Payment {
   createdAt: string
 }
 
+export interface BookingToPay {
+  bookingId: number
+  cars: string
+  startDate: string
+  totalAmount: number
+}
+
 export interface CreatePaymentInput {
   bookingId: number
   paymentMethod: PaymentMethod
