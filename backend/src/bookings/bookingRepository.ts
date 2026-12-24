@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg'
 import { pool, withTransaction } from '../db/database.js'
 import type { CreateBookingInput } from './bookingValidation.js'
 import { HttpError } from '../errors/httpError.js'
+import { notify } from '../notifications/notificationService.js'
 import {
   isCompanyVerifiedForBooking,
   isDriverEligibleForBooking,
@@ -46,8 +47,8 @@ export interface BookingSummary {
 
 export async function expireDueBookings(): Promise<{ bookingsExpired: number; itemsExpired: number }> {
   return withTransaction(async (client) => {
-    const dueBookings = await client.query<{ id: number }>(
-      `SELECT id
+    const dueBookings = await client.query<{ id: number; userId: number }>(
+      `SELECT id, user_id AS "userId"
        FROM bookings
        WHERE booking_status = 'Pending'
          AND hold_expires_at IS NOT NULL
@@ -60,14 +61,14 @@ export async function expireDueBookings(): Promise<{ bookingsExpired: number; it
       return { bookingsExpired: 0, itemsExpired: 0 }
     }
 
-    const expiredBookings = await client.query<{ id: number }>(
+    const expiredBookings = await client.query<{ id: number; userId: number }>(
       `UPDATE bookings
        SET booking_status = 'Expired'
        WHERE id = ANY($1::int[])
          AND booking_status = 'Pending'
          AND hold_expires_at IS NOT NULL
          AND hold_expires_at <= NOW()
-       RETURNING id`,
+       RETURNING id, user_id AS "userId"`,
       [bookingIds],
     )
 
@@ -83,6 +84,15 @@ export async function expireDueBookings(): Promise<{ bookingsExpired: number; it
          AND item_status = 'Pending'`,
       [expiredBookingIds],
     )
+
+    for (const booking of expiredBookings.rows) {
+      await notify(
+        booking.userId,
+        'Booking expired',
+        `Your booking #${booking.id} has expired.`,
+        client,
+      )
+    }
 
     return {
       bookingsExpired: expiredBookingIds.length,
@@ -178,6 +188,13 @@ export async function cancelBookingByCreator(
        SET item_status = 'Cancelled'
        WHERE booking_id = $1 AND item_status = 'Pending'`,
       [bookingId],
+    )
+
+    await notify(
+      userId,
+      'Booking cancelled',
+      `Your booking #${bookingId} has been cancelled.`,
+      client,
     )
 
     return 'cancelled'
@@ -432,6 +449,13 @@ export async function insertBooking(
         )
       }
     }
+
+    await notify(
+      userId,
+      'Booking submitted',
+      `Your booking #${bookingId} has been submitted for review.`,
+      client,
+    )
 
     return bookingId
   })

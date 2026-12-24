@@ -87,7 +87,10 @@ describe('verificationService — transactional review & status updates', () => 
   it('approves a user document inside a transaction and inserts XOR user review', async () => {
     mockClientQuery
       .mockResolvedValueOnce({ rowCount: 1, rows: [] }) // BEGIN
-      .mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 10 }] }) // SELECT ... FOR UPDATE
+      .mockResolvedValueOnce({
+        rowCount: 1,
+        rows: [{ id: 10, verificationStatus: 'Pending' }],
+      }) // SELECT ... FOR UPDATE
       .mockResolvedValueOnce({
         rowCount: 1,
         rows: [
@@ -107,6 +110,7 @@ describe('verificationService — transactional review & status updates', () => 
         rowCount: 1,
         rows: [{ id: 99, reviewedAt: '2026-12-23T10:00:00.000Z' }],
       }) // INSERT verification_reviews
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] }) // INSERT notifications
       .mockResolvedValueOnce({ rowCount: 1, rows: [] }) // COMMIT
 
     const result = await reviewDocumentAsAdmin({
@@ -130,6 +134,57 @@ describe('verificationService — transactional review & status updates', () => 
       ([sql]) => typeof sql === 'string' && sql.includes('INSERT INTO verification_reviews'),
     )
     expect(insertCall?.[1]).toEqual([10, null, 1, 'Approved', null])
+    expect(mockClientQuery).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO notifications'),
+      [5, 'Verification approved', 'Your Driver License has been approved.'],
+    )
+    expect(mockClientRelease).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not notify again when an already Approved document is approved again', async () => {
+    mockClientQuery
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] }) // BEGIN
+      .mockResolvedValueOnce({
+        rowCount: 1,
+        rows: [{ id: 10, verificationStatus: 'Approved' }],
+      }) // SELECT ... FOR UPDATE
+      .mockResolvedValueOnce({
+        rowCount: 1,
+        rows: [
+          {
+            id: 10,
+            userId: 5,
+            documentType: 'Driver License',
+            documentSide: 'Front',
+            fileUrl: 'secret.pdf',
+            verificationStatus: 'Approved',
+            expiryDate: '2029-01-01',
+            uploadedAt: '2026-12-01T00:00:00.000Z',
+          },
+        ],
+      }) // UPDATE user_documents
+      .mockResolvedValueOnce({
+        rowCount: 1,
+        rows: [{ id: 100, reviewedAt: '2026-12-23T10:00:00.000Z' }],
+      }) // INSERT verification_reviews
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] }) // COMMIT
+
+    const result = await reviewDocumentAsAdmin({
+      adminId: 1,
+      kind: 'user',
+      documentId: 10,
+      action: 'approve',
+    })
+
+    expect(result.verificationStatus).toBe('Approved')
+    expect(mockClientQuery).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO verification_reviews'),
+      [10, null, 1, 'Approved', null],
+    )
+    expect(mockClientQuery).not.toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO notifications'),
+      expect.anything(),
+    )
     expect(mockClientRelease).toHaveBeenCalledTimes(1)
   })
 

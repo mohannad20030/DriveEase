@@ -1,6 +1,7 @@
 import { pool } from '../db/database.js'
 import type { PoolClient } from 'pg'
 import { HttpError } from '../errors/httpError.js'
+import { notify } from '../notifications/notificationService.js'
 import {
   ACTION_TO_STATUS,
   isVerified,
@@ -13,6 +14,7 @@ import {
   createUserDocument,
   findCompanyDocumentFile,
   findCompanyDocumentsByCompanyId,
+  findCompanyOwnerUserId,
   findUserDocumentFile,
   findUserDocumentsByUserId,
   insertVerificationReview,
@@ -172,6 +174,30 @@ export async function reviewDocumentAsAdmin(input: {
       decision,
       notes: trimmedNotes || null,
     })
+
+    if (
+      updatedDoc.previousVerificationStatus !== decision &&
+      (decision === 'Approved' || decision === 'Rejected')
+    ) {
+      let recipientUserId: number | null
+      let subject = updatedDoc.documentType
+
+      if ('userId' in updatedDoc) {
+        recipientUserId = updatedDoc.userId
+      } else {
+        recipientUserId = await findCompanyOwnerUserId(client, updatedDoc.companyId)
+        subject = 'company document'
+      }
+
+      if (recipientUserId !== null) {
+        await notify(
+          recipientUserId,
+          `Verification ${decision.toLowerCase()}`,
+          `Your ${subject} has been ${decision.toLowerCase()}.`,
+          client,
+        )
+      }
+    }
 
     await client.query('COMMIT')
 

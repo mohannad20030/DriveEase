@@ -294,9 +294,10 @@ export async function lockAndUpdateUserDocumentStatus(
     documentId: number
     status: ReviewDecision
   },
-): Promise<UserDocumentRow | null> {
-  const locked = await client.query<{ id: number }>(
-    `SELECT id FROM user_documents WHERE id = $1 FOR UPDATE`,
+): Promise<(UserDocumentRow & { previousVerificationStatus: VerificationStatus }) | null> {
+  const locked = await client.query<{ id: number; verificationStatus: VerificationStatus }>(
+    `SELECT id, verification_status AS "verificationStatus"
+     FROM user_documents WHERE id = $1 FOR UPDATE`,
     [input.documentId],
   )
   if (locked.rowCount === 0) return null
@@ -317,7 +318,9 @@ export async function lockAndUpdateUserDocumentStatus(
     [input.status, input.documentId],
   )
 
-  return rows[0] ?? null
+  return rows[0]
+    ? { ...rows[0], previousVerificationStatus: locked.rows[0].verificationStatus }
+    : null
 }
 
 export async function lockAndUpdateCompanyDocumentStatus(
@@ -326,9 +329,10 @@ export async function lockAndUpdateCompanyDocumentStatus(
     documentId: number
     status: ReviewDecision
   },
-): Promise<CompanyDocumentRow | null> {
-  const locked = await client.query<{ id: number }>(
-    `SELECT id FROM company_documents WHERE id = $1 FOR UPDATE`,
+): Promise<(CompanyDocumentRow & { previousVerificationStatus: VerificationStatus }) | null> {
+  const locked = await client.query<{ id: number; verificationStatus: VerificationStatus }>(
+    `SELECT id, verification_status AS "verificationStatus"
+     FROM company_documents WHERE id = $1 FOR UPDATE`,
     [input.documentId],
   )
   if (locked.rowCount === 0) return null
@@ -347,7 +351,23 @@ export async function lockAndUpdateCompanyDocumentStatus(
     [input.status, input.documentId],
   )
 
-  return rows[0] ?? null
+  return rows[0]
+    ? { ...rows[0], previousVerificationStatus: locked.rows[0].verificationStatus }
+    : null
+}
+
+export async function findCompanyOwnerUserId(
+  client: PoolClient,
+  companyId: number,
+): Promise<number | null> {
+  const { rows } = await client.query<{ userId: number }>(
+    `SELECT customer_profiles.user_id AS "userId"
+     FROM companies
+     JOIN customer_profiles ON customer_profiles.id = companies.customer_profile_id
+     WHERE companies.id = $1`,
+    [companyId],
+  )
+  return rows[0]?.userId ?? null
 }
 
 export async function insertVerificationReview(
