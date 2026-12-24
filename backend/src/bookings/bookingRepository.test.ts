@@ -6,8 +6,10 @@ const {
   mockWithTransaction,
   mockIsUserVerifiedForBooking,
   mockIsCompanyVerifiedForBooking,
+  mockIsDriverEligibleForBooking,
   mockClient,
   mockCustomerProfile,
+  mockActiveCompanyDriverIds,
   mockUnavailableCarId,
   mockCancellationStatus,
 } = vi.hoisted(() => {
@@ -18,11 +20,13 @@ const {
     mockWithTransaction: vi.fn(),
     mockIsUserVerifiedForBooking: vi.fn(),
     mockIsCompanyVerifiedForBooking: vi.fn(),
+    mockIsDriverEligibleForBooking: vi.fn(),
     mockClient: { query },
     mockCustomerProfile: {
       customer_type: 'Individual' as 'Individual' | 'Company',
       company_id: null as number | null,
     },
+    mockActiveCompanyDriverIds: { value: [] as number[] },
     mockUnavailableCarId: { value: null as number | null },
     mockCancellationStatus: { value: 'Pending' as string | null },
   }
@@ -36,6 +40,7 @@ vi.mock('../db/database.js', () => ({
 vi.mock('../verification/verificationService.js', () => ({
   isUserVerifiedForBooking: mockIsUserVerifiedForBooking,
   isCompanyVerifiedForBooking: mockIsCompanyVerifiedForBooking,
+  isDriverEligibleForBooking: mockIsDriverEligibleForBooking,
 }))
 
 import { cancelBookingByCreator, findMyBookings, insertBooking } from './bookingRepository.js'
@@ -51,7 +56,7 @@ const baseItem = {
   carId: 1,
   startDate: '2026-12-24T10:00:00.000Z',
   endDate: '2026-12-25T10:00:00.000Z',
-  driverUserIds: [7],
+  driverUserIds: [5],
 }
 
 const hasBookingInsert = () =>
@@ -65,8 +70,10 @@ describe('bookingRepository', () => {
     mockWithTransaction.mockReset()
     mockIsUserVerifiedForBooking.mockReset().mockResolvedValue(true)
     mockIsCompanyVerifiedForBooking.mockReset().mockResolvedValue(true)
+    mockIsDriverEligibleForBooking.mockReset().mockResolvedValue(true)
     mockCustomerProfile.customer_type = 'Individual'
     mockCustomerProfile.company_id = null
+    mockActiveCompanyDriverIds.value = []
     mockUnavailableCarId.value = null
     mockCancellationStatus.value = 'Pending'
     mockPoolQuery.mockReset()
@@ -83,6 +90,15 @@ describe('bookingRepository', () => {
 
       if (sql.includes('FROM customer_profiles')) {
         return { rows: [mockCustomerProfile] }
+      }
+
+      if (sql.includes('FROM company_members')) {
+        const requestedIds = values?.[1] as number[]
+        return {
+          rows: mockActiveCompanyDriverIds.value
+            .filter((id) => requestedIds.includes(id))
+            .map((user_id) => ({ user_id })),
+        }
       }
 
       if (sql.includes('FOR UPDATE')) {
@@ -166,6 +182,84 @@ describe('bookingRepository', () => {
 
     expect(mockIsCompanyVerifiedForBooking).toHaveBeenCalledWith(42, mockClient)
     expect(mockIsUserVerifiedForBooking).not.toHaveBeenCalled()
+  })
+
+  it('accepts an Active member of the booking customer company with eligible documents', async () => {
+    mockCustomerProfile.customer_type = 'Company'
+    mockCustomerProfile.company_id = 42
+    mockActiveCompanyDriverIds.value = [7]
+
+    await expect(
+      insertBooking(5, {
+        items: [{ ...baseItem, driverUserIds: [7], pickupType: 'Office' }],
+      }),
+    ).resolves.toBe(100)
+
+    const membershipCall = mockQuery.mock.calls.find(([sql]) =>
+      String(sql).includes('FROM company_members'),
+    )
+    expect(String(membershipCall?.[0])).toContain("membership_status = 'Active'")
+    expect(membershipCall?.[1]).toEqual([42, [7]])
+    expect(mockIsDriverEligibleForBooking).toHaveBeenCalledWith(7, mockClient)
+    expect(hasBookingInsert()).toBe(true)
+  })
+
+  it('allows the company owner to drive without a company_members row', async () => {
+    mockCustomerProfile.customer_type = 'Company'
+    mockCustomerProfile.company_id = 42
+
+    await expect(
+      insertBooking(5, {
+        items: [{ ...baseItem, driverUserIds: [5], pickupType: 'Office' }],
+      }),
+    ).resolves.toBe(100)
+
+    expect(mockIsDriverEligibleForBooking).toHaveBeenCalledWith(5, mockClient)
+    expect(hasBookingInsert()).toBe(true)
+  })
+
+  it('rejects a driver who is not an Active member of the booking customer company before inserts', async () => {
+    mockCustomerProfile.customer_type = 'Company'
+    mockCustomerProfile.company_id = 42
+
+    await expect(
+      insertBooking(5, {
+        items: [{ ...baseItem, driverUserIds: [7], pickupType: 'Office' }],
+      }),
+    ).rejects.toMatchObject({ status: 403 })
+
+    expect(mockIsDriverEligibleForBooking).not.toHaveBeenCalled()
+    expect(hasBookingInsert()).toBe(false)
+  })
+
+  it('rejects a driver without approved identity and licence documents before inserts', async () => {
+    mockIsDriverEligibleForBooking.mockResolvedValue(false)
+
+    await expect(
+      insertBooking(5, {
+        items: [{ ...baseItem, pickupType: 'Office' }],
+      }),
+    ).rejects.toMatchObject({ status: 403 })
+
+    expect(mockIsDriverEligibleForBooking).toHaveBeenCalledWith(5, mockClient)
+    expect(hasBookingInsert()).toBe(false)
+  })
+
+  it('rejects the entire booking when one of multiple assigned drivers is ineligible', async () => {
+    mockCustomerProfile.customer_type = 'Company'
+    mockCustomerProfile.company_id = 42
+    mockActiveCompanyDriverIds.value = [7, 8]
+    mockIsDriverEligibleForBooking.mockImplementation(async (driverUserId: number) => driverUserId === 7)
+
+    await expect(
+      insertBooking(5, {
+        items: [{ ...baseItem, driverUserIds: [7, 8], pickupType: 'Office' }],
+      }),
+    ).rejects.toMatchObject({ status: 403 })
+
+    expect(mockIsDriverEligibleForBooking).toHaveBeenNthCalledWith(1, 7, mockClient)
+    expect(mockIsDriverEligibleForBooking).toHaveBeenNthCalledWith(2, 8, mockClient)
+    expect(hasBookingInsert()).toBe(false)
   })
 
   it('rejects an unverified company before inserting booking records', async () => {

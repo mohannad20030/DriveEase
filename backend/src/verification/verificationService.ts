@@ -199,6 +199,29 @@ export async function isUserVerifiedForBooking(
   return docs.some((doc) => isVerified(doc))
 }
 
+export async function isDriverEligibleForBooking(
+  userId: number,
+  client?: PoolClient,
+): Promise<boolean> {
+  const docs = await findUserDocumentsByUserId(userId, client)
+
+  const hasApprovedIdentity = docs.some(
+    (doc) =>
+      (doc.documentType === 'National ID' || doc.documentType === 'Passport') &&
+      doc.verificationStatus === 'Approved',
+  )
+  const hasValidLicenseSide = (side: 'Front' | 'Back') =>
+    docs.some(
+      (doc) =>
+        doc.documentType === 'Driving License' &&
+        doc.documentSide === side &&
+        doc.expiryDate !== null &&
+        isVerified(doc),
+    )
+
+  return hasApprovedIdentity && hasValidLicenseSide('Front') && hasValidLicenseSide('Back')
+}
+
 export async function isCompanyVerifiedForBooking(
   companyId: number,
   client?: PoolClient,

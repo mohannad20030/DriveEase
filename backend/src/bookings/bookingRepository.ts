@@ -5,6 +5,7 @@ import type { CreateBookingInput } from './bookingValidation.js'
 import { HttpError } from '../errors/httpError.js'
 import {
   isCompanyVerifiedForBooking,
+  isDriverEligibleForBooking,
   isUserVerifiedForBooking,
 } from '../verification/verificationService.js'
 
@@ -270,6 +271,37 @@ export async function insertBooking(
 
     if (!isVerified) {
       throw new HttpError(403, 'Approved customer documents are required to book a car.')
+    }
+
+    const driverUserIds = [...new Set(input.items.flatMap((item) => item.driverUserIds))]
+    const activeCompanyDriverIds = new Set<number>()
+
+    if (companyId !== null) {
+      const members = await client.query<{ user_id: number }>(
+        `SELECT user_id
+         FROM company_members
+         WHERE company_id = $1
+           AND user_id = ANY($2::int[])
+           AND membership_status = 'Active'`,
+        [companyId, driverUserIds],
+      )
+      for (const { user_id: memberUserId } of members.rows) {
+        activeCompanyDriverIds.add(memberUserId)
+      }
+    }
+
+    for (const driverUserId of driverUserIds) {
+      // The company is derived from the caller's customer profile, so the caller
+      // is that company's owner. Individual customers may continue to drive themselves.
+      const isCompanyOwner = companyId !== null && driverUserId === userId
+      const isIndividualSelf = companyId === null && driverUserId === userId
+      if (!isCompanyOwner && !isIndividualSelf && !activeCompanyDriverIds.has(driverUserId)) {
+        throw new HttpError(403, 'Assigned drivers must be active members of your company.')
+      }
+
+      if (!(await isDriverEligibleForBooking(driverUserId, client))) {
+        throw new HttpError(403, 'Assigned drivers need an approved ID and a valid driving license.')
+      }
     }
 
     // Lock the cars in a consistent order to avoid conflicting bookings.
