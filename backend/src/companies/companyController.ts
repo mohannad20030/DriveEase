@@ -1,7 +1,13 @@
 import type { NextFunction, Request, Response } from 'express'
 import type { ZodError } from 'zod'
 import { HttpError } from '../errors/httpError.js'
-import { createCompanyForUser, updateCompanyForUser } from './companyService.js'
+import {
+  createCompanyForUser,
+  getCompanyForUser,
+  searchCompaniesForUser,
+  updateCompanyForUser,
+  updateMyCompanyForUser,
+} from './companyService.js'
 import { createCompanySchema, updateCompanySchema } from './companyValidation.js'
 
 function parsePositiveIntId(raw: string | string[] | undefined, name = 'id'): number {
@@ -24,6 +30,19 @@ function zodIssuesToFieldErrors(error: ZodError): Record<string, string> {
   return details
 }
 
+export async function handleGetMyCompany(req: Request, res: Response, next: NextFunction) {
+  try {
+    if (!req.user) {
+      throw new HttpError(401, 'Please log in to continue.')
+    }
+
+    const company = await getCompanyForUser(req.user.id)
+    res.status(200).json({ company })
+  } catch (error) {
+    next(error)
+  }
+}
+
 export async function handleCreateCompany(req: Request, res: Response, next: NextFunction) {
   try {
     if (!req.user) {
@@ -37,6 +56,24 @@ export async function handleCreateCompany(req: Request, res: Response, next: Nex
 
     const company = await createCompanyForUser(req.user.id, parsed.data)
     res.status(201).json({ company })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function handleUpdateMyCompany(req: Request, res: Response, next: NextFunction) {
+  try {
+    if (!req.user) {
+      throw new HttpError(401, 'Please log in to continue.')
+    }
+
+    const parsed = updateCompanySchema.safeParse(req.body)
+    if (!parsed.success) {
+      throw new HttpError(400, 'Invalid company data.', zodIssuesToFieldErrors(parsed.error))
+    }
+
+    const company = await updateMyCompanyForUser(req.user.id, parsed.data)
+    res.status(200).json({ company })
   } catch (error) {
     next(error)
   }
@@ -56,6 +93,21 @@ export async function handleUpdateCompany(req: Request, res: Response, next: Nex
 
     const company = await updateCompanyForUser(companyId, req.user.id, parsed.data)
     res.status(200).json({ company })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function handleSearchCompanies(req: Request, res: Response, next: NextFunction) {
+  try {
+    if (!req.user) {
+      throw new HttpError(401, 'Please log in to continue.')
+    }
+
+    const rawSearch = req.query.search
+    const search = typeof rawSearch === 'string' ? rawSearch.trim() : ''
+    const companies = await searchCompaniesForUser(search)
+    res.status(200).json({ companies })
   } catch (error) {
     next(error)
   }
