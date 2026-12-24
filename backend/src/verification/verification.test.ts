@@ -294,6 +294,12 @@ describe('verificationService - driver assignment eligibility', () => {
     },
   )
 
+  it('rejects a driver with no identity document despite valid approved licence sides', async () => {
+    mockPoolQuery.mockResolvedValueOnce({ rows: validLicenseSides })
+
+    await expect(isDriverEligibleForBooking(7)).resolves.toBe(false)
+  })
+
   it('does not accept the inconsistent legacy test labels as document types', async () => {
     mockPoolQuery.mockResolvedValueOnce({
       rows: [
