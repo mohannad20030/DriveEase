@@ -80,7 +80,11 @@ describe.skipIf(!testDatabaseUrl)('invoice totals, from booking to invoice', () 
       INSERT INTO users (full_name, role, account_status)
       VALUES ('Admin', 'Admin', 'Active'), ('Sara Haddad', 'Customer', 'Active');
       INSERT INTO customer_profiles (user_id, customer_type) VALUES (2, 'Individual');
-      INSERT INTO user_documents (user_id, document_type, verification_status) VALUES (2, 'Passport', 'Approved');
+      INSERT INTO user_documents (user_id, document_type, document_side, verification_status, expiry_date)
+      VALUES
+        (2, 'Passport', NULL, 'Approved', NULL),
+        (2, 'Driving License', 'Front', 'Approved', '2999-01-01'),
+        (2, 'Driving License', 'Back', 'Approved', '2999-01-01');
       INSERT INTO cars (brand, model, year, license_plate, description, daily_price, weekly_price, monthly_price, transmission, fuel_type, seats, doors)
       VALUES
         ('Kia', 'Rio', 2024, 'T-1', 'Small car', 50, 300, 1000, 'Automatic', 'Petrol', 5, 5),
