@@ -25,6 +25,7 @@ export interface ReportSummary {
   totalCustomers: number
   verifiedCustomers: number
   totalCars: number
+  carsRentedNow: number
   carsUnderMaintenance: number
   revenueByMonth: { month: string; amount: number }[]
   bookingsByStatus: { status: string; count: number }[]

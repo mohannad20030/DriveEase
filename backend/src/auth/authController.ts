@@ -1,4 +1,5 @@
 import type { CookieOptions, Request, Response } from "express";
+import { logActivity } from "../activityLogs/activityLogService.js";
 import { HttpError } from "../errors/httpError.js";
 import { validate } from "../middleware/validate.js";
 import { msUntilExpiry } from "../utils/jwt.js";
@@ -43,6 +44,7 @@ export async function register(req: Request, res: Response) {
 export async function login(req: Request, res: Response) {
   const input = validate(loginSchema, req.body);
   const result = await loginUser(input);
+  await logActivity(result.user.id, "LOGGED_IN", "users", result.user.id);
 
   setLoginCookie(res, result.token);
   return res.status(200).json(result);

@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express'
+import { logActivity } from '../activityLogs/activityLogService.js'
 import { HttpError } from '../errors/httpError.js'
 import { validate } from '../middleware/validate.js'
 import {
@@ -35,6 +36,7 @@ export async function getBookingsToPayOfMe(req: Request, res: Response) {
 export async function postPayment(req: Request, res: Response) {
   const input = validate(createPaymentSchema, req.body)
   const payment = await payBooking(getUserId(req), input)
+  await logActivity(req.user?.id, 'PAYMENT_CREATED', 'payments', payment.id)
   return res.status(201).json(payment)
 }
 
@@ -49,5 +51,6 @@ export async function patchPaymentStatus(req: Request, res: Response) {
   const { paymentStatus } = validate(changePaymentStatusSchema, req.body)
 
   const payment = await changePaymentStatus(id, paymentStatus)
+  await logActivity(req.user?.id, `PAYMENT_${paymentStatus.toUpperCase()}`, 'payments', id)
   return res.json(payment)
 }
