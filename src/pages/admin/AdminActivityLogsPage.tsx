@@ -10,12 +10,18 @@ import { useDebounce } from '../../hooks/useDebounce'
 import { useFetch } from '../../hooks/useFetch'
 import { formatDateTime } from '../../utils/formatDate'
 
+function formatAction(action: string): string {
+  const words = action.replaceAll('_', ' ').toLowerCase()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
 export default function AdminActivityLogsPage() {
   const [search, setSearch] = useState('')
   const [entity, setEntity] = useState('')
+  const [date, setDate] = useState('')
   const [page, setPage] = useState(1)
   const debounced = useDebounce(search)
-  const logs = useFetch(() => listActivityLogs({ search: debounced, entity, page, limit: 15 }), [debounced, entity, page])
+  const logs = useFetch(() => listActivityLogs({ search: debounced, entity, date, page, limit: 15 }), [debounced, entity, date, page])
 
   return (
     <>
@@ -23,6 +29,7 @@ export default function AdminActivityLogsPage() {
       <div className="toolbar">
         <SearchBar value={search} onChange={(v) => { setSearch(v); setPage(1) }} placeholder="Person or action…" />
         <Select aria-label="Area" placeholder="All areas" value={entity} options={LOG_ENTITIES} onChange={(e) => { setEntity(e.target.value); setPage(1) }} />
+        <input type="date" aria-label="Date" value={date} onChange={(e) => { setDate(e.target.value); setPage(1) }} />
       </div>
       {logs.error ? (
         <ErrorMessage message={logs.error} onRetry={logs.reload} />
@@ -36,7 +43,7 @@ export default function AdminActivityLogsPage() {
             columns={[
               { key: 'when', header: 'When', render: (l) => formatDateTime(l.createdAt) },
               { key: 'who', header: 'Who', render: (l) => <span className="strong">{l.userName ?? 'System'}</span> },
-              { key: 'action', header: 'Action', render: (l) => l.action },
+              { key: 'action', header: 'Action', render: (l) => formatAction(l.action) },
               { key: 'entity', header: 'Area', render: (l) => <code>{l.entity ?? '—'}</code> },
               { key: 'id', header: 'Record', render: (l) => (l.entityId ? `#${l.entityId}` : '—') },
             ]}

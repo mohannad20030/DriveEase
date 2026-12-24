@@ -11,6 +11,7 @@ vi.hoisted(() => {
   process.env.MAX_UPLOAD_SIZE_MB = '1'
 })
 
+vi.mock('../activityLogs/activityLogRepository.js', () => ({ insertActivityLog: vi.fn() }))
 vi.mock('../auth/authRepository.js', () => ({
   findAuthUserById: vi.fn(),
   findPublicUserById: vi.fn(),
