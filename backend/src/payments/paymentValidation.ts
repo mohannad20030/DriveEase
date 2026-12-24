@@ -3,8 +3,11 @@ import { paginationQuery } from '../utils/pagination.js'
 
 const PAYMENT_STATUSES = ['Pending', 'Paid', 'Failed', 'Refunded'] as const
 
+const PAYMENT_METHODS = ['Card', 'Cash on pickup', 'Bank transfer'] as const
+
 const LARGEST_ID = 2_147_483_647
 const DEFAULT_PAGE_SIZE = 10
+const BOOKING_ID_MESSAGE = 'Choose a booking.'
 const ID_MESSAGE = 'Payment id must be a whole number of 1 or more.'
 const STATUS_MESSAGE = `Status must be one of: ${PAYMENT_STATUSES.join(', ')}.`
 
@@ -18,6 +21,17 @@ export const listPaymentsQuerySchema = paginationQuery(DEFAULT_PAGE_SIZE).extend
 })
 
 export type ListPaymentsQuery = z.infer<typeof listPaymentsQuerySchema>
+
+export const createPaymentSchema = z.object({
+  bookingId: z
+    .number({ error: BOOKING_ID_MESSAGE })
+    .int(BOOKING_ID_MESSAGE)
+    .min(1, BOOKING_ID_MESSAGE)
+    .max(LARGEST_ID, BOOKING_ID_MESSAGE),
+  paymentMethod: z.enum(PAYMENT_METHODS, { error: `Choose one of: ${PAYMENT_METHODS.join(', ')}.` }),
+})
+
+export type CreatePaymentInput = z.infer<typeof createPaymentSchema>
 
 export const changePaymentStatusSchema = z.object({
   paymentStatus: z.enum(PAYMENT_STATUSES, { error: STATUS_MESSAGE }),

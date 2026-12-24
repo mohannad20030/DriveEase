@@ -1,6 +1,7 @@
 import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('../activityLogs/activityLogRepository.js', () => ({ insertActivityLog: vi.fn() }))
 vi.mock('../auth/authRepository.js', () => ({
   findAuthUserById: vi.fn(),
 }))

@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express'
+import { logActivity } from '../activityLogs/activityLogService.js'
 import { HttpError } from '../errors/httpError.js'
 import { validate } from '../middleware/validate.js'
 import { changeInvoiceStatus, createInvoice, getMyInvoices, listInvoices } from './invoiceService.js'
@@ -29,6 +30,7 @@ export async function patchInvoiceStatus(req: Request, res: Response) {
   const { invoiceStatus } = validate(changeInvoiceStatusSchema, req.body)
 
   const invoice = await changeInvoiceStatus(id, invoiceStatus)
+  await logActivity(req.user?.id, `INVOICE_${invoiceStatus.toUpperCase()}`, 'invoices', id)
   return res.json(invoice)
 }
 

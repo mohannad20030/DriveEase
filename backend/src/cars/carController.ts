@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express'
+import { logActivity } from '../activityLogs/activityLogService.js'
 import { HttpError } from '../errors/httpError.js'
 import { validate } from '../middleware/validate.js'
 import { isAdminUser } from '../middleware/authorize.js'
@@ -51,6 +52,7 @@ export async function getCar(req: Request, res: Response) {
 export async function postCar(req: Request, res: Response) {
   const input = validate(carInputSchema, req.body)
   const car = await createCar(input)
+  await logActivity(req.user?.id, 'CAR_ADDED', 'cars', car.id)
   return res.status(201).json(car)
 }
 
@@ -58,12 +60,14 @@ export async function putCar(req: Request, res: Response) {
   const { id } = validate(carIdParamsSchema, req.params)
   const input = validate(carInputSchema, req.body)
   const car = await updateCar(id, input)
+  await logActivity(req.user?.id, 'CAR_UPDATED', 'cars', id)
   return res.json(car)
 }
 
 export async function removeCar(req: Request, res: Response) {
   const { id } = validate(carIdParamsSchema, req.params)
   await deleteCar(id)
+  await logActivity(req.user?.id, 'CAR_DELETED', 'cars', id)
   return res.status(204).end()
 }
 

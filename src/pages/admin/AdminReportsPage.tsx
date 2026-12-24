@@ -29,6 +29,7 @@ export default function AdminReportsPage() {
   if (summary.error || !summary.data) return <ErrorMessage message={summary.error ?? ''} onRetry={summary.reload} />
   const s = summary.data
   const maxRevenue = Math.max(1, ...s.revenueByMonth.map((m) => m.amount))
+  const fleetInUse = s.totalCars === 0 ? 0 : Math.round((s.carsRentedNow / s.totalCars) * 100)
   const totalBookings = s.bookingsByStatus.reduce((sum, b) => sum + b.count, 0)
 
   return (
@@ -52,6 +53,17 @@ export default function AdminReportsPage() {
           <span>Fleet</span>
           <strong>{s.totalCars}</strong>
           <small>{s.carsUnderMaintenance} under maintenance</small>
+        </div>
+        <div className="stat-card">
+          <span>Fleet in use</span>
+          <strong>{fleetInUse}%</strong>
+          <small>
+            {s.carsRentedNow} of {s.totalCars} cars rented now
+          </small>
+        </div>
+        <div className="stat-card">
+          <span>Documents to review</span>
+          <strong>{s.pendingVerifications}</strong>
         </div>
       </div>
 

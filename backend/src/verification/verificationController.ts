@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express'
 import type { ZodError } from 'zod'
+import { logActivity } from '../activityLogs/activityLogService.js'
 import { HttpError } from '../errors/httpError.js'
 import type { ReviewAction } from './verificationPolicy.js'
 import {
@@ -224,6 +225,10 @@ export async function handleReviewDocument(
       action: body.action,
       notes: body.notes ?? null,
     })
+
+    const action = `DOCUMENT_${review.decision.toUpperCase().replaceAll(' ', '_')}`
+    const entity = body.kind === 'user' ? 'user_documents' : 'company_documents'
+    await logActivity(admin.id, action, entity, documentId)
 
     res.status(200).json({ review })
   } catch (error) {

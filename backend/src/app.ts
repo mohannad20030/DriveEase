@@ -7,9 +7,12 @@ import { carRoutes } from './cars/carRoutes.js'
 import { categoryRoutes } from './categories/categoryRoutes.js'
 import companyRoutes from './companies/companyRoutes.js'
 import { customerRoutes } from './customers/customerRoutes.js'
+import { activityLogRoutes } from './activityLogs/activityLogRoutes.js'
+import { deliveryRoutes } from './deliveries/deliveryRoutes.js'
 import { featureRoutes } from './features/featureRoutes.js'
 import { invoiceRoutes } from './invoices/invoiceRoutes.js'
 import { paymentRoutes } from './payments/paymentRoutes.js'
+import { reportRoutes } from './reports/reportRoutes.js'
 import { maintenanceRoutes } from './maintenance/maintenanceRoutes.js'
 import userRoutes from './users/userRoutes.js'
 import { errorHandler } from './middleware/errorHandler.js'
@@ -44,6 +47,7 @@ app.use('/api/users', customerRoutes)
 app.use('/api/cars', carRoutes)
 app.use('/api/categories', categoryRoutes)
 app.use('/api/features', featureRoutes)
+app.use('/api/bookings/locations', deliveryRoutes)
 app.use('/api/bookings', bookingRoutes)
 app.use('/api/documents', verificationRoutes)
 app.use('/api/companies', companyRoutes)
@@ -52,6 +56,8 @@ app.use('/api/companies', companyDocumentRoutes)
 app.use('/api/maintenance', maintenanceRoutes)
 app.use('/api/invoices', invoiceRoutes)
 app.use('/api/payments', paymentRoutes)
+app.use('/api/reports', reportRoutes)
+app.use('/api/activity-logs', activityLogRoutes)
 
 app.use((_req, res) => {
   return res.status(404).json({ error: 'Route not found.' })
