@@ -11,6 +11,14 @@ import {
   type CompanyRecord,
   type CompanySearchSummary,
 } from './companyRepository.js'
+import {
+  listBookingsByCompanyId,
+  listInvoicesByCompanyId,
+  listPaymentsByCompanyId,
+  type CompanyBookingRow,
+  type CompanyInvoiceRow,
+  type CompanyPaymentRow,
+} from './companyRecordsRepository.js'
 import type { CreateCompanyInput, UpdateCompanyInput } from './companyValidation.js'
 
 function isPgUniqueViolation(error: unknown): error is { code: string; constraint?: string } {
@@ -160,4 +168,51 @@ export async function searchCompaniesForUser(search: string): Promise<CompanySea
   }
 
   return searchCompaniesByName(trimmed, 20, pool)
+}
+
+async function assertCompanyBillingAccess(
+  companyId: number,
+  userId: number,
+  role?: string,
+): Promise<void> {
+  const existing = await findCompanyById(companyId)
+  if (!existing) {
+    throw new HttpError(404, 'Company not found.')
+  }
+
+  if (role === 'Admin') {
+    return
+  }
+
+  const allowed = await canUserManageCompany(companyId, userId)
+  if (!allowed) {
+    throw new HttpError(403, 'You do not have permission to view this company’s records.')
+  }
+}
+
+export async function getCompanyBookingsForUser(
+  companyId: number,
+  userId: number,
+  role?: string,
+): Promise<CompanyBookingRow[]> {
+  await assertCompanyBillingAccess(companyId, userId, role)
+  return listBookingsByCompanyId(companyId)
+}
+
+export async function getCompanyPaymentsForUser(
+  companyId: number,
+  userId: number,
+  role?: string,
+): Promise<CompanyPaymentRow[]> {
+  await assertCompanyBillingAccess(companyId, userId, role)
+  return listPaymentsByCompanyId(companyId)
+}
+
+export async function getCompanyInvoicesForUser(
+  companyId: number,
+  userId: number,
+  role?: string,
+): Promise<CompanyInvoiceRow[]> {
+  await assertCompanyBillingAccess(companyId, userId, role)
+  return listInvoicesByCompanyId(companyId)
 }

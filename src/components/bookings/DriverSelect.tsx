@@ -1,7 +1,7 @@
 import type { EligibleDriver } from '../../api/companyApi'
 
 interface DriverSelectProps {
-  drivers: EligibleDriver[]
+  drivers?: EligibleDriver[] | null
   selected: number[]
   onChange: (ids: number[]) => void
   error?: string
@@ -9,12 +9,15 @@ interface DriverSelectProps {
 
 /** Only verified drivers can be picked; the rest are shown greyed out so the manager knows who still needs verification. */
 export default function DriverSelect({ drivers, selected, onChange, error }: DriverSelectProps) {
+  const driverList = Array.isArray(drivers) ? drivers : []
+  const selectedIds = Array.isArray(selected) ? selected : []
+
   return (
     <div className={`field ${error ? 'has-error' : ''}`}>
       <span className="field-label">Drivers</span>
       <div className="driver-list">
-        {drivers.map((d) => {
-          const isSelected = selected.includes(d.userId)
+        {driverList.map((d) => {
+          const isSelected = selectedIds.includes(d.userId)
           return (
             <label
               key={d.userId}
@@ -25,7 +28,13 @@ export default function DriverSelect({ drivers, selected, onChange, error }: Dri
                 type="checkbox"
                 checked={isSelected}
                 disabled={!d.isVerified}
-                onChange={() => onChange(isSelected ? selected.filter((id) => id !== d.userId) : [...selected, d.userId])}
+                onChange={() =>
+                  onChange(
+                    isSelected
+                      ? selectedIds.filter((id) => id !== d.userId)
+                      : [...selectedIds, d.userId],
+                  )
+                }
               />
               {d.fullName}
               {!d.isVerified && <span className="muted"> · not verified</span>}
