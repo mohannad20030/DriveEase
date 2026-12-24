@@ -339,8 +339,8 @@ CREATE TABLE IF NOT EXISTS notifications (
   user_id INTEGER NOT NULL,
   title VARCHAR(200) NOT NULL,
   message TEXT NOT NULL,
-  is_read BOOLEAN DEFAULT false,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
+  is_read BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT fk_notifications_user_id_users FOREIGN KEY (user_id) REFERENCES users (id)
 );
 
