@@ -1917,3 +1917,139 @@ code {
   font-size: 20px;
   font-style: italic;
 }
+
+/* ===== AI assistant ===== */
+.assistant-button {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 200;
+  padding: 16px 30px;
+  border: 0;
+  background: var(--red);
+  clip-path: var(--skew);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.assistant-button:hover {
+  background: var(--red-light);
+}
+
+.assistant {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  width: min(390px, calc(100vw - 32px));
+  height: min(580px, calc(100dvh - 48px));
+  border: 1px solid var(--red-border);
+  background: var(--bg-card);
+  box-shadow: 0 20px 60px #000000b3;
+}
+
+.assistant-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.assistant-header h2 {
+  font-size: 22px;
+  font-style: italic;
+}
+
+.assistant-messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.assistant-message {
+  max-width: 88%;
+  padding: 10px 14px;
+  background: var(--bg-light);
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.assistant-message.from-assistant {
+  align-self: flex-start;
+  border-left: 2px solid var(--red);
+}
+
+.assistant-message.from-user {
+  align-self: flex-end;
+  background: var(--red-dark);
+  color: #fff;
+}
+
+.assistant-message a {
+  color: var(--red-light);
+  font-weight: 700;
+}
+
+.assistant-examples {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.assistant-examples button {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.assistant-examples button:hover {
+  border-color: var(--red);
+}
+
+.assistant-form {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px 6px;
+  border-top: 1px solid var(--border);
+}
+
+.assistant-form input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+}
+
+.assistant-form .icon-btn {
+  height: 44px;
+}
+
+.assistant-note {
+  padding: 0 16px 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+@media print {
+  .assistant,
+  .assistant-button {
+    display: none;
+  }
+}

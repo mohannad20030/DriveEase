@@ -7,6 +7,7 @@ import { carRoutes } from './cars/carRoutes.js'
 import { categoryRoutes } from './categories/categoryRoutes.js'
 import companyRoutes from './companies/companyRoutes.js'
 import { customerRoutes } from './customers/customerRoutes.js'
+import { assistantRoutes } from './assistant/assistantRoutes.js'
 import { activityLogRoutes } from './activityLogs/activityLogRoutes.js'
 import { deliveryRoutes } from './deliveries/deliveryRoutes.js'
 import { featureRoutes } from './features/featureRoutes.js'
@@ -60,6 +61,7 @@ app.use('/api/payments', paymentRoutes)
 app.use('/api/reports', reportRoutes)
 app.use('/api/activity-logs', activityLogRoutes)
 app.use('/api/notifications', notificationRoutes)
+app.use('/api/assistant', assistantRoutes)
 
 app.use((_req, res) => {
   return res.status(404).json({ error: 'Route not found.' })

@@ -1,6 +1,7 @@
 import { pool } from '../db/database.js'
 import { HttpError } from '../errors/httpError.js'
 import { isVerified, type VerificationStatus } from '../verification/verificationPolicy.js'
+import { isDriverEligibleForBooking } from '../verification/verificationService.js'
 import {
   findCompanyOwner,
   isActiveCompanyManager,
@@ -145,49 +146,16 @@ export async function getCompanyMembers(
 }
 
 export async function getEligibleDriversForUser(userId: number): Promise<EligibleDriverDTO[]> {
-  // Always include the caller (self) first
-  const { rows: selfRows } = await pool.query<{
-    userId: number
-    fullName: string
-    docStatus: string | null
-    docExpiryDate: string | Date | null
-  }>(
-    `SELECT u.id AS "userId",
-            u.full_name AS "fullName",
-            d.verification_status AS "docStatus",
-            d.expiry_date AS "docExpiryDate"
-     FROM users u
-     LEFT JOIN LATERAL (
-       SELECT verification_status, expiry_date
-       FROM user_documents
-       WHERE user_id = u.id
-       ORDER BY id DESC
-       LIMIT 1
-     ) d ON true
-     WHERE u.id = $1`,
-    [userId],
-  )
+  const people = new Map<number, string>()
 
-  const now = new Date()
-  const drivers = new Map<number, EligibleDriverDTO>()
-
-  for (const row of selfRows) {
-    const docStatus = normalizeDocStatus(row.docStatus)
-    const expiryDate = toIsoDateString(row.docExpiryDate)
-    const verified =
-      docStatus === 'Approved'
-        ? isVerified({ verificationStatus: 'Approved', expiryDate }, now)
-        : false
-
-    drivers.set(row.userId, {
-      userId: row.userId,
-      fullName: row.fullName,
-      isVerified: verified,
-    })
+  const self = await pool.query<{ fullName: string }>('SELECT full_name AS "fullName" FROM users WHERE id = $1', [
+    userId,
+  ])
+  for (const { fullName } of self.rows) {
+    people.set(userId, fullName)
   }
 
-  // If the user is an active manager/member of a company, include Active members
-  const { rows: managedCompanies } = await pool.query<{ companyId: number }>(
+  const companies = await pool.query<{ companyId: number }>(
     `SELECT c.id AS "companyId"
      FROM companies c
      LEFT JOIN customer_profiles cp ON cp.id = c.customer_profile_id
@@ -196,29 +164,21 @@ export async function getEligibleDriversForUser(userId: number): Promise<Eligibl
         OR cm.membership_status = 'Active'`,
     [userId],
   )
-
-  for (const { companyId } of managedCompanies) {
+  for (const { companyId } of companies.rows) {
     const members = await listCompanyMembersWithDocs(companyId)
     for (const member of members) {
-      if (member.membershipStatus !== 'Active') continue
-      const docStatus = normalizeDocStatus(member.docStatus)
-      const expiryDate = toIsoDateString(member.docExpiryDate)
-      const verified =
-        docStatus === 'Approved'
-          ? isVerified({ verificationStatus: 'Approved', expiryDate }, now)
-          : false
-
-      if (!drivers.has(member.userId)) {
-        drivers.set(member.userId, {
-          userId: member.userId,
-          fullName: member.fullName,
-          isVerified: verified,
-        })
+      if (member.membershipStatus === 'Active') {
+        people.set(member.userId, member.fullName)
       }
     }
   }
 
-  return Array.from(drivers.values())
+  const drivers: EligibleDriverDTO[] = []
+  for (const [driverId, fullName] of people) {
+    const isVerified = await isDriverEligibleForBooking(driverId)
+    drivers.push({ userId: driverId, fullName, isVerified })
+  }
+  return drivers
 }
 
 export async function updateCompanyMemberStatus(

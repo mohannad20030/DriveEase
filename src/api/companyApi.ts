@@ -83,6 +83,7 @@ export interface EligibleDriver {
 }
 
 /** People a booking can be assigned to: the customer themself, plus active company members for managers. */
-export function getEligibleDrivers(): Promise<EligibleDriver[]> {
-  return apiRequest('/companies/me/drivers')
+export async function getEligibleDrivers(): Promise<EligibleDriver[]> {
+  const response = await apiRequest<{ drivers: EligibleDriver[] }>('/companies/me/drivers')
+  return response.drivers
 }

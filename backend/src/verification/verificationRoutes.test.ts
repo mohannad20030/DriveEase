@@ -124,6 +124,18 @@ describe('/api/documents', () => {
       expect(mockCreateUserDocument).not.toHaveBeenCalled()
     })
 
+    it('refuses a driving license without an expiry date', async () => {
+      const res = await request(app)
+        .post('/api/documents')
+        .field('documentType', 'Driving License')
+        .field('documentSide', 'Front')
+        .attach('file', FAKE_PDF, { filename: 'license.pdf', contentType: 'application/pdf' })
+
+      expect(res.status).toBe(400)
+      expect(res.body.details).toEqual({ expiryDate: 'Enter the expiry date of your driving license.' })
+      expect(mockCreateUserDocument).not.toHaveBeenCalled()
+    })
+
     it('returns 500 when the database fails', async () => {
       mockCreateUserDocument.mockRejectedValueOnce(new Error('DB failure'))
 
