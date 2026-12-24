@@ -45,7 +45,7 @@ export default function BookingDetailsPage() {
 
   const b = booking.data
   const canCancel = (b.bookingStatus === 'Pending' || b.bookingStatus === 'Approved') && !b.items.some((i) => i.itemStatus === 'Active')
-  const canPay = b.bookingStatus === 'Approved' && !b.isPaid
+  const canPay = b.bookingStatus === 'Approved' && !b.isPaid && !b.hasPendingPayment
 
   const cancel = async () => {
     setCancelling(true)
@@ -104,6 +104,13 @@ export default function BookingDetailsPage() {
             <Button size="sm" onClick={() => setPaying(true)}>
               Pay {formatPrice(b.totalAmount)}
             </Button>
+          </div>
+        )}
+        {b.hasPendingPayment && (
+          <div className="alert" style={{ marginTop: 20, marginBottom: 0 }}>
+            <span>
+              <strong>Payment waiting.</strong> We’ll confirm it when we receive your money.
+            </span>
           </div>
         )}
         {b.adminNotes && (

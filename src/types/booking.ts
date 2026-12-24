@@ -58,6 +58,7 @@ export interface Booking {
   adminNotes: string | null
   items: BookingItem[]
   isPaid: boolean
+  hasPendingPayment?: boolean
 }
 
 export interface BookingItemInput {

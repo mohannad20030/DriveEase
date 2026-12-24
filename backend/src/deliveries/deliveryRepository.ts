@@ -141,4 +141,9 @@ export async function addToBookingTotals(client: PoolClient, delivery: Delivery,
      WHERE booking_id = $1 AND invoice_status = 'Unpaid'`,
     [delivery.bookingId, amount],
   )
+  await client.query(
+    `UPDATE payments SET amount = amount + $2
+     WHERE booking_id = $1 AND payment_status = 'Pending'`,
+    [delivery.bookingId, amount],
+  )
 }

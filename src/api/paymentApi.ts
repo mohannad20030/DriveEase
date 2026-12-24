@@ -1,6 +1,6 @@
 import { apiRequest } from './client'
 import type { Paginated } from '../types/api'
-import type { CreatePaymentInput, Payment, PaymentStatus } from '../types/payment'
+import type { BookingToPay, CreatePaymentInput, Payment, PaymentStatus } from '../types/payment'
 
 export interface PaymentQuery {
   page?: number
@@ -11,6 +11,10 @@ export interface PaymentQuery {
 
 export function getMyPayments(): Promise<Payment[]> {
   return apiRequest('/payments/me')
+}
+
+export function getBookingsToPay(): Promise<BookingToPay[]> {
+  return apiRequest('/payments/me/to-pay')
 }
 
 export function payBooking(input: CreatePaymentInput): Promise<Payment> {

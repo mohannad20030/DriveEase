@@ -45,6 +45,7 @@ export interface BookingDetails {
   reviewedAt: Date | null
   adminNotes: string | null
   isPaid: boolean
+  hasPendingPayment: boolean
   items: BookingItemDetails[]
 }
 
@@ -115,6 +116,10 @@ const IS_PAID = `(
   OR EXISTS (SELECT 1 FROM invoices WHERE invoices.booking_id = bookings.id AND invoice_status = 'Paid')
 )`
 
+const HAS_PENDING_PAYMENT = `EXISTS (
+  SELECT 1 FROM payments WHERE payments.booking_id = bookings.id AND payment_status = 'Pending'
+)`
+
 const SELECT_BOOKINGS = `
   SELECT
     bookings.id,
@@ -131,6 +136,7 @@ const SELECT_BOOKINGS = `
     bookings.reviewed_at AS "reviewedAt",
     bookings.admin_notes AS "adminNotes",
     ${IS_PAID} AS "isPaid",
+    ${HAS_PENDING_PAYMENT} AS "hasPendingPayment",
     ${ITEMS} AS items
 `
 
