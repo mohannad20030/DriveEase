@@ -43,6 +43,53 @@ export interface BookingSummary {
   items: BookingItemSummary[]
 }
 
+export async function expireDueBookings(): Promise<{ bookingsExpired: number; itemsExpired: number }> {
+  return withTransaction(async (client) => {
+    const dueBookings = await client.query<{ id: number }>(
+      `SELECT id
+       FROM bookings
+       WHERE booking_status = 'Pending'
+         AND hold_expires_at IS NOT NULL
+         AND hold_expires_at <= NOW()
+       FOR UPDATE SKIP LOCKED`,
+    )
+
+    const bookingIds = dueBookings.rows.map(({ id }) => id)
+    if (bookingIds.length === 0) {
+      return { bookingsExpired: 0, itemsExpired: 0 }
+    }
+
+    const expiredBookings = await client.query<{ id: number }>(
+      `UPDATE bookings
+       SET booking_status = 'Expired'
+       WHERE id = ANY($1::int[])
+         AND booking_status = 'Pending'
+         AND hold_expires_at IS NOT NULL
+         AND hold_expires_at <= NOW()
+       RETURNING id`,
+      [bookingIds],
+    )
+
+    const expiredBookingIds = expiredBookings.rows.map(({ id }) => id)
+    if (expiredBookingIds.length === 0) {
+      return { bookingsExpired: 0, itemsExpired: 0 }
+    }
+
+    const expiredItems = await client.query(
+      `UPDATE booking_items
+       SET item_status = 'Expired'
+       WHERE booking_id = ANY($1::int[])
+         AND item_status = 'Pending'`,
+      [expiredBookingIds],
+    )
+
+    return {
+      bookingsExpired: expiredBookingIds.length,
+      itemsExpired: expiredItems.rowCount ?? 0,
+    }
+  })
+}
+
 export async function findMyBookings(
   userId: number,
   limit: number,
