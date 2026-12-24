@@ -35,7 +35,7 @@ export default function AdminBookingDetailsPage() {
     setBusy(decision)
     try {
       booking.setData(await reviewBooking(b.id, { decision, notes: notes.trim() || undefined }))
-      toast.show(`Booking ${decision.toLowerCase()}. The customer was notified.`)
+      toast.show(`Booking ${decision.toLowerCase()}.`)
     } catch (err) {
       toast.show(errorMessage(err), 'error')
     } finally {
