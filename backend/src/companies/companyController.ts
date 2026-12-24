@@ -3,7 +3,10 @@ import type { ZodError } from 'zod'
 import { HttpError } from '../errors/httpError.js'
 import {
   createCompanyForUser,
+  getCompanyBookingsForUser,
   getCompanyForUser,
+  getCompanyInvoicesForUser,
+  getCompanyPaymentsForUser,
   searchCompaniesForUser,
   updateCompanyForUser,
   updateMyCompanyForUser,
@@ -108,6 +111,48 @@ export async function handleSearchCompanies(req: Request, res: Response, next: N
     const search = typeof rawSearch === 'string' ? rawSearch.trim() : ''
     const companies = await searchCompaniesForUser(search)
     res.status(200).json({ companies })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function handleGetCompanyBookings(req: Request, res: Response, next: NextFunction) {
+  try {
+    if (!req.user) {
+      throw new HttpError(401, 'Please log in to continue.')
+    }
+
+    const companyId = parsePositiveIntId(req.params.id, 'companyId')
+    const bookings = await getCompanyBookingsForUser(companyId, req.user.id, req.user.role)
+    res.status(200).json({ bookings })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function handleGetCompanyPayments(req: Request, res: Response, next: NextFunction) {
+  try {
+    if (!req.user) {
+      throw new HttpError(401, 'Please log in to continue.')
+    }
+
+    const companyId = parsePositiveIntId(req.params.id, 'companyId')
+    const payments = await getCompanyPaymentsForUser(companyId, req.user.id, req.user.role)
+    res.status(200).json({ payments })
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function handleGetCompanyInvoices(req: Request, res: Response, next: NextFunction) {
+  try {
+    if (!req.user) {
+      throw new HttpError(401, 'Please log in to continue.')
+    }
+
+    const companyId = parsePositiveIntId(req.params.id, 'companyId')
+    const invoices = await getCompanyInvoicesForUser(companyId, req.user.id, req.user.role)
+    res.status(200).json({ invoices })
   } catch (error) {
     next(error)
   }
