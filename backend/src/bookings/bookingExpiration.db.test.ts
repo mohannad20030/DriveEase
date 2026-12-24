@@ -102,8 +102,11 @@ describe.skipIf(!testDatabaseUrl)('booking expiration releases vehicle holds', (
       [userId],
     )
     await pool.query(
-      `INSERT INTO user_documents (user_id, document_type, verification_status)
-       VALUES ($1, 'Identity', 'Approved')`,
+      `INSERT INTO user_documents (user_id, document_type, document_side, verification_status, expiry_date)
+       VALUES
+         ($1, 'Passport', NULL, 'Approved', NULL),
+         ($1, 'Driving License', 'Front', 'Approved', '2999-01-01'),
+         ($1, 'Driving License', 'Back', 'Approved', '2999-01-01')`,
       [userId],
     )
 

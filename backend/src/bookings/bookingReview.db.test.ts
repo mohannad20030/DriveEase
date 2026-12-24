@@ -27,7 +27,6 @@ function rent(carId: number, startDay: string, endDay: string) {
     endDate: `${endDay}T08:00:00.000Z`,
     pickupType: 'Delivery',
     deliveryAddress: 'Main street 5, Saida',
-    driverUserIds: [SARA.id],
   }
 }
 
@@ -39,7 +38,7 @@ describe.skipIf(!testDatabaseUrl)('reviewing bookings with a real database', () 
   let bookingId: number
 
   function book(user: TestUser, items = BOTH_CARS) {
-    return request(app).post('/api/bookings').set('Authorization', `Bearer ${loginTokenFor(user)}`).send({ items })
+    return request(app).post('/api/bookings').set('Authorization', `Bearer ${loginTokenFor(user)}`).send({ items: items.map((item) => ({ ...item, driverUserIds: [user.id] })) })
   }
 
   function getBooking(user: TestUser, id = bookingId) {
@@ -97,8 +96,14 @@ describe.skipIf(!testDatabaseUrl)('reviewing bookings with a real database', () 
       VALUES ('Admin', 'Admin', 'Active'), ('Sara Haddad', 'Customer', 'Active'), ('Omar Saad', 'Customer', 'Active');
       INSERT INTO user_credentials (user_id, email, password_hash) VALUES (2, 'sara@example.com', 'hash');
       INSERT INTO customer_profiles (user_id, customer_type) VALUES (2, 'Individual'), (3, 'Individual');
-      INSERT INTO user_documents (user_id, document_type, verification_status)
-      VALUES (2, 'Passport', 'Approved'), (3, 'Passport', 'Approved');
+      INSERT INTO user_documents (user_id, document_type, document_side, verification_status, expiry_date)
+      VALUES
+        (2, 'Passport', NULL, 'Approved', NULL),
+        (2, 'Driving License', 'Front', 'Approved', '2999-01-01'),
+        (2, 'Driving License', 'Back', 'Approved', '2999-01-01'),
+        (3, 'Passport', NULL, 'Approved', NULL),
+        (3, 'Driving License', 'Front', 'Approved', '2999-01-01'),
+        (3, 'Driving License', 'Back', 'Approved', '2999-01-01');
       INSERT INTO cars (brand, model, year, license_plate, description, daily_price, transmission, fuel_type, seats, doors)
       VALUES
         ('Kia', 'Rio', 2024, 'T-1', 'Small car', 50, 'Automatic', 'Petrol', 5, 5),
