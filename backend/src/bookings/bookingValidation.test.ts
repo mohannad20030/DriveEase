@@ -62,4 +62,18 @@ describe('bookingValidation', () => {
 
     expect(result.success).toBe(true)
   })
+
+  it('rejects a driver assigned more than once to the same booking item', () => {
+    const result = createBookingSchema.safeParse({
+      items: [
+        {
+          ...validItem,
+          pickupType: 'Office',
+          driverUserIds: [7, 7],
+        },
+      ],
+    })
+
+    expect(result.success).toBe(false)
+  })
 })

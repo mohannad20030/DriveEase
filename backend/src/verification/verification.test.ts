@@ -23,6 +23,7 @@ vi.mock('../db/database.js', () => ({
 import {
   getAdminDocumentQueue,
   isCompanyVerifiedForBooking,
+  isDriverEligibleForBooking,
   isUserVerifiedForBooking,
   reviewDocumentAsAdmin,
 } from './verificationService.js'
@@ -265,6 +266,122 @@ describe('verificationService — verified-customer booking rules', () => {
     await expect(isCompanyVerifiedForBooking(2, client)).resolves.toBe(true)
 
     expect(mockClientQuery).toHaveBeenCalledWith(expect.stringContaining('FROM company_documents'), [2])
+    expect(mockPoolQuery).not.toHaveBeenCalled()
+  })
+})
+
+describe('verificationService - driver assignment eligibility', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  const validLicenseSides = [
+    { documentType: 'Driving License', documentSide: 'Front', verificationStatus: 'Approved', expiryDate: '2999-01-01' },
+    { documentType: 'Driving License', documentSide: 'Back', verificationStatus: 'Approved', expiryDate: '2999-01-01' },
+  ]
+
+  it.each(['National ID', 'Passport'])(
+    'accepts an approved %s with approved, unexpired front and back licence documents',
+    async (documentType) => {
+      mockPoolQuery.mockResolvedValueOnce({
+        rows: [
+          { documentType, documentSide: null, verificationStatus: 'Approved', expiryDate: null },
+          ...validLicenseSides,
+        ],
+      })
+
+      await expect(isDriverEligibleForBooking(7)).resolves.toBe(true)
+    },
+  )
+
+  it('rejects a driver with no identity document despite valid approved licence sides', async () => {
+    mockPoolQuery.mockResolvedValueOnce({ rows: validLicenseSides })
+
+    await expect(isDriverEligibleForBooking(7)).resolves.toBe(false)
+  })
+
+  it('does not accept the inconsistent legacy test labels as document types', async () => {
+    mockPoolQuery.mockResolvedValueOnce({
+      rows: [
+        { documentType: 'ID', documentSide: null, verificationStatus: 'Approved', expiryDate: null },
+        { documentType: 'Driver License', documentSide: 'Front', verificationStatus: 'Approved', expiryDate: '2999-01-01' },
+        { documentType: 'Driver License', documentSide: 'Back', verificationStatus: 'Approved', expiryDate: '2999-01-01' },
+      ],
+    })
+
+    await expect(isDriverEligibleForBooking(7)).resolves.toBe(false)
+  })
+
+  it.each([
+    { documentType: 'National ID', verificationStatus: 'Pending' },
+    { documentType: 'Passport', verificationStatus: 'Rejected' },
+  ])('rejects an identity document that is not Approved: $documentType $verificationStatus', async (identity) => {
+    mockPoolQuery.mockResolvedValueOnce({
+      rows: [
+        { ...identity, documentSide: null, expiryDate: null },
+        ...validLicenseSides,
+      ],
+    })
+
+    await expect(isDriverEligibleForBooking(7)).resolves.toBe(false)
+  })
+
+  it.each([
+    { name: 'missing', rows: [] },
+    {
+      name: 'unapproved',
+      rows: [{ documentType: 'Driving License', documentSide: 'Front', verificationStatus: 'Pending', expiryDate: '2999-01-01' }],
+    },
+    {
+      name: 'expired',
+      rows: [{ documentType: 'Driving License', documentSide: 'Front', verificationStatus: 'Approved', expiryDate: '2000-01-01' }],
+    },
+    {
+      name: 'without an expiry date',
+      rows: [{ documentType: 'Driving License', documentSide: 'Front', verificationStatus: 'Approved', expiryDate: null }],
+    },
+  ])('rejects a $name licence side', async ({ rows }) => {
+    mockPoolQuery.mockResolvedValueOnce({
+      rows: [
+        { documentType: 'National ID', documentSide: null, verificationStatus: 'Approved', expiryDate: null },
+        ...validLicenseSides.filter((doc) => doc.documentSide !== 'Front'),
+        ...rows,
+      ],
+    })
+
+    await expect(isDriverEligibleForBooking(7)).resolves.toBe(false)
+  })
+
+  it.each([
+    { name: 'missing', backSide: null },
+    {
+      name: 'not Approved',
+      backSide: { documentType: 'Driving License', documentSide: 'Back', verificationStatus: 'Pending', expiryDate: '2999-01-01' },
+    },
+  ])('rejects a driver when the licence back side is $name', async ({ backSide }) => {
+    mockPoolQuery.mockResolvedValueOnce({
+      rows: [
+        { documentType: 'National ID', documentSide: null, verificationStatus: 'Approved', expiryDate: null },
+        validLicenseSides[0],
+        ...(backSide ? [backSide] : []),
+      ],
+    })
+
+    await expect(isDriverEligibleForBooking(7)).resolves.toBe(false)
+  })
+
+  it('uses the supplied transaction client when checking driver eligibility', async () => {
+    mockClientQuery.mockResolvedValueOnce({
+      rows: [
+        { documentType: 'Passport', documentSide: null, verificationStatus: 'Approved', expiryDate: null },
+        ...validLicenseSides,
+      ],
+    })
+    const client = { query: mockClientQuery } as never
+
+    await expect(isDriverEligibleForBooking(7, client)).resolves.toBe(true)
+
+    expect(mockClientQuery).toHaveBeenCalledWith(expect.stringContaining('FROM user_documents'), [7])
     expect(mockPoolQuery).not.toHaveBeenCalled()
   })
 })
