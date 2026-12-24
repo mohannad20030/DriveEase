@@ -188,6 +188,105 @@ describe('verificationService — transactional review & status updates', () => 
     expect(mockClientRelease).toHaveBeenCalledTimes(1)
   })
 
+  it('does not notify again when an already Rejected document is rejected again', async () => {
+    mockClientQuery
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] }) // BEGIN
+      .mockResolvedValueOnce({ rows: [{ id: 10, verificationStatus: 'Rejected' }] })
+      .mockResolvedValueOnce({ rows: [{
+        id: 10,
+        userId: 5,
+        documentType: 'Passport',
+        documentSide: null,
+        fileUrl: 'secret.pdf',
+        verificationStatus: 'Rejected',
+        expiryDate: null,
+        uploadedAt: '2026-12-01T00:00:00.000Z',
+      }] })
+      .mockResolvedValueOnce({ rows: [{ id: 101, reviewedAt: '2026-12-23T10:00:00.000Z' }] })
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] }) // COMMIT
+
+    await reviewDocumentAsAdmin({
+      adminId: 1,
+      kind: 'user',
+      documentId: 10,
+      action: 'reject',
+      notes: 'Document is not readable.',
+    })
+
+    expect(mockClientQuery).not.toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO notifications'),
+      expect.anything(),
+    )
+    expect(mockClientQuery).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO verification_reviews'),
+      [10, null, 1, 'Rejected', 'Document is not readable.'],
+    )
+  })
+
+  it('notifies the company profile owner when a company document decision changes', async () => {
+    mockClientQuery
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] }) // BEGIN
+      .mockResolvedValueOnce({ rows: [{ id: 20, verificationStatus: 'Pending' }] })
+      .mockResolvedValueOnce({ rows: [{
+        id: 20,
+        companyId: 42,
+        documentType: 'Registration Certificate',
+        fileUrl: 'secret.pdf',
+        verificationStatus: 'Approved',
+        uploadedAt: '2026-12-01T00:00:00.000Z',
+      }] })
+      .mockResolvedValueOnce({ rows: [{ id: 102, reviewedAt: '2026-12-23T10:00:00.000Z' }] })
+      .mockResolvedValueOnce({ rows: [{ userId: 9 }] })
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] }) // INSERT notifications
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] }) // COMMIT
+
+    await reviewDocumentAsAdmin({
+      adminId: 1,
+      kind: 'company',
+      documentId: 20,
+      action: 'approve',
+    })
+
+    expect(mockClientQuery).toHaveBeenCalledWith(
+      expect.stringContaining('FROM companies'),
+      [42],
+    )
+    expect(mockClientQuery).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO notifications'),
+      [9, 'Verification approved', 'Your company document has been approved.'],
+    )
+  })
+
+  it('rolls back the verification change if creating its notification fails', async () => {
+    mockClientQuery
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] }) // BEGIN
+      .mockResolvedValueOnce({ rows: [{ id: 10, verificationStatus: 'Pending' }] })
+      .mockResolvedValueOnce({ rows: [{
+        id: 10,
+        userId: 5,
+        documentType: 'National ID',
+        documentSide: null,
+        fileUrl: 'secret.pdf',
+        verificationStatus: 'Approved',
+        expiryDate: null,
+        uploadedAt: '2026-12-01T00:00:00.000Z',
+      }] })
+      .mockResolvedValueOnce({ rows: [{ id: 103, reviewedAt: '2026-12-23T10:00:00.000Z' }] })
+      .mockRejectedValueOnce(new Error('notification insert failed'))
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] }) // ROLLBACK
+
+    await expect(reviewDocumentAsAdmin({
+      adminId: 1,
+      kind: 'user',
+      documentId: 10,
+      action: 'approve',
+    })).rejects.toThrow('notification insert failed')
+
+    expect(mockClientQuery).toHaveBeenCalledWith('ROLLBACK')
+    expect(mockClientQuery).not.toHaveBeenCalledWith('COMMIT')
+    expect(mockClientRelease).toHaveBeenCalledTimes(1)
+  })
+
   it('rejects missing notes on reject and resubmit before opening a DB transaction', async () => {
     const rejectError = await reviewDocumentAsAdmin({
       adminId: 1,

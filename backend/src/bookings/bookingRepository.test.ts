@@ -12,6 +12,7 @@ const {
   mockActiveCompanyDriverIds,
   mockUnavailableCarId,
   mockCancellationStatus,
+  mockNotify,
 } = vi.hoisted(() => {
   const query = vi.fn()
   return {
@@ -29,6 +30,7 @@ const {
     mockActiveCompanyDriverIds: { value: [] as number[] },
     mockUnavailableCarId: { value: null as number | null },
     mockCancellationStatus: { value: 'Pending' as string | null },
+    mockNotify: vi.fn(),
   }
 })
 
@@ -42,8 +44,9 @@ vi.mock('../verification/verificationService.js', () => ({
   isCompanyVerifiedForBooking: mockIsCompanyVerifiedForBooking,
   isDriverEligibleForBooking: mockIsDriverEligibleForBooking,
 }))
+vi.mock('../notifications/notificationService.js', () => ({ notify: mockNotify }))
 
-import { cancelBookingByCreator, findMyBookings, insertBooking } from './bookingRepository.js'
+import { cancelBookingByCreator, expireDueBookings, findMyBookings, insertBooking } from './bookingRepository.js'
 
 const car = {
   id: 1,
@@ -77,6 +80,7 @@ describe('bookingRepository', () => {
     mockUnavailableCarId.value = null
     mockCancellationStatus.value = 'Pending'
     mockPoolQuery.mockReset()
+    mockNotify.mockReset().mockResolvedValue(undefined)
 
     mockWithTransaction.mockImplementation(
       async (work: (client: { query: typeof mockQuery }) => Promise<unknown>) =>
@@ -146,6 +150,12 @@ describe('bookingRepository', () => {
     ])
     expect(mockWithTransaction).toHaveBeenCalledTimes(1)
     expect(mockIsUserVerifiedForBooking).toHaveBeenCalledWith(5, mockClient)
+    expect(mockNotify).toHaveBeenCalledWith(
+      5,
+      'Booking submitted',
+      'Your booking #100 has been submitted for review.',
+      mockClient,
+    )
   })
 
   it('saves delivery details correctly', async () => {
@@ -391,6 +401,36 @@ describe('bookingRepository', () => {
       [100],
     )
     expect(mockWithTransaction).toHaveBeenCalledTimes(1)
+    expect(mockNotify).toHaveBeenCalledWith(
+      5,
+      'Booking cancelled',
+      'Your booking #100 has been cancelled.',
+      mockClient,
+    )
+  })
+
+  it('notifies the booking creator when an overdue booking expires', async () => {
+    mockQuery.mockImplementation(async (sql: string) => {
+      if (String(sql).includes('SELECT id, user_id AS "userId"')) {
+        return { rows: [{ id: 100, userId: 5 }] }
+      }
+      if (String(sql).includes('UPDATE bookings')) {
+        return { rows: [{ id: 100, userId: 5 }] }
+      }
+      if (String(sql).includes('UPDATE booking_items')) {
+        return { rowCount: 1, rows: [] }
+      }
+      return { rows: [] }
+    })
+
+    await expect(expireDueBookings()).resolves.toEqual({ bookingsExpired: 1, itemsExpired: 1 })
+
+    expect(mockNotify).toHaveBeenCalledWith(
+      5,
+      'Booking expired',
+      'Your booking #100 has expired.',
+      mockClient,
+    )
   })
 
   it('does not update a booking that is missing, not owned, or no longer pending', async () => {
