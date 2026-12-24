@@ -7,6 +7,7 @@ import { carRoutes } from './cars/carRoutes.js'
 import { categoryRoutes } from './categories/categoryRoutes.js'
 import companyRoutes from './companies/companyRoutes.js'
 import { customerRoutes } from './customers/customerRoutes.js'
+import { deliveryRoutes } from './deliveries/deliveryRoutes.js'
 import { featureRoutes } from './features/featureRoutes.js'
 import { invoiceRoutes } from './invoices/invoiceRoutes.js'
 import { paymentRoutes } from './payments/paymentRoutes.js'
@@ -44,6 +45,7 @@ app.use('/api/users', customerRoutes)
 app.use('/api/cars', carRoutes)
 app.use('/api/categories', categoryRoutes)
 app.use('/api/features', featureRoutes)
+app.use('/api/bookings/locations', deliveryRoutes)
 app.use('/api/bookings', bookingRoutes)
 app.use('/api/documents', verificationRoutes)
 app.use('/api/companies', companyRoutes)
