@@ -15,6 +15,7 @@ export default function DriverSelect({ drivers, selected, onChange, error }: Dri
   return (
     <div className={`field ${error ? 'has-error' : ''}`}>
       <span className="field-label">Drivers</span>
+      {driverList.length === 0 && <p className="muted">No drivers found.</p>}
       <div className="driver-list">
         {driverList.map((d) => {
           const isSelected = selectedIds.includes(d.userId)

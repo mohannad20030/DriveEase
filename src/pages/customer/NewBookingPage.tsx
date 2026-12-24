@@ -7,6 +7,7 @@ import { getEligibleDrivers } from '../../api/companyApi'
 import BookingItemForm from '../../components/bookings/BookingItemForm'
 import BookingSummary from '../../components/bookings/BookingSummary'
 import EmptyState from '../../components/common/EmptyState'
+import ErrorMessage from '../../components/common/ErrorMessage'
 import PageTitle from '../../components/common/PageTitle'
 import { useAuth } from '../../hooks/useAuth'
 import { useBookingDraft } from '../../hooks/useBookingDraft'
@@ -136,6 +137,8 @@ export default function NewBookingPage() {
           {serverError}
         </div>
       )}
+
+      {drivers.error && <ErrorMessage message={drivers.error} onRetry={drivers.reload} />}
 
       {items.length === 0 ? (
         <section className="panel">

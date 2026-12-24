@@ -9,6 +9,10 @@ vi.mock('../db/database.js', () => ({
   },
 }))
 
+vi.mock('../verification/verificationService.js', () => ({
+  isDriverEligibleForBooking: vi.fn(),
+}))
+
 import {
   getCompanyMembers,
   getEligibleDriversForUser,
@@ -16,6 +20,7 @@ import {
   requestJoinCompany,
   updateCompanyMemberStatus,
 } from './memberService.js'
+import { isDriverEligibleForBooking } from '../verification/verificationService.js'
 
 describe('memberService — join, duplicate, approve, remove & verification state', () => {
   beforeEach(() => {
@@ -256,63 +261,22 @@ describe('memberService — join, duplicate, approve, remove & verification stat
     ])
   })
 
-  it('returns deduplicated eligible drivers including self and Active verified/unverified members', async () => {
-    const futureDate = '2030-01-01'
-    const pastDate = '2020-01-01'
-
-    // 1. selfRows
+  it('lists the user and the active members once, with the same check that a booking uses', async () => {
+    const member = (userId: number, fullName: string, membershipStatus = 'Active') => ({
+      userId,
+      fullName,
+      membershipStatus,
+    })
+    vi.mocked(isDriverEligibleForBooking).mockImplementation(async (userId) => userId !== 43)
     mockPoolQuery
-      .mockResolvedValueOnce({
-        rows: [
-          {
-            userId: 1,
-            fullName: 'Owner User',
-            docStatus: 'Approved',
-            docExpiryDate: futureDate,
-          },
-        ],
-      })
-      // 2. managedCompanies
+      .mockResolvedValueOnce({ rows: [{ fullName: 'Owner User' }] })
       .mockResolvedValueOnce({ rows: [{ companyId: 10 }] })
-      // 3. listCompanyMembersWithDocs(10)
       .mockResolvedValueOnce({
         rows: [
-          {
-            userId: 1,
-            fullName: 'Owner User',
-            email: 'owner@example.com',
-            membershipStatus: 'Active',
-            isOwner: true,
-            docStatus: 'Approved',
-            docExpiryDate: futureDate,
-          },
-          {
-            userId: 42,
-            fullName: 'Active Driver',
-            email: 'driver@example.com',
-            membershipStatus: 'Active',
-            isOwner: false,
-            docStatus: 'Approved',
-            docExpiryDate: futureDate,
-          },
-          {
-            userId: 43,
-            fullName: 'Expired Driver',
-            email: 'expired@example.com',
-            membershipStatus: 'Active',
-            isOwner: false,
-            docStatus: 'Approved',
-            docExpiryDate: pastDate,
-          },
-          {
-            userId: 44,
-            fullName: 'Pending Member',
-            email: 'pending@example.com',
-            membershipStatus: 'Pending',
-            isOwner: false,
-            docStatus: 'Approved',
-            docExpiryDate: futureDate,
-          },
+          member(1, 'Owner User'),
+          member(42, 'Active Driver'),
+          member(43, 'Driver Without License'),
+          member(44, 'Pending Member', 'Pending'),
         ],
       })
 
@@ -321,7 +285,7 @@ describe('memberService — join, duplicate, approve, remove & verification stat
     expect(drivers).toEqual([
       { userId: 1, fullName: 'Owner User', isVerified: true },
       { userId: 42, fullName: 'Active Driver', isVerified: true },
-      { userId: 43, fullName: 'Expired Driver', isVerified: false },
+      { userId: 43, fullName: 'Driver Without License', isVerified: false },
     ])
   })
 })

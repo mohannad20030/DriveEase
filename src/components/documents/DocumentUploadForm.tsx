@@ -24,12 +24,14 @@ export default function DocumentUploadForm({ documentTypes, withSide = true, wit
   const [saving, setSaving] = useState(false)
 
   const needsSide = withSide && (documentType === 'Driving License' || documentType === 'National ID')
+  const needsExpiryDate = withExpiry && documentType === 'Driving License'
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!file) return setError('Choose a file to upload.')
     const problem = validateUpload(file)
     if (problem) return setError(problem)
+    if (needsExpiryDate && !expiryDate) return setError('Enter the expiry date of your driving license.')
     if (withExpiry && expiryDate && new Date(expiryDate) < new Date()) return setError('This document has already expired.')
     setSaving(true)
     setError('')
@@ -54,7 +56,7 @@ export default function DocumentUploadForm({ documentTypes, withSide = true, wit
           <span />
         )}
         {withExpiry && (
-          <Input label="Expiry date" type="date" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} hint="As printed on the document" />
+          <Input label="Expiry date" type="date" required={needsExpiryDate} value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} hint="As printed on the document" />
         )}
       </div>
       <FileUpload
