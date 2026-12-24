@@ -1,6 +1,7 @@
 import { HttpError } from '../errors/httpError.js'
 import {
   cancelBookingByCreator,
+  expireDueBookings,
   findMyBookings,
   insertBooking,
   type BookingSummary,
@@ -51,4 +52,8 @@ export async function cancelBooking(userId: number, bookingId: number): Promise<
   if (result === 'not-pending') {
     throw new HttpError(409, 'Only Pending bookings can be cancelled.')
   }
+}
+
+export async function expireOverdueBookings(): Promise<{ bookingsExpired: number; itemsExpired: number }> {
+  return expireDueBookings()
 }
