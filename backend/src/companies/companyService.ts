@@ -6,8 +6,10 @@ import {
   findCompanyById,
   findCustomerProfileByUserId,
   insertCompany,
+  searchCompaniesByName,
   updateCompanyById,
   type CompanyRecord,
+  type CompanySearchSummary,
 } from './companyRepository.js'
 import type { CreateCompanyInput, UpdateCompanyInput } from './companyValidation.js'
 
@@ -32,6 +34,36 @@ function mapUniqueViolation(error: unknown): never {
     })
   }
   throw error
+}
+
+export async function getCompanyForUser(userId: number): Promise<CompanyRecord | null> {
+  const profile = await findCustomerProfileByUserId(userId)
+  if (profile) {
+    const owned = await findCompanyByCustomerProfileId(profile.id)
+    if (owned) {
+      return owned
+    }
+  }
+
+  // Fallback for active company members who are not the customer_profile owner
+  const { rows } = await pool.query<CompanyRecord>(
+    `SELECT c.id,
+            c.customer_profile_id AS "customerProfileId",
+            c.company_name AS "companyName",
+            c.registration_number AS "registrationNumber",
+            c.address,
+            c.contact_email AS "contactEmail",
+            c.contact_phone AS "contactPhone"
+     FROM companies c
+     JOIN company_members cm ON cm.company_id = c.id
+     WHERE cm.user_id = $1
+       AND cm.membership_status = 'Active'
+     ORDER BY c.id ASC
+     LIMIT 1`,
+    [userId],
+  )
+
+  return rows[0] ?? null
 }
 
 export async function createCompanyForUser(
@@ -65,6 +97,31 @@ export async function createCompanyForUser(
   }
 }
 
+export async function updateMyCompanyForUser(
+  userId: number,
+  input: UpdateCompanyInput,
+): Promise<CompanyRecord> {
+  const company = await getCompanyForUser(userId)
+  if (!company) {
+    throw new HttpError(404, 'Company not found.')
+  }
+
+  const allowed = await canUserManageCompany(company.id, userId)
+  if (!allowed) {
+    throw new HttpError(403, 'You do not have permission to update this company.')
+  }
+
+  try {
+    const updated = await updateCompanyById(company.id, input)
+    if (!updated) {
+      throw new HttpError(404, 'Company not found.')
+    }
+    return updated
+  } catch (error) {
+    mapUniqueViolation(error)
+  }
+}
+
 export async function updateCompanyForUser(
   companyId: number,
   userId: number,
@@ -94,4 +151,13 @@ export async function updateCompanyForUser(
   } catch (error) {
     mapUniqueViolation(error)
   }
+}
+
+export async function searchCompaniesForUser(search: string): Promise<CompanySearchSummary[]> {
+  const trimmed = search.trim()
+  if (!trimmed) {
+    return []
+  }
+
+  return searchCompaniesByName(trimmed, 20, pool)
 }

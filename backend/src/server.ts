@@ -1,6 +1,7 @@
 import 'dotenv/config'
 import { app } from './app.js'
 import { pool, testDatabaseConnection } from './db/database.js'
+import { startBookingExpirationJob } from './bookings/bookingExpirationJob.js'
 
 const port = Number(process.env.PORT ?? 3000)
 
@@ -21,6 +22,7 @@ async function start(): Promise<void> {
   const server = app.listen(port, () => {
     console.log(`DriveEase API listening on http://localhost:${port}`)
   })
+  const stopBookingExpirationJob = startBookingExpirationJob()
 
   let isShuttingDown = false
 
@@ -29,11 +31,11 @@ async function start(): Promise<void> {
     isShuttingDown = true
 
     server.close(() => {
-      pool
-        .end()
+      stopBookingExpirationJob()
+        .then(() => pool.end())
         .then(() => console.log('Server stopped.'))
         .catch((error: unknown) => {
-          console.error('Failed to close the PostgreSQL connection pool.', error)
+          console.error('Failed to stop the server cleanly.', error)
           process.exitCode = 1
         })
     })
