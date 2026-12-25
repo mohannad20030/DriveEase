@@ -75,7 +75,7 @@ describe.skipIf(!testDatabaseUrl)('the report numbers with a real database', () 
         INSERT INTO user_documents (user_id, document_type, document_side, verification_status)
         VALUES
           (2, 'Passport', NULL, 'Approved'), (2, 'Driving License', 'Front', 'Approved'), (2, 'Driving License', 'Back', 'Approved'),
-          (3, 'Passport', NULL, 'Pending'), (4, 'Passport', NULL, 'Approved');
+          (3, 'Passport', NULL, 'Pending'), (4, 'Passport', NULL, 'Approved'), (4, 'Driving License', 'Front', 'Approved'), (4, 'Driving License', 'Back', 'Approved');
         INSERT INTO user_credentials (user_id, email, password_hash)
         VALUES (2, 'sara@example.com', 'hash'), (3, 'omar@example.com', 'hash'), (4, 'lea@example.com', 'hash');
         INSERT INTO customer_profiles (user_id, customer_type) VALUES (2, 'Company');

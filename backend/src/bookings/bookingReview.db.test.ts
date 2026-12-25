@@ -335,16 +335,16 @@ describe.skipIf(!testDatabaseUrl)('reviewing bookings with a real database', () 
       expect((await getBooking(OMAR)).status).toBe(404)
     })
 
-    it('shows a company booking to active members only', async () => {
+    it('shows it to its driver, but not to the other members of the company', async () => {
       await pool.query(`
         INSERT INTO companies (customer_profile_id, company_name) VALUES (1, 'Haddad Travel');
         INSERT INTO company_members (company_id, user_id, membership_status) VALUES (1, 3, 'Active');
         UPDATE bookings SET company_id = 1;
       `)
-      expect((await getBooking(OMAR)).body.companyName).toBe('Haddad Travel')
-
-      await pool.query("UPDATE company_members SET membership_status = 'Removed'")
       expect((await getBooking(OMAR)).status).toBe(404)
+
+      await pool.query('INSERT INTO booking_drivers (booking_item_id, driver_user_id) VALUES (1, 3)')
+      expect((await getBooking(OMAR)).body.companyName).toBe('Haddad Travel')
     })
   })
 

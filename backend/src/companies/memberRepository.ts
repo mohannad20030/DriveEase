@@ -34,27 +34,40 @@ export async function findCompanyOwner(
   return rows[0] ?? null
 }
 
-export async function isActiveCompanyManager(
-  companyId: number,
-  userId: number,
-  client: PoolClient | typeof pool = pool,
-): Promise<boolean> {
-  const { rows } = await client.query<{ allowed: boolean }>(
-    `SELECT EXISTS (
-       SELECT 1
-       FROM companies c
-       JOIN customer_profiles cp ON cp.id = c.customer_profile_id
-       WHERE c.id = $1 AND cp.user_id = $2
-     ) OR EXISTS (
-       SELECT 1
-       FROM company_members cm
-       WHERE cm.company_id = $1
-         AND cm.user_id = $2
-         AND cm.membership_status = 'Active'
-     ) AS allowed`,
-    [companyId, userId],
+export interface CompanyDriver {
+  userId: number
+  fullName: string
+  isVerified: boolean
+}
+
+export async function findOwnedCompanyId(userId: number): Promise<number | null> {
+  const result = await pool.query<{ companyId: number }>(
+    `SELECT companies.id AS "companyId"
+     FROM companies
+     JOIN customer_profiles ON customer_profiles.id = companies.customer_profile_id
+     WHERE customer_profiles.user_id = $1`,
+    [userId],
   )
-  return rows[0]?.allowed ?? false
+  return result.rows[0]?.companyId ?? null
+}
+
+export async function findCompanyDrivers(companyId: number, client?: PoolClient): Promise<CompanyDriver[]> {
+  const database = client ?? pool
+  const result = await database.query<CompanyDriver>(
+    `SELECT
+       users.id AS "userId",
+       users.full_name AS "fullName",
+       ${isVerifiedUser('users.id')} AS "isVerified"
+     FROM company_members
+     JOIN users ON users.id = company_members.user_id
+     JOIN customer_profiles ON customer_profiles.user_id = users.id
+     WHERE company_members.company_id = $1
+       AND company_members.membership_status = 'Active'
+       AND customer_profiles.customer_type = 'Individual'
+     ORDER BY users.full_name, users.id`,
+    [companyId],
+  )
+  return result.rows
 }
 
 export async function upsertJoinRequest(

@@ -1,13 +1,16 @@
+import { findPublicUserById } from '../auth/authRepository.js'
 import { pool } from '../db/database.js'
 import { HttpError } from '../errors/httpError.js'
 import type { VerificationStatus } from '../verification/verificationPolicy.js'
-import { isUserVerified } from '../verification/verificationService.js'
+import { canUserManageCompany } from './companyRepository.js'
 import {
+  findCompanyDrivers,
   findCompanyOwner,
-  isActiveCompanyManager,
+  findOwnedCompanyId,
   listCompanyMembersWithDocs,
   setMemberStatus,
   upsertJoinRequest,
+  type CompanyDriver,
   type MembershipStatus,
 } from './memberRepository.js'
 
@@ -26,12 +29,6 @@ export interface MyMembershipDTO {
   companyName: string
   membershipStatus: MembershipStatus
   isOwner: boolean
-}
-
-export interface EligibleDriverDTO {
-  userId: number
-  fullName: string
-  isVerified: boolean
 }
 
 const VALID_DOC_STATUSES: VerificationStatus[] = [
@@ -108,7 +105,7 @@ export async function getCompanyMembers(
   }
 
   if (!isAdmin) {
-    const allowed = await isActiveCompanyManager(companyId, requesterUserId)
+    const allowed = await canUserManageCompany(companyId, requesterUserId)
     if (!allowed) {
       throw new HttpError(403, 'You do not have permission to view this company’s members.')
     }
@@ -127,40 +124,15 @@ export async function getCompanyMembers(
   }))
 }
 
-export async function getEligibleDriversForUser(userId: number): Promise<EligibleDriverDTO[]> {
-  const people = new Map<number, string>()
-
-  const self = await pool.query<{ fullName: string }>('SELECT full_name AS "fullName" FROM users WHERE id = $1', [
-    userId,
-  ])
-  for (const { fullName } of self.rows) {
-    people.set(userId, fullName)
+export async function getEligibleDrivers(userId: number): Promise<CompanyDriver[]> {
+  const companyId = await findOwnedCompanyId(userId)
+  if (companyId !== null) {
+    return findCompanyDrivers(companyId)
   }
 
-  const companies = await pool.query<{ companyId: number }>(
-    `SELECT c.id AS "companyId"
-     FROM companies c
-     LEFT JOIN customer_profiles cp ON cp.id = c.customer_profile_id
-     LEFT JOIN company_members cm ON cm.company_id = c.id AND cm.user_id = $1
-     WHERE cp.user_id = $1
-        OR cm.membership_status = 'Active'`,
-    [userId],
-  )
-  for (const { companyId } of companies.rows) {
-    const members = await listCompanyMembersWithDocs(companyId)
-    for (const member of members) {
-      if (member.membershipStatus === 'Active') {
-        people.set(member.userId, member.fullName)
-      }
-    }
-  }
-
-  const drivers: EligibleDriverDTO[] = []
-  for (const [driverId, fullName] of people) {
-    const isVerified = await isUserVerified(driverId)
-    drivers.push({ userId: driverId, fullName, isVerified })
-  }
-  return drivers
+  const user = await findPublicUserById(userId)
+  if (!user) return []
+  return [{ userId, fullName: user.fullName, isVerified: user.isVerified }]
 }
 
 export async function updateCompanyMemberStatus(
@@ -174,7 +146,7 @@ export async function updateCompanyMemberStatus(
     throw new HttpError(404, 'Company not found.')
   }
 
-  const allowed = await isActiveCompanyManager(companyId, actorUserId)
+  const allowed = await canUserManageCompany(companyId, actorUserId)
   if (!allowed) {
     throw new HttpError(403, 'Only company managers can update member status.')
   }

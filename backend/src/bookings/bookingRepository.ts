@@ -9,6 +9,7 @@ import {
   type BookingDetails,
   type BookingStatus,
 } from './bookingReviewRepository.js'
+import { findCompanyDrivers } from '../companies/memberRepository.js'
 import { notify } from '../notifications/notificationService.js'
 import {
   isCompanyVerifiedForBooking,
@@ -25,10 +26,9 @@ const IS_MY_BOOKING = `
       bookings.user_id = $1
       OR EXISTS (
         SELECT 1
-        FROM company_members
-        WHERE company_members.company_id = bookings.company_id
-          AND company_members.user_id = $1
-          AND company_members.membership_status = 'Active'
+        FROM booking_drivers
+        JOIN booking_items ON booking_items.id = booking_drivers.booking_item_id
+        WHERE booking_items.booking_id = bookings.id AND booking_drivers.driver_user_id = $1
       )
     )
     AND ($2::text IS NULL OR bookings.booking_status = $2)
@@ -230,6 +230,36 @@ async function checkCarAvailability(
   return result.rows[0].is_available
 }
 
+async function checkDrivers(
+  client: PoolClient,
+  userId: number,
+  companyId: number | null,
+  input: CreateBookingInput,
+): Promise<void> {
+  const chosenDriverIds = [...new Set(input.items.flatMap((item) => item.driverUserIds))]
+
+  if (companyId === null) {
+    const isDrivingAlone = chosenDriverIds.every((driverId) => driverId === userId)
+    if (!isDrivingAlone) {
+      throw new HttpError(403, 'You can only choose yourself as the driver.')
+    }
+    return
+  }
+
+  const companyDrivers = await findCompanyDrivers(companyId, client)
+
+  for (const driverId of chosenDriverIds) {
+    const driver = companyDrivers.find((companyDriver) => companyDriver.userId === driverId)
+
+    if (!driver) {
+      throw new HttpError(403, 'Drivers must be members of your company with a normal account.')
+    }
+    if (!driver.isVerified) {
+      throw new HttpError(403, `${driver.fullName} needs an approved ID and both sides of the driving license approved.`)
+    }
+  }
+}
+
 export async function insertBooking(
   userId: number,
   input: CreateBookingInput,
@@ -254,39 +284,10 @@ export async function insertBooking(
     }
 
     if (!isVerified) {
-      throw new HttpError(403, 'Approved customer documents are required to book a car.')
+      throw new HttpError(403, 'Your documents must be approved before you can book a car.')
     }
 
-    const driverUserIds = [...new Set(input.items.flatMap((item) => item.driverUserIds))]
-    const activeCompanyDriverIds = new Set<number>()
-
-    if (companyId !== null) {
-      const members = await client.query<{ user_id: number }>(
-        `SELECT user_id
-         FROM company_members
-         WHERE company_id = $1
-           AND user_id = ANY($2::int[])
-           AND membership_status = 'Active'`,
-        [companyId, driverUserIds],
-      )
-      for (const { user_id: memberUserId } of members.rows) {
-        activeCompanyDriverIds.add(memberUserId)
-      }
-    }
-
-    for (const driverUserId of driverUserIds) {
-      // The company is derived from the caller's customer profile, so the caller
-      // is that company's owner. Individual customers may continue to drive themselves.
-      const isCompanyOwner = companyId !== null && driverUserId === userId
-      const isIndividualSelf = companyId === null && driverUserId === userId
-      if (!isCompanyOwner && !isIndividualSelf && !activeCompanyDriverIds.has(driverUserId)) {
-        throw new HttpError(403, 'Assigned drivers must be active members of your company.')
-      }
-
-      if (!(await isUserVerified(driverUserId, client))) {
-        throw new HttpError(403, 'Assigned drivers need an approved ID and both sides of their driving license approved.')
-      }
-    }
+    await checkDrivers(client, userId, companyId, input)
 
     // Lock the cars in a consistent order to avoid conflicting bookings.
     const carIds = [...new Set(input.items.map((item) => item.carId))].sort(

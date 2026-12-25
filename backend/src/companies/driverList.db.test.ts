@@ -70,6 +70,7 @@ describe.skipIf(!testDatabaseUrl)('the driver list with a real database', () => 
     await pool.query('TRUNCATE users, cars RESTART IDENTITY CASCADE')
     await pool.query(`
       INSERT INTO users (full_name, role, account_status) VALUES ('Sara Haddad', 'Customer', 'Active');
+      INSERT INTO user_credentials (user_id, email, password_hash) VALUES (1, 'sara@example.com', 'hash');
       INSERT INTO customer_profiles (user_id, customer_type) VALUES (1, 'Individual');
       INSERT INTO cars (brand, model, year, license_plate, description, daily_price, transmission, fuel_type, seats, doors)
       VALUES ('Kia', 'Rio', 2024, 'T-1', 'Small car', 50, 'Automatic', 'Petrol', 5, 5);

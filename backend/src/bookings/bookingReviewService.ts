@@ -13,7 +13,7 @@ import {
   findBookings,
   findItemStatus,
   findUnavailableCars,
-  isActiveMember,
+  isDriverOfBooking,
   lockBooking,
   markCarAsHandedOver,
   markCarAsReturned,
@@ -127,8 +127,7 @@ async function getBooking(bookingId: number): Promise<BookingDetails> {
 
 async function canSeeBooking(booking: BookingDetails, user: AuthUser): Promise<boolean> {
   if (user.role === 'Admin' || booking.userId === user.id) return true
-  if (!booking.companyId) return false
-  return isActiveMember(booking.companyId, user.id)
+  return isDriverOfBooking(booking.id, user.id)
 }
 
 async function checkBookingCanBeReviewed(

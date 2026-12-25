@@ -78,14 +78,14 @@ describe('booking routes require an active customer', () => {
 describe('POST /api/bookings', () => {
   it('returns 403 when the booking repository rejects an unverified customer', async () => {
     vi.mocked(insertBooking).mockRejectedValue(
-      new HttpError(403, 'Approved customer documents are required to book a car.'),
+      new HttpError(403, 'Your documents must be approved before you can book a car.'),
     )
 
     const response = await customerRequest()
 
     expect(response.status).toBe(403)
     expect(response.body).toEqual({
-      error: 'Approved customer documents are required to book a car.',
+      error: 'Your documents must be approved before you can book a car.',
     })
   })
 })

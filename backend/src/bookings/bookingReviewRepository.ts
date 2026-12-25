@@ -222,11 +222,13 @@ export async function findBookingById(bookingId: number): Promise<BookingDetails
   return result.rows[0]
 }
 
-export async function isActiveMember(companyId: number, userId: number): Promise<boolean> {
+export async function isDriverOfBooking(bookingId: number, userId: number): Promise<boolean> {
   const result = await pool.query(
-    `SELECT 1 FROM company_members
-     WHERE company_id = $1 AND user_id = $2 AND membership_status = 'Active'`,
-    [companyId, userId],
+    `SELECT 1
+     FROM booking_drivers
+     JOIN booking_items ON booking_items.id = booking_drivers.booking_item_id
+     WHERE booking_items.booking_id = $1 AND booking_drivers.driver_user_id = $2`,
+    [bookingId, userId],
   )
   return result.rows.length > 0
 }

@@ -11,6 +11,7 @@ import ErrorMessage from '../../components/common/ErrorMessage'
 import Loader from '../../components/common/Loader'
 import PageTitle from '../../components/common/PageTitle'
 import StatusBadge from '../../components/common/StatusBadge'
+import { useAuth } from '../../hooks/useAuth'
 import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import { formatDateTime } from '../../utils/formatDate'
@@ -34,6 +35,7 @@ function useCountdown(until: string | null) {
 export default function BookingDetailsPage() {
   const id = Number(useParams().id)
   const toast = useToast()
+  const { user } = useAuth()
   const booking = useLiveFetch(() => getBooking(id), [id])
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [cancelling, setCancelling] = useState(false)
@@ -44,8 +46,9 @@ export default function BookingDetailsPage() {
   if (booking.error || !booking.data) return <ErrorMessage title="Booking not found" message={booking.error ?? ''} onRetry={booking.reload} />
 
   const b = booking.data
-  const canCancel = b.bookingStatus === 'Pending'
-  const canPay = b.bookingStatus === 'Approved' && !b.isPaid && !b.hasPendingPayment
+  const isMyBooking = b.userId === user?.id
+  const canCancel = isMyBooking && b.bookingStatus === 'Pending'
+  const canPay = isMyBooking && b.bookingStatus === 'Approved' && !b.isPaid && !b.hasPendingPayment
 
   const cancel = async () => {
     setCancelling(true)
