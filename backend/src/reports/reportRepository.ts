@@ -1,4 +1,4 @@
-import { IS_AT_STEP } from '../bookings/bookingReviewRepository.js'
+import { IS_AT_STEP } from '../bookings/bookingSql.js'
 import { pool } from '../db/database.js'
 import { isVerifiedCustomer } from '../verification/verifiedUserSql.js'
 

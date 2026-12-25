@@ -23,14 +23,17 @@ const mockFindCompanyDocumentsByCompanyId = vi.fn()
 const mockFindUserDocumentFile = vi.fn()
 const mockFindCompanyDocumentFile = vi.fn()
 
-vi.mock('./verificationRepository.js', () => ({
+vi.mock('./userDocumentRepository.js', () => ({
   createUserDocument: (...args: unknown[]) => mockCreateUserDocument(...args),
   findUserDocumentsByUserId: (...args: unknown[]) => mockFindUserDocumentsByUserId(...args),
+  findUserDocumentFile: (...args: unknown[]) => mockFindUserDocumentFile(...args),
+}))
+
+vi.mock('./companyDocumentRepository.js', () => ({
   isCompanyManager: (...args: unknown[]) => mockIsCompanyManager(...args),
   createCompanyDocument: (...args: unknown[]) => mockCreateCompanyDocument(...args),
   findCompanyDocumentsByCompanyId: (...args: unknown[]) =>
     mockFindCompanyDocumentsByCompanyId(...args),
-  findUserDocumentFile: (...args: unknown[]) => mockFindUserDocumentFile(...args),
   findCompanyDocumentFile: (...args: unknown[]) => mockFindCompanyDocumentFile(...args),
 }))
 

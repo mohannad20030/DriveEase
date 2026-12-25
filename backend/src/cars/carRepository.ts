@@ -2,7 +2,8 @@ import type { PoolClient } from 'pg'
 import { pool, withTransaction } from '../db/database.js'
 import type { CarSort } from './carService.js'
 import type { CarInput } from './carValidation.js'
-import { toSearchPattern } from '../utils/search.js'
+import { buildWhereClause, type CarFilters } from './carFilters.js'
+import { deleteUnusedCarPhotos } from './carPhotoRepository.js'
 
 export interface CarRow {
   id: number
@@ -60,85 +61,6 @@ const FEATURES_AS_JSON = `COALESCE((
   JOIN features ON features.id = car_features.feature_id
   WHERE car_features.car_id = cars.id
 ), '[]')`
-
-const CAR_NAME = `(cars.brand || ' ' || cars.model)`
-
-export interface CarFilters {
-  search?: string
-  categoryId?: number
-  transmission?: string
-  fuelType?: string
-  minSeats?: number
-  minPrice?: number
-  maxPrice?: number
-  featureIds?: number[]
-}
-
-function buildWhereClause(
-  status: string | null,
-  filters: CarFilters,
-  searchPlates: boolean,
-): { where: string; params: unknown[] } {
-  const params: unknown[] = []
-  const conditions: string[] = []
-
-  function addCondition(value: unknown, makeCondition: (placeholder: string) => string) {
-    params.push(value)
-    const placeholder = `$${params.length}`
-    conditions.push(makeCondition(placeholder))
-  }
-
-  if (status !== null) {
-    addCondition(status, (placeholder) => `cars.car_status = ${placeholder}`)
-  }
-
-  if (filters.search) {
-    const searchPattern = toSearchPattern(filters.search)
-    if (searchPlates) {
-      addCondition(
-        searchPattern,
-        (placeholder) => `(${CAR_NAME} ILIKE ${placeholder} OR cars.license_plate ILIKE ${placeholder})`,
-      )
-    } else {
-      addCondition(searchPattern, (placeholder) => `${CAR_NAME} ILIKE ${placeholder}`)
-    }
-  }
-
-  if (filters.categoryId !== undefined) {
-    addCondition(filters.categoryId, (placeholder) => `cars.category_id = ${placeholder}`)
-  }
-  if (filters.transmission) {
-    addCondition(filters.transmission, (placeholder) => `cars.transmission = ${placeholder}`)
-  }
-  if (filters.fuelType) {
-    addCondition(filters.fuelType, (placeholder) => `cars.fuel_type = ${placeholder}`)
-  }
-  if (filters.minSeats !== undefined) {
-    addCondition(filters.minSeats, (placeholder) => `cars.seats >= ${placeholder}`)
-  }
-  if (filters.minPrice !== undefined) {
-    addCondition(filters.minPrice, (placeholder) => `cars.daily_price >= ${placeholder}`)
-  }
-  if (filters.maxPrice !== undefined) {
-    addCondition(filters.maxPrice, (placeholder) => `cars.daily_price <= ${placeholder}`)
-  }
-
-  if (filters.featureIds && filters.featureIds.length > 0) {
-    const requiredFeatureCount = filters.featureIds.length
-    addCondition(
-      filters.featureIds,
-      (placeholder) => `(
-        SELECT COUNT(*) FROM car_features
-        WHERE car_features.car_id = cars.id AND car_features.feature_id = ANY(${placeholder}::int[])
-      ) = ${requiredFeatureCount}`,
-    )
-  }
-
-  if (conditions.length === 0) {
-    return { where: 'TRUE', params }
-  }
-  return { where: conditions.join(' AND '), params }
-}
 
 export async function findCarsByStatus(options: {
   status: string | null
@@ -261,40 +183,6 @@ function getCarValues(car: CarInput): unknown[] {
     car.mileagePolicy,
     car.carStatus,
   ]
-}
-
-export interface CarPhoto {
-  image: Buffer
-  mimeType: string
-}
-
-export async function insertCarPhoto(photo: CarPhoto): Promise<string> {
-  const result = await pool.query<{ id: string }>(
-    'INSERT INTO uploaded_car_photos (image, mime_type) VALUES ($1, $2) RETURNING id',
-    [photo.image, photo.mimeType],
-  )
-  return result.rows[0].id
-}
-
-export async function findCarPhotoById(id: string): Promise<CarPhoto | null> {
-  const result = await pool.query<CarPhoto>(
-    'SELECT image, mime_type AS "mimeType" FROM uploaded_car_photos WHERE id = $1',
-    [id],
-  )
-
-  if (result.rows.length === 0) return null
-  return result.rows[0]
-}
-
-async function deleteUnusedCarPhotos(client: PoolClient): Promise<void> {
-  await client.query(`
-    DELETE FROM uploaded_car_photos
-    WHERE created_at < NOW() - INTERVAL '1 day'
-      AND NOT EXISTS (
-        SELECT 1 FROM car_images
-        WHERE car_images.image_url = '/api/cars/photos/' || uploaded_car_photos.id
-      )
-  `)
 }
 
 async function replaceImagesAndFeatures(client: PoolClient, carId: number, car: CarInput): Promise<void> {

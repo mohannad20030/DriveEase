@@ -43,7 +43,8 @@ vi.mock('../verification/verificationService.js', () => ({
 }))
 vi.mock('../notifications/notificationService.js', () => ({ notify: mockNotify }))
 
-import { cancelBookingByCreator, expireDueBookings, findMyBookings, insertBooking } from './bookingRepository.js'
+import { cancelBookingByCreator, expireDueBookings, findMyBookings } from './bookingRepository.js'
+import { insertBooking } from './createBookingRepository.js'
 
 const car = {
   id: 1,
@@ -99,14 +100,14 @@ describe('bookingRepository', () => {
         return { rows: mockCompanyDrivers.value }
       }
 
+      if (sql.includes('FROM cars')) {
+        return { rows: [car] }
+      }
+
       if (sql.includes('FOR UPDATE')) {
         return mockCancellationStatus.value === null
           ? { rows: [] }
           : { rows: [{ booking_status: mockCancellationStatus.value }] }
-      }
-
-      if (sql.includes('FROM cars WHERE id')) {
-        return { rows: [car] }
       }
 
       if (sql.includes('INSERT INTO bookings')) {

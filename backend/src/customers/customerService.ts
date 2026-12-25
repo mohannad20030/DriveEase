@@ -1,12 +1,8 @@
 import { HttpError } from '../errors/httpError.js'
 import type { AccountStatus, PublicUser } from '../types/auth.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
-import {
-  findCompanyDocumentsByCompanyId,
-  findUserDocumentsByUserId,
-  type CompanyDocumentRow,
-  type UserDocumentRow,
-} from '../verification/verificationRepository.js'
+import { findCompanyDocumentsByCompanyId, type CompanyDocumentRow } from '../verification/companyDocumentRepository.js'
+import { findUserDocumentsByUserId, type UserDocumentRow } from '../verification/userDocumentRepository.js'
 import {
   findBookingsOfCustomer,
   findCustomerById,

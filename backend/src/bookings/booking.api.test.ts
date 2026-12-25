@@ -6,10 +6,10 @@ vi.mock('../auth/authRepository.js', () => ({
   findAuthUserById: vi.fn(),
 }))
 vi.mock('./bookingRepository.js', () => ({
-  insertBooking: vi.fn(),
   findMyBookings: vi.fn(),
   cancelBookingByCreator: vi.fn(),
 }))
+vi.mock('./createBookingRepository.js', () => ({ insertBooking: vi.fn() }))
 vi.mock('./bookingReviewRepository.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./bookingReviewRepository.js')>()),
   findBookingById: vi.fn(),
@@ -18,8 +18,10 @@ vi.mock('./bookingReviewRepository.js', async (importOriginal) => ({
 import { app } from '../app.js'
 import { findAuthUserById } from '../auth/authRepository.js'
 import { findTestUser, loginTokenFor, TEST_ADMIN, TEST_CUSTOMER, TEST_JWT_SECRET } from '../auth/testUtils.js'
-import { cancelBookingByCreator, findMyBookings, insertBooking } from './bookingRepository.js'
-import { findBookingById, type BookingDetails } from './bookingReviewRepository.js'
+import { cancelBookingByCreator, findMyBookings } from './bookingRepository.js'
+import { insertBooking } from './createBookingRepository.js'
+import { findBookingById } from './bookingReviewRepository.js'
+import type { BookingDetails } from './bookingSql.js'
 
 process.env.JWT_SECRET = TEST_JWT_SECRET
 
