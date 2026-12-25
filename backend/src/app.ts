@@ -9,6 +9,7 @@ import companyRoutes from './companies/companyRoutes.js'
 import { customerRoutes } from './customers/customerRoutes.js'
 import { assistantRoutes } from './assistant/assistantRoutes.js'
 import { activityLogRoutes } from './activityLogs/activityLogRoutes.js'
+import { testDatabaseConnection } from './db/database.js'
 import { deliveryRoutes } from './deliveries/deliveryRoutes.js'
 import { featureRoutes } from './features/featureRoutes.js'
 import { invoiceRoutes } from './invoices/invoiceRoutes.js'
@@ -27,6 +28,9 @@ const corsOrigin = process.env.CORS_ORIGIN ?? 'http://localhost:5173'
 export const app: Express = express()
 
 app.disable('x-powered-by')
+if (process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1)
+}
 app.use(helmet())
 app.use(
   cors({
@@ -39,8 +43,14 @@ app.use(
 )
 app.use(express.json({ limit: '100kb' }))
 
-app.get('/health', (_req, res) => {
-  return res.json({ status: 'ok' })
+app.get('/health', async (_req, res) => {
+  try {
+    await testDatabaseConnection()
+    return res.json({ status: 'ok' })
+  } catch (error) {
+    console.error('The health check failed.', error)
+    return res.status(503).json({ status: 'database unavailable' })
+  }
 })
 
 app.use('/api/auth', authRoutes)
