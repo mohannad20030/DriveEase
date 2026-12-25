@@ -1,0 +1,227 @@
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  overflow: hidden;
+}
+
+.intro-scene {
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+  transition: opacity 0.4s ease;
+}
+
+.intro-city {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: opacity 0.7s ease;
+}
+
+.intro-mountains {
+  fill: #2b0b11;
+}
+
+.intro-building {
+  fill: #0d0d12;
+  stroke: #e8000d40;
+  animation: intro-rise 1s both var(--ease-out);
+}
+
+.intro-window {
+  fill: #ffcf9a;
+  stroke: none;
+  animation: intro-light-on 0.3s both;
+}
+
+.intro-street-edge {
+  stroke: var(--red);
+  stroke-width: 2;
+}
+
+.intro-lane {
+  stroke: #ffffff59;
+  stroke-width: 3;
+  stroke-dasharray: 60 60;
+  animation: intro-lane-move 0.5s linear infinite;
+}
+
+.intro-car-light-white {
+  animation: intro-drive-right 1.3s linear infinite both;
+}
+
+.intro-car-light-red {
+  animation: intro-drive-left 1.5s linear infinite both;
+}
+
+.intro-brand {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  text-align: center;
+}
+
+.intro-brand .logo-mark {
+  max-width: 45vw;
+  height: auto;
+}
+
+.intro-name {
+  margin-top: 18px;
+  color: var(--white);
+  font-family: var(--font-display);
+  font-size: clamp(52px, 11vw, 104px);
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: 4px;
+  line-height: 1;
+  text-transform: uppercase;
+  animation: intro-text-in 0.6s 0.4s both var(--ease-out);
+}
+
+.intro-name span {
+  color: var(--red);
+}
+
+.intro-slogan {
+  margin-top: 14px;
+  color: var(--text);
+  font-size: clamp(16px, 2.4vw, 22px);
+  font-weight: 600;
+  animation: intro-text-in 0.6s 0.8s both var(--ease-out);
+}
+
+.intro-skip {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  min-height: 44px;
+  padding: 8px 24px;
+  border: 1px solid #ffffff80;
+  border-radius: 100px;
+  background: #08080acc;
+  color: var(--white);
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.intro-skip:hover {
+  border-color: var(--red);
+  background: var(--red);
+}
+
+.intro-door {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: calc(50% + 6vw);
+  background: var(--red);
+}
+
+.intro-door::after {
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+  content: '';
+}
+
+.intro-door-left {
+  left: 0;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12vw) 100%, 0 100%);
+}
+
+.intro-door-left::after {
+  clip-path: polygon(0 0, calc(100% - 4px) 0, calc(100% - 12vw - 4px) 100%, 0 100%);
+}
+
+.intro-door-right {
+  right: 0;
+  clip-path: polygon(12vw 0, 100% 0, 100% 100%, 0 100%);
+}
+
+.intro-door-right::after {
+  clip-path: polygon(calc(12vw + 4px) 0, 100% 0, 100% 100%, 4px 100%);
+}
+
+.intro-step-logo .intro-city,
+.intro-step-doors .intro-city {
+  opacity: 0.14;
+}
+
+.intro-step-doors {
+  pointer-events: none;
+}
+
+.intro-step-doors .intro-scene {
+  opacity: 0;
+}
+
+.intro-step-doors .intro-door-left {
+  animation: intro-open-left 0.85s 0.4s both cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+.intro-step-doors .intro-door-right {
+  animation: intro-open-right 0.85s 0.4s both cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+@keyframes intro-rise {
+  from {
+    transform: translateY(400px);
+  }
+}
+
+@keyframes intro-light-on {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes intro-lane-move {
+  to {
+    transform: translateX(-120px);
+  }
+}
+
+@keyframes intro-drive-right {
+  from {
+    transform: translateX(-500px);
+  }
+  to {
+    transform: translateX(1700px);
+  }
+}
+
+@keyframes intro-drive-left {
+  from {
+    transform: translateX(1700px);
+  }
+  to {
+    transform: translateX(-500px);
+  }
+}
+
+@keyframes intro-text-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+@keyframes intro-open-left {
+  to {
+    transform: translateX(-101%);
+  }
+}
+
+@keyframes intro-open-right {
+  to {
+    transform: translateX(101%);
+  }
+}
