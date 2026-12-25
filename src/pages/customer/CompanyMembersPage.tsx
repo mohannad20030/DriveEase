@@ -9,7 +9,7 @@ import PageTitle from '../../components/common/PageTitle'
 import JoinRequestList from '../../components/company/JoinRequestList'
 import MemberList from '../../components/company/MemberList'
 import { useAuth } from '../../hooks/useAuth'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import type { CompanyMember, MembershipStatus } from '../../types/company'
 
@@ -55,7 +55,7 @@ function unwrapUpdatedMember(raw: unknown): MemberLike | null {
 export default function CompanyMembersPage() {
   const { isCompanyManager } = useAuth()
   const toast = useToast()
-  const members = useFetch(getMembers)
+  const members = useLiveFetch(getMembers)
   const [busyId, setBusyId] = useState<number | null>(null)
   const [removing, setRemoving] = useState<CompanyMember | null>(null)
 

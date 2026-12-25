@@ -1,5 +1,6 @@
 export type BookingStatus = 'Pending' | 'Approved' | 'Rejected' | 'Cancelled' | 'Expired' | 'Completed'
 export type ItemStatus = 'Pending' | 'Approved' | 'Rejected' | 'Cancelled' | 'Expired' | 'Active' | 'Completed'
+export type BookingStep = 'approval' | 'payment' | 'handover' | 'return'
 export type PickupType = 'Office' | 'Delivery'
 export type DeliveryStatus =
   | 'Pending'
@@ -59,6 +60,7 @@ export interface Booking {
   items: BookingItem[]
   isPaid: boolean
   hasPendingPayment?: boolean
+  pendingPayment?: { id: number; paymentMethod: string | null } | null
 }
 
 export interface BookingItemInput {
@@ -80,6 +82,8 @@ export interface ReviewBookingInput {
 }
 
 export interface DeliveryRow extends BookingLocation {
+  itemStatus: 'Approved' | 'Active' | 'Completed'
+  isPaid: boolean
   bookingId: number
   carName: string
   customerName: string

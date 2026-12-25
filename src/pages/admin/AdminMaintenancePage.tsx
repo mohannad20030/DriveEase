@@ -16,6 +16,7 @@ import StatusBadge from '../../components/common/StatusBadge'
 import Table from '../../components/common/Table'
 import { useDebounce } from '../../hooks/useDebounce'
 import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import type { Maintenance, MaintenanceStatus } from '../../types/maintenance'
 import { MAINTENANCE_STATUSES, TABLE_PAGE_SIZE } from '../../utils/constants'
@@ -35,7 +36,7 @@ export default function AdminMaintenancePage() {
   const [status, setStatus] = useState<MaintenanceStatus | ''>('')
   const [page, setPage] = useState(1)
   const debounced = useDebounce(search)
-  const records = useFetch(() => listMaintenance({ search: debounced, status, page, limit: TABLE_PAGE_SIZE }), [debounced, status, page])
+  const records = useLiveFetch(() => listMaintenance({ search: debounced, status, page, limit: TABLE_PAGE_SIZE }), [debounced, status, page])
   const cars = useFetch(listAllCars)
   const [calendarVersion, setCalendarVersion] = useState(0)
   const [editing, setEditing] = useState<Maintenance | 'new' | null>(null)

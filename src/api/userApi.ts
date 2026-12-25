@@ -33,6 +33,10 @@ export function uploadProfilePhoto(photo: File): Promise<User> {
   return apiRequest('/users/me', { method: 'PATCH', body: form })
 }
 
+export function deleteAccount(currentPassword: string): Promise<void> {
+  return apiRequest('/users/me', { method: 'DELETE', body: { currentPassword } })
+}
+
 export function changePassword(currentPassword: string, newPassword: string): Promise<void> {
   return apiRequest('/users/me/password', { method: 'PATCH', body: { currentPassword, newPassword } })
 }

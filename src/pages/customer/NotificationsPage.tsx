@@ -6,13 +6,13 @@ import EmptyState from '../../components/common/EmptyState'
 import ErrorMessage from '../../components/common/ErrorMessage'
 import Loader from '../../components/common/Loader'
 import PageTitle from '../../components/common/PageTitle'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import { formatDateTime, timeAgo } from '../../utils/formatDate'
 
 export default function NotificationsPage() {
   const toast = useToast()
-  const notifications = useFetch(getNotifications)
+  const notifications = useLiveFetch(getNotifications)
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
   const [busy, setBusy] = useState(false)
   const list = (notifications.data ?? []).filter((n) => filter === 'all' || !n.isRead)

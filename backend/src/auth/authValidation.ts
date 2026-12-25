@@ -12,6 +12,15 @@ function optionalText(maxLength: number, tooLongMessage: string) {
   return z.preprocess(emptyTextToNull, text);
 }
 
+const LETTERS_AND_SPACES = /^[\p{L}\p{M} ]+$/u;
+
+export const fullName = z
+  .string({ error: "Full name is required." })
+  .trim()
+  .min(2, "Full name must be at least 2 characters.")
+  .max(150, "Full name can be at most 150 characters.")
+  .regex(LETTERS_AND_SPACES, "Full name can only have letters and spaces.");
+
 export const email = z
   .string({ error: "Email is required." })
   .trim()
@@ -33,11 +42,7 @@ export const loginSchema = z.object({
 
 export const registerSchema = z
   .object({
-    fullName: z
-      .string({ error: "Full name is required." })
-      .trim()
-      .min(2, "Full name must be at least 2 characters.")
-      .max(150, "Full name can be at most 150 characters."),
+    fullName: fullName,
     email: email,
     password: newPassword,
     phone: optionalText(30, "Phone can be at most 30 characters."),

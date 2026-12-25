@@ -13,18 +13,9 @@ export const ACCOUNT_STATUSES: AccountStatus[] = ['Pending', 'Active', 'Suspende
 export const CAR_STATUSES: CarStatus[] = ['Active', 'Inactive', 'Under Maintenance', 'Retired']
 export const BOOKING_STATUSES: BookingStatus[] = ['Pending', 'Approved', 'Rejected', 'Cancelled', 'Expired', 'Completed']
 export const ITEM_STATUSES: ItemStatus[] = ['Pending', 'Approved', 'Rejected', 'Cancelled', 'Expired', 'Active', 'Completed']
-export const DELIVERY_STATUSES: DeliveryStatus[] = [
-  'Pending',
-  'Scheduled',
-  'Out for Delivery',
-  'Delivered',
-  'Picked Up',
-  'Returned',
-  'Cancelled',
-]
 export const STATUSES_BY_PICKUP_TYPE: Record<PickupType, DeliveryStatus[]> = {
-  Office: ['Pending', 'Scheduled', 'Picked Up', 'Returned', 'Cancelled'],
-  Delivery: ['Pending', 'Scheduled', 'Out for Delivery', 'Delivered', 'Returned', 'Cancelled'],
+  Office: ['Pending', 'Scheduled', 'Cancelled'],
+  Delivery: ['Pending', 'Scheduled', 'Out for Delivery', 'Cancelled'],
 }
 export const MAINTENANCE_STATUSES: MaintenanceStatus[] = ['Scheduled', 'In Progress', 'Completed', 'Cancelled']
 export const PAYMENT_STATUSES: PaymentStatus[] = ['Pending', 'Paid', 'Failed', 'Refunded']

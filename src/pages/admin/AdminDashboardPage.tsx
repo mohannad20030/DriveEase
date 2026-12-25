@@ -4,15 +4,14 @@ import { getReportSummary } from '../../api/reportApi'
 import ErrorMessage from '../../components/common/ErrorMessage'
 import Loader from '../../components/common/Loader'
 import PageTitle from '../../components/common/PageTitle'
-import StatusBadge from '../../components/common/StatusBadge'
 import Table from '../../components/common/Table'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatPrice } from '../../utils/formatPrice'
 
 export default function AdminDashboardPage() {
-  const summary = useFetch(getReportSummary)
-  const pending = useFetch(() => listAllBookings({ status: 'Pending', limit: 5 }))
+  const summary = useLiveFetch(getReportSummary)
+  const pending = useLiveFetch(() => listAllBookings({ status: 'Pending', limit: 5 }))
 
   if (summary.loading && !summary.data) return <Loader />
   if (summary.error || !summary.data) return <ErrorMessage message={summary.error ?? ''} onRetry={summary.reload} />
@@ -23,18 +22,30 @@ export default function AdminDashboardPage() {
     <>
       <PageTitle eyebrow="Admin dashboard" title="Overview" lead="Everything that needs your attention today." />
       <div className="stats-grid">
-        <Link to="/admin/bookings" className="stat-card">
-          <span>Pending bookings</span>
-          <strong>{s.pendingBookings}</strong>
-          <small>Waiting for your review</small>
-        </Link>
         <Link to="/admin/verifications" className="stat-card">
           <span>Documents to review</span>
           <strong>{s.pendingVerifications}</strong>
+          <small>Check them to verify customers</small>
         </Link>
-        <Link to="/admin/bookings" className="stat-card">
-          <span>Approved bookings</span>
-          <strong>{s.activeBookings}</strong>
+        <Link to="/admin/bookings?step=approval" className="stat-card">
+          <span>Bookings to approve</span>
+          <strong>{s.pendingBookings}</strong>
+          <small>Waiting for your review</small>
+        </Link>
+        <Link to="/admin/payments" className="stat-card">
+          <span>Payments to confirm</span>
+          <strong>{s.pendingPayments}</strong>
+          <small>{s.unpaidBookings} unpaid bookings</small>
+        </Link>
+        <Link to="/admin/bookings?step=handover" className="stat-card">
+          <span>Ready to hand over</span>
+          <strong>{s.bookingsToHandOver}</strong>
+          <small>Approved and paid</small>
+        </Link>
+        <Link to="/admin/bookings?step=return" className="stat-card">
+          <span>With customers</span>
+          <strong>{s.bookingsToReturn}</strong>
+          <small>Waiting for the car to come back</small>
         </Link>
         <Link to="/admin/payments" className="stat-card">
           <span>Revenue</span>
@@ -71,7 +82,6 @@ export default function AdminDashboardPage() {
               { key: 'customer', header: 'Customer', render: (b) => <span className="strong">{b.companyName ?? b.customerName}</span> },
               { key: 'cars', header: 'Cars', render: (b) => b.items.length },
               { key: 'hold', header: 'Hold ends', render: (b) => formatDateTime(b.holdExpiresAt) },
-              { key: 'status', header: 'Status', render: (b) => <StatusBadge status={b.bookingStatus} /> },
             ]}
           />
         </section>

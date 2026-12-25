@@ -2,8 +2,8 @@ import type { Request, Response } from "express";
 import { clearLoginCookie } from "../auth/authController.js";
 import { HttpError } from "../errors/httpError.js";
 import { validate } from "../middleware/validate.js";
-import { changeMyEmail, changeMyPassword, getAvatar, updateCurrentUserProfile } from "./userService.js";
-import { avatarParamsSchema, changeEmailSchema, changePasswordSchema, updateMeSchema } from "./userValidation.js";
+import { changeMyEmail, changeMyPassword, deleteMyAccount, getAvatar, updateCurrentUserProfile } from "./userService.js";
+import { avatarParamsSchema, changeEmailSchema, changePasswordSchema, deleteAccountSchema, updateMeSchema } from "./userValidation.js";
 
 export async function updateMe(req: Request, res: Response) {
   if (!req.user) {
@@ -49,4 +49,16 @@ export async function changeEmail(req: Request, res: Response) {
 
   clearLoginCookie(res);
   return res.status(200).json({ message: "Email changed. Please log in again." });
+}
+
+export async function deleteAccount(req: Request, res: Response) {
+  if (!req.user) {
+    throw new HttpError(401, "Please log in to continue.");
+  }
+
+  const { currentPassword } = validate(deleteAccountSchema, req.body ?? {});
+  await deleteMyAccount(req.user, currentPassword);
+
+  clearLoginCookie(res);
+  return res.status(204).end();
 }

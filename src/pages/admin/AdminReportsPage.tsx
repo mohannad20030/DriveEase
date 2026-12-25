@@ -3,7 +3,7 @@ import ErrorMessage from '../../components/common/ErrorMessage'
 import Loader from '../../components/common/Loader'
 import PageTitle from '../../components/common/PageTitle'
 import Table from '../../components/common/Table'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { formatPrice } from '../../utils/formatPrice'
 
 function HBars({ rows }: { rows: { label: string; value: number }[] }) {
@@ -24,7 +24,7 @@ function HBars({ rows }: { rows: { label: string; value: number }[] }) {
 }
 
 export default function AdminReportsPage() {
-  const summary = useFetch(getReportSummary)
+  const summary = useLiveFetch(getReportSummary)
   if (summary.loading && !summary.data) return <Loader />
   if (summary.error || !summary.data) return <ErrorMessage message={summary.error ?? ''} onRetry={summary.reload} />
   const s = summary.data

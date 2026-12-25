@@ -10,7 +10,6 @@ export interface UserDocument {
   documentSide: DocumentSide | null
   hasFile: boolean
   verificationStatus: VerificationStatus
-  expiryDate: string | null
   uploadedAt: string
   reviewNotes?: string | null
 }
@@ -34,7 +33,6 @@ export interface PendingDocument {
   documentType: string
   documentSide: DocumentSide | null
   hasFile: boolean
-  expiryDate: string | null
   verificationStatus: VerificationStatus
   uploadedAt: string
 }
@@ -49,6 +47,5 @@ export interface ReviewInput {
 export interface UploadDocumentInput {
   documentType: string
   documentSide?: DocumentSide | null
-  expiryDate?: string | null
   file: File
 }

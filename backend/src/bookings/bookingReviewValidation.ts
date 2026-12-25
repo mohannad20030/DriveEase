@@ -14,6 +14,7 @@ export const itemIdParamsSchema = z.object({
 export const listBookingsQuerySchema = paginationQuery(DEFAULT_PAGE_SIZE).extend({
   search: z.string({ error: 'Search must be text.' }).trim().max(100, 'Search can be at most 100 characters.').optional(),
   status: z.enum(BOOKING_STATUSES, { error: `Status must be one of: ${BOOKING_STATUSES.join(', ')}.` }).optional(),
+  step: z.enum(['approval', 'payment', 'handover', 'return'], { error: 'Choose a valid step.' }).optional(),
 })
 
 export type ListBookingsQuery = z.infer<typeof listBookingsQuerySchema>

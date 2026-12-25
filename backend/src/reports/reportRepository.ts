@@ -1,9 +1,15 @@
+import { IS_AT_STEP } from '../bookings/bookingReviewRepository.js'
 import { pool } from '../db/database.js'
+import { isVerifiedUser } from '../verification/verifiedUserSql.js'
 
 export interface ReportTotals {
   totalRevenue: number
   activeBookings: number
   pendingBookings: number
+  unpaidBookings: number
+  bookingsToHandOver: number
+  bookingsToReturn: number
+  pendingPayments: number
   pendingVerifications: number
   totalCustomers: number
   verifiedCustomers: number
@@ -41,16 +47,25 @@ export async function findTotals(): Promise<ReportTotals> {
       (SELECT COALESCE(SUM(amount), 0)::float FROM payments WHERE payment_status = 'Paid') AS "totalRevenue",
       (SELECT COUNT(*)::int FROM bookings WHERE booking_status = 'Approved') AS "activeBookings",
       (SELECT COUNT(*)::int FROM bookings WHERE booking_status = 'Pending') AS "pendingBookings",
+      (SELECT COUNT(*)::int FROM bookings WHERE ${IS_AT_STEP.payment}) AS "unpaidBookings",
+      (SELECT COUNT(*)::int FROM bookings WHERE ${IS_AT_STEP.handover}) AS "bookingsToHandOver",
+      (SELECT COUNT(*)::int FROM bookings WHERE ${IS_AT_STEP.return}) AS "bookingsToReturn",
+      (SELECT COUNT(*)::int FROM payments WHERE payment_status = 'Pending') AS "pendingPayments",
       (
         (SELECT COUNT(*)::int FROM user_documents WHERE verification_status = 'Pending')
         + (SELECT COUNT(*)::int FROM company_documents WHERE verification_status = 'Pending')
       ) AS "pendingVerifications",
-      (SELECT COUNT(*)::int FROM users WHERE role = 'Customer') AS "totalCustomers",
       (
-        SELECT COUNT(DISTINCT users.id)::int
+        SELECT COUNT(*)::int
         FROM users
-        JOIN user_documents ON user_documents.user_id = users.id
-        WHERE users.role = 'Customer' AND user_documents.verification_status = 'Approved'
+        JOIN user_credentials ON user_credentials.user_id = users.id
+        WHERE users.role = 'Customer'
+      ) AS "totalCustomers",
+      (
+        SELECT COUNT(*)::int
+        FROM users
+        JOIN user_credentials ON user_credentials.user_id = users.id
+        WHERE users.role = 'Customer' AND ${isVerifiedUser('users.id')}
       ) AS "verifiedCustomers",
       (SELECT COUNT(*)::int FROM cars WHERE car_status <> 'Retired') AS "totalCars",
       (

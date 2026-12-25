@@ -90,13 +90,13 @@ describe.skipIf(!testDatabaseUrl)('the driver list with a real database', () => 
     { name: 'only an ID', documents: [PASSPORT], isVerified: false },
     { name: 'only the front of the license', documents: [PASSPORT, LICENSE_FRONT], isVerified: false },
     {
-      name: 'an expired license',
+      name: 'a license that has an old expiry date',
       documents: [
         ['Driving License', 'Front', 'Approved', '2020-01-01'],
         ['Driving License', 'Back', 'Approved', '2020-01-01'],
         PASSPORT,
       ],
-      isVerified: false,
+      isVerified: true,
     },
     { name: 'no documents', documents: [], isVerified: false },
   ])('agrees with the booking for a driver with $name', async ({ documents, isVerified }) => {

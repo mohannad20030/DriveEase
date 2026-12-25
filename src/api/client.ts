@@ -50,6 +50,8 @@ function buildUrl(path: string, query?: Query): string {
   return url.toString()
 }
 
+export const DATA_CHANGED = 'driveease-data-changed'
+
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, query } = options
   const headers: Record<string, string> = {}
@@ -71,6 +73,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.')
   }
 
+  if (response.ok && method !== 'GET') window.dispatchEvent(new Event(DATA_CHANGED))
   if (response.status === 204) return undefined as T
 
   const data = (await response.json().catch(() => null)) as (T & ApiErrorBody) | null

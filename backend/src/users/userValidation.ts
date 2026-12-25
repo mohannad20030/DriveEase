@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { email } from "../auth/authValidation.js";
+import { email, fullName } from "../auth/authValidation.js";
 
 function emptyTextToNull(value: unknown) {
   if (typeof value === "string" && value.trim() === "") {
@@ -9,12 +9,7 @@ function emptyTextToNull(value: unknown) {
 }
 
 export const updateMeSchema = z.object({
-  fullName: z
-    .string()
-    .trim()
-    .min(2, "Full name must be at least 2 characters.")
-    .max(150, "Full name can be at most 150 characters.")
-    .optional(),
+  fullName: fullName.optional(),
   phone: z.preprocess(
     emptyTextToNull,
     z.string().trim().max(30, "Phone can be at most 30 characters.").nullable().optional()
@@ -37,6 +32,10 @@ export const changeEmailSchema = z.object({
 });
 
 export type ChangeEmailInput = z.output<typeof changeEmailSchema>;
+
+export const deleteAccountSchema = z.object({
+  currentPassword: currentPassword,
+});
 
 export const changePasswordSchema = z
   .object({

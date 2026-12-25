@@ -1,18 +1,25 @@
+import { useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
+import { getMe } from '../../api/authApi'
 import { getUnreadCount } from '../../api/notificationApi'
 import { useAuth } from '../../hooks/useAuth'
 import { useBookingDraft } from '../../hooks/useBookingDraft'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import Footer from './Footer'
 import Navbar from './Navbar'
 import { ScrollToTop } from './PublicLayout'
 import Sidebar, { type SidebarGroup } from './Sidebar'
 
 export default function CustomerLayout() {
-  const { user, isCompanyManager } = useAuth()
+  const { user, isCompanyManager, setUser } = useAuth()
   const { items } = useBookingDraft()
   const location = useLocation()
-  const unread = useFetch(getUnreadCount, [location.pathname])
+  const unread = useLiveFetch(getUnreadCount, [location.pathname])
+
+  useEffect(() => {
+    if (unread.data === null) return
+    getMe().then(setUser).catch(() => undefined)
+  }, [unread.data, setUser])
 
   if (!user) return null
 

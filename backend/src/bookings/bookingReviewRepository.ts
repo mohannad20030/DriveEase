@@ -4,6 +4,7 @@ import { toSearchPattern } from '../utils/search.js'
 
 export type BookingStatus = 'Pending' | 'Approved' | 'Rejected' | 'Cancelled' | 'Expired' | 'Completed'
 export type ItemStatus = BookingStatus | 'Active'
+export type BookingStep = 'approval' | 'payment' | 'handover' | 'return'
 export type ReviewDecision = 'Approved' | 'Rejected'
 
 export interface BookingItemDetails {
@@ -46,12 +47,14 @@ export interface BookingDetails {
   adminNotes: string | null
   isPaid: boolean
   hasPendingPayment: boolean
+  pendingPayment: { id: number; paymentMethod: string | null } | null
   items: BookingItemDetails[]
 }
 
 export interface BookingFilters {
   search?: string
   status?: BookingStatus
+  step?: BookingStep
 }
 
 const CAR_IMAGE = `(
@@ -120,6 +123,26 @@ const HAS_PENDING_PAYMENT = `EXISTS (
   SELECT 1 FROM payments WHERE payments.booking_id = bookings.id AND payment_status = 'Pending'
 )`
 
+const PENDING_PAYMENT = `(
+  SELECT json_build_object('id', payments.id, 'paymentMethod', payments.payment_method)
+  FROM payments
+  WHERE payments.booking_id = bookings.id AND payment_status = 'Pending'
+  ORDER BY payments.id DESC
+  LIMIT 1
+)`
+
+const hasCar = (itemStatus: ItemStatus) => `EXISTS (
+  SELECT 1 FROM booking_items
+  WHERE booking_items.booking_id = bookings.id AND booking_items.item_status = '${itemStatus}'
+)`
+
+export const IS_AT_STEP: Record<BookingStep, string> = {
+  approval: `bookings.booking_status = 'Pending'`,
+  payment: `(bookings.booking_status = 'Approved' AND NOT ${IS_PAID})`,
+  handover: `(bookings.booking_status = 'Approved' AND ${IS_PAID} AND ${hasCar('Approved')})`,
+  return: `(bookings.booking_status = 'Approved' AND ${hasCar('Active')})`,
+}
+
 export const SELECT_BOOKINGS = `
   SELECT
     bookings.id,
@@ -137,6 +160,7 @@ export const SELECT_BOOKINGS = `
     bookings.admin_notes AS "adminNotes",
     ${IS_PAID} AS "isPaid",
     ${HAS_PENDING_PAYMENT} AS "hasPendingPayment",
+    ${PENDING_PAYMENT} AS "pendingPayment",
     ${ITEMS} AS items
 `
 
@@ -171,15 +195,16 @@ export async function findBookings(
   limit: number,
   offset: number,
 ): Promise<{ rows: BookingDetails[]; total: number }> {
+  const isAtStep = filters.step ? `AND ${IS_AT_STEP[filters.step]}` : ''
   const filterValues = [filters.search ? toSearchPattern(filters.search) : null, filters.status ?? null]
 
   const countResult = await pool.query<{ total: number }>(
-    `SELECT COUNT(*)::int AS total ${FROM_BOOKINGS} ${MATCHES_FILTERS}`,
+    `SELECT COUNT(*)::int AS total ${FROM_BOOKINGS} ${MATCHES_FILTERS} ${isAtStep}`,
     filterValues,
   )
 
   const pageResult = await pool.query<BookingDetails>(
-    `${SELECT_BOOKINGS} ${FROM_BOOKINGS} ${MATCHES_FILTERS}
+    `${SELECT_BOOKINGS} ${FROM_BOOKINGS} ${MATCHES_FILTERS} ${isAtStep}
      ORDER BY ${PENDING_FIRST}, bookings.created_at DESC, bookings.id DESC
      LIMIT $3 OFFSET $4`,
     [...filterValues, limit, offset],
@@ -300,6 +325,19 @@ export async function findItemStatus(client: PoolClient, itemId: number): Promis
 
 export async function updateItemStatus(client: PoolClient, itemId: number, newStatus: ItemStatus): Promise<void> {
   await client.query('UPDATE booking_items SET item_status = $2 WHERE id = $1', [itemId, newStatus])
+}
+
+export async function markCarAsHandedOver(client: PoolClient, itemId: number): Promise<void> {
+  await client.query(
+    `UPDATE booking_locations
+     SET delivery_status = CASE WHEN pickup_type = 'Office' THEN 'Picked Up' ELSE 'Delivered' END
+     WHERE booking_item_id = $1`,
+    [itemId],
+  )
+}
+
+export async function markCarAsReturned(client: PoolClient, itemId: number): Promise<void> {
+  await client.query(`UPDATE booking_locations SET delivery_status = 'Returned' WHERE booking_item_id = $1`, [itemId])
 }
 
 export async function completeBookingWhenAllCarsAreBack(

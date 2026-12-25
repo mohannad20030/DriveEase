@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getBooking, reviewBooking, updateItemStatus } from '../../api/bookingApi'
 import { errorMessage } from '../../api/client'
+import { updatePaymentStatus } from '../../api/paymentApi'
 import BookingItemsList from '../../components/bookings/BookingItemsList'
 import BookingStatusTimeline from '../../components/bookings/BookingStatusTimeline'
 import Button from '../../components/common/Button'
@@ -10,15 +11,16 @@ import Input from '../../components/common/Input'
 import Loader from '../../components/common/Loader'
 import PageTitle from '../../components/common/PageTitle'
 import StatusBadge from '../../components/common/StatusBadge'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
+import { getNextStep } from '../../utils/bookingSteps'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatPrice } from '../../utils/formatPrice'
 
 export default function AdminBookingDetailsPage() {
   const id = Number(useParams().id)
   const toast = useToast()
-  const booking = useFetch(() => getBooking(id), [id])
+  const booking = useLiveFetch(() => getBooking(id), [id])
   const [notes, setNotes] = useState('')
   const [notesError, setNotesError] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
@@ -43,6 +45,19 @@ export default function AdminBookingDetailsPage() {
     }
   }
 
+  const confirmPayment = async () => {
+    if (!b.pendingPayment) return
+    setBusy('payment')
+    try {
+      await updatePaymentStatus(b.pendingPayment.id, 'Paid')
+      toast.show('Payment confirmed. You can hand over the car.')
+    } catch (err) {
+      toast.show(errorMessage(err), 'error')
+    } finally {
+      setBusy(null)
+    }
+  }
+
   const moveItem = async (itemId: number, status: 'Active' | 'Completed') => {
     setBusy(`item-${itemId}`)
     try {
@@ -57,7 +72,7 @@ export default function AdminBookingDetailsPage() {
 
   return (
     <>
-      <PageTitle eyebrow={`Booking #${b.id}`} title={b.companyName ?? b.customerName} lead={`${b.customerEmail} · requested ${formatDateTime(b.createdAt)}`} />
+      <PageTitle eyebrow={`Booking #${b.id}`} title={b.companyName ?? b.customerName} lead={`${b.customerEmail ?? 'Deleted account'} · requested ${formatDateTime(b.createdAt)}`} />
 
       <div className="grid-2">
         <section className="panel">
@@ -76,18 +91,18 @@ export default function AdminBookingDetailsPage() {
               <span>Customer</span>
               <strong>{b.customerName}</strong>
             </div>
-            <div className="summary-row">
-              <span>Company</span>
-              <strong>{b.companyName ?? '—'}</strong>
-            </div>
-            <div className="summary-row">
-              <span>Hold expires</span>
-              <strong>{formatDateTime(b.holdExpiresAt)}</strong>
-            </div>
-            <div className="summary-row">
-              <span>Reviewed</span>
-              <strong>{formatDateTime(b.reviewedAt)}</strong>
-            </div>
+            {b.companyName && (
+              <div className="summary-row">
+                <span>Company</span>
+                <strong>{b.companyName}</strong>
+              </div>
+            )}
+            {b.bookingStatus === 'Pending' && (
+              <div className="summary-row">
+                <span>Hold expires</span>
+                <strong>{formatDateTime(b.holdExpiresAt)}</strong>
+              </div>
+            )}
             {b.adminNotes && (
               <div className="summary-row">
                 <span>Notes</span>
@@ -98,7 +113,7 @@ export default function AdminBookingDetailsPage() {
         </section>
 
         <section className="panel">
-          <h2 className="panel-title">Decision</h2>
+          <h2 className="panel-title">Next step</h2>
           {b.bookingStatus === 'Pending' ? (
             <div className="stack" style={{ marginTop: 18 }}>
               <p className="muted">Approving re-checks every car for overlapping bookings and maintenance, then creates the invoice.</p>
@@ -122,9 +137,31 @@ export default function AdminBookingDetailsPage() {
                 </Button>
               </div>
             </div>
+          ) : b.bookingStatus === 'Approved' && !b.isPaid ? (
+            <div className="stack" style={{ marginTop: 18 }}>
+              {b.pendingPayment ? (
+                <>
+                  <p className="muted">
+                    The customer chose “{b.pendingPayment.paymentMethod}”. Mark it as paid when you receive {formatPrice(b.totalAmount)}.
+                    Then you can hand over the car.
+                  </p>
+                  <div>
+                    <Button variant="success" onClick={confirmPayment} loading={busy === 'payment'}>
+                      Mark as paid
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <p className="muted">Waiting for the customer to pay. You can hand over the car after the payment.</p>
+              )}
+            </div>
+          ) : b.bookingStatus === 'Approved' ? (
+            <p className="muted" style={{ marginTop: 18 }}>
+              {getNextStep(b)}. Use the button on each car below.
+            </p>
           ) : (
             <p className="muted" style={{ marginTop: 18 }}>
-              This booking is {b.bookingStatus.toLowerCase()}. {b.bookingStatus === 'Approved' && 'Use the buttons on each car when it leaves and comes back.'}
+              This booking is {b.bookingStatus.toLowerCase()}. There is nothing left to do.
             </p>
           )}
         </section>
@@ -137,14 +174,14 @@ export default function AdminBookingDetailsPage() {
             booking={b}
             renderActions={(item) => (
               <>
-                {item.itemStatus === 'Approved' && (
+                {item.itemStatus === 'Approved' && b.isPaid && (
                   <button type="button" className="icon-btn" disabled={busy === `item-${item.id}`} onClick={() => moveItem(item.id, 'Active')}>
-                    Handed over
+                    Hand over the car
                   </button>
                 )}
                 {item.itemStatus === 'Active' && (
                   <button type="button" className="icon-btn success" disabled={busy === `item-${item.id}`} onClick={() => moveItem(item.id, 'Completed')}>
-                    Returned
+                    Car is back
                   </button>
                 )}
               </>

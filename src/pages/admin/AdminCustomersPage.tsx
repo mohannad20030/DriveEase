@@ -11,7 +11,7 @@ import StatusBadge from '../../components/common/StatusBadge'
 import Table from '../../components/common/Table'
 import CustomerDetailsModal from '../../components/customers/CustomerDetailsModal'
 import { useDebounce } from '../../hooks/useDebounce'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import type { AccountStatus, User } from '../../types/user'
 import { ACCOUNT_STATUSES, TABLE_PAGE_SIZE } from '../../utils/constants'
@@ -22,7 +22,7 @@ export default function AdminCustomersPage() {
   const [filters, setFilters] = useState<Omit<CustomerQuery, 'search' | 'page'>>({ status: '', customerType: '', verified: '' })
   const [page, setPage] = useState(1)
   const debounced = useDebounce(search)
-  const customers = useFetch(
+  const customers = useLiveFetch(
     () => listCustomers({ ...filters, search: debounced, page, limit: TABLE_PAGE_SIZE }),
     [debounced, page, JSON.stringify(filters)],
   )

@@ -50,8 +50,10 @@ export default function ReviewDocumentModal({ document, onClose, onReview }: Rev
           <p className="muted">
             {document.kind === 'company' ? 'Company document' : 'Personal document'} · {document.documentType}
             {document.documentSide ? ` (${document.documentSide})` : ''} · uploaded {formatDate(document.uploadedAt)}
-            {document.expiryDate ? ` · expires ${formatDate(document.expiryDate)}` : ''}
           </p>
+          {document.documentType === 'Driving License' && (
+            <p className="muted">Check on the photo that the license is still valid.</p>
+          )}
           <div className="review-file">
             <PrivateFile
               documentId={document.id}

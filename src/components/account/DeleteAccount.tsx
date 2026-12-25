@@ -1,0 +1,88 @@
+import { useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { ApiError, errorMessage } from '../../api/client'
+import { deleteAccount } from '../../api/userApi'
+import { useAuth } from '../../hooks/useAuth'
+import { useToast } from '../../hooks/useToast'
+import Button from '../common/Button'
+import Input from '../common/Input'
+import Modal from '../common/Modal'
+
+export default function DeleteAccount() {
+  const { logout } = useAuth()
+  const toast = useToast()
+  const navigate = useNavigate()
+  const [isOpen, setIsOpen] = useState(false)
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [deleting, setDeleting] = useState(false)
+
+  const close = () => {
+    setIsOpen(false)
+    setPassword('')
+    setError('')
+  }
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!password) {
+      setError('Enter your password.')
+      return
+    }
+
+    setDeleting(true)
+    try {
+      await deleteAccount(password)
+      logout()
+      navigate('/')
+      toast.show('Your account was deleted.')
+    } catch (err) {
+      const wrongPassword = err instanceof ApiError ? err.details?.currentPassword : undefined
+      setError(wrongPassword ?? errorMessage(err))
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  return (
+    <>
+      <section className="panel">
+        <h2 className="panel-title">Delete account</h2>
+        <p className="muted">
+          This removes your profile, documents and login for good. We only keep your past bookings and invoices, without your
+          name.
+        </p>
+        <div className="form-actions">
+          <Button variant="danger" onClick={() => setIsOpen(true)}>
+            Delete my account
+          </Button>
+        </div>
+      </section>
+
+      <Modal open={isOpen} title="Delete your account?" onClose={close}>
+        <form onSubmit={submit} className="stack" noValidate>
+          <p className="muted">You cannot undo this. Enter your password to confirm.</p>
+          <Input
+            label="Password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => {
+              setPassword(event.target.value)
+              setError('')
+            }}
+            error={error}
+          />
+          <div className="form-actions" style={{ marginTop: 0 }}>
+            <Button type="submit" variant="danger" loading={deleting}>
+              Delete forever
+            </Button>
+            <Button variant="secondary" onClick={close} disabled={deleting}>
+              Keep my account
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </>
+  )
+}

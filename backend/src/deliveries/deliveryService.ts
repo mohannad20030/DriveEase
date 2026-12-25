@@ -17,8 +17,8 @@ import {
 import type { ListDeliveriesQuery } from './deliveryValidation.js'
 
 const STATUSES_BY_PICKUP_TYPE: Record<PickupType, DeliveryStatus[]> = {
-  Office: ['Pending', 'Scheduled', 'Picked Up', 'Returned', 'Cancelled'],
-  Delivery: ['Pending', 'Scheduled', 'Out for Delivery', 'Delivered', 'Returned', 'Cancelled'],
+  Office: ['Pending', 'Scheduled', 'Cancelled'],
+  Delivery: ['Pending', 'Scheduled', 'Out for Delivery', 'Cancelled'],
 }
 
 export async function listDeliveries(query: ListDeliveriesQuery): Promise<Paginated<Delivery>> {
@@ -30,6 +30,10 @@ export async function listDeliveries(query: ListDeliveriesQuery): Promise<Pagina
 export function changeDelivery(deliveryId: number, changes: DeliveryChanges): Promise<Delivery> {
   return withTransaction(async (client) => {
     const delivery = await getLockedDelivery(client, deliveryId)
+
+    if (delivery.itemStatus !== 'Approved') {
+      throw new HttpError(409, 'This car was already handed over, so its pickup or delivery cannot change.')
+    }
 
     if (!STATUSES_BY_PICKUP_TYPE[delivery.pickupType].includes(changes.deliveryStatus)) {
       throw new HttpError(400, `"${changes.deliveryStatus}" cannot be used for ${describe(delivery.pickupType)}.`)

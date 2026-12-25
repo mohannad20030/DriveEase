@@ -3,6 +3,7 @@ import { withTransaction } from '../db/database.js'
 import { HttpError } from '../errors/httpError.js'
 import { notify } from '../notifications/notificationService.js'
 import { generateInvoice } from '../invoices/invoiceService.js'
+import { bookingIsPaid } from '../deliveries/deliveryRepository.js'
 import type { AuthUser } from '../types/auth.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
 import {
@@ -14,6 +15,8 @@ import {
   findUnavailableCars,
   isActiveMember,
   lockBooking,
+  markCarAsHandedOver,
+  markCarAsReturned,
   rememberWhoChangesTheStatus,
   saveReview,
   updateItemStatus,
@@ -84,12 +87,21 @@ export async function changeItemStatus(
     if (newStatus === 'Active' && currentStatus !== 'Approved') {
       throw new HttpError(409, 'Only an approved car can be handed over.')
     }
+    if (newStatus === 'Active' && !(await bookingIsPaid(client, idOfBooking))) {
+      throw new HttpError(409, 'The customer has to pay before the car can be handed over.')
+    }
     if (newStatus === 'Completed' && currentStatus !== 'Active') {
       throw new HttpError(409, 'Only a car that was handed over can be returned.')
     }
 
     await rememberWhoChangesTheStatus(client, adminId)
     await updateItemStatus(client, itemId, newStatus)
+    if (newStatus === 'Active') {
+      await markCarAsHandedOver(client, itemId)
+    } else {
+      await markCarAsReturned(client, itemId)
+    }
+
     const completedBookingUserId = await completeBookingWhenAllCarsAreBack(client, idOfBooking)
     if (completedBookingUserId !== null) {
       await notify(

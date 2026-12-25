@@ -1,3 +1,4 @@
+import { isVerifiedUser } from '../verification/verifiedUserSql.js'
 import type { PoolClient } from 'pg'
 import { pool } from '../db/database.js'
 
@@ -15,7 +16,7 @@ export interface CompanyMemberRow {
   membershipStatus: MembershipStatus
   isOwner: boolean
   docStatus: string | null
-  docExpiryDate: string | Date | null
+  isVerified: boolean
 }
 
 export async function findCompanyOwner(
@@ -126,8 +127,7 @@ export async function listCompanyMembersWithDocs(
      latest_doc AS (
        SELECT DISTINCT ON (ud.user_id)
          ud.user_id,
-         ud.verification_status AS doc_status,
-         ud.expiry_date AS doc_expiry_date
+         ud.verification_status AS doc_status
        FROM user_documents ud
        ORDER BY ud.user_id, ud.uploaded_at DESC, ud.id DESC
      )
@@ -137,7 +137,7 @@ export async function listCompanyMembersWithDocs(
             mu.membership_status AS "membershipStatus",
             mu.is_owner AS "isOwner",
             ld.doc_status AS "docStatus",
-            ld.doc_expiry_date AS "docExpiryDate"
+            ${isVerifiedUser('u.id')} AS "isVerified"
      FROM member_union mu
      JOIN users u ON u.id = mu.user_id
      LEFT JOIN user_credentials uc ON uc.user_id = u.id

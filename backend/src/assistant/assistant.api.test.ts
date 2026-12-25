@@ -71,7 +71,7 @@ describe('POST /api/assistant', () => {
     expect(body.model).toBe('openrouter/free')
     expect(body.messages[0].role).toBe('system')
     expect(body.messages[0].content).toContain(
-      '- id 5, Kia Rio 2024, Economy, $45 per day, $280 per week, 5 seats, Automatic, Petrol, Bluetooth',
+      '- [Kia Rio](/cars/5), 2024, Economy, $45 per day, $280 per week, 5 seats, Automatic, Petrol, Bluetooth',
     )
     expect(body.messages[1]).toEqual({ role: 'user', content: 'A cheap car please' })
   })
@@ -95,6 +95,24 @@ describe('POST /api/assistant', () => {
     aiAnswers('Try the [Kia Rio](https://driveease.com/cars/5) or the [Ferrari](/cars/99).')
 
     expect((await ask()).body.answer).toBe('Try the [Kia Rio](/cars/5) or the Ferrari.')
+  })
+
+  it.each([
+    { answer: 'Yes, we rent the Kousa (id 21) for $1 per day.', shown: 'Yes, we rent the Kousa for $1 per day.' },
+    { answer: 'Try the Kia Rio (car ID: 5).', shown: 'Try the Kia Rio.' },
+    { answer: 'Bring your ID card (ID or passport).', shown: 'Bring your ID card (ID or passport).' },
+  ])('never shows a car id: "$answer"', async ({ answer, shown }) => {
+    aiAnswers(answer)
+
+    expect((await ask()).body.answer).toBe(shown)
+  })
+
+  it('tells the AI not to turn questions about food into cars', async () => {
+    await ask([{ role: 'user', content: 'Do you sell kousa?' }])
+
+    const instructions = getSentRequest().body.messages[0].content
+    expect(instructions).toContain('Do not match a word to a car by its name alone.')
+    expect(instructions).not.toMatch(/\bid \d+/)
   })
 
   it.each([

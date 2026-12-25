@@ -867,6 +867,35 @@ a.stat-card:hover {
   cursor: pointer;
 }
 
+.admin-tasks {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.tabs button {
+  padding: 12px 18px;
+  border: 1px solid var(--border);
+  background: #ffffff08;
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tabs button.active {
+  border-color: var(--red);
+  color: #fff;
+}
+
 .segmented {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2050,6 +2079,12 @@ code {
 @media print {
   .assistant,
   .assistant-button {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-tasks {
     display: none;
   }
 }

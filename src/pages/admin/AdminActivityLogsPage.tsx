@@ -7,7 +7,7 @@ import SearchBar from '../../components/common/SearchBar'
 import Select from '../../components/common/Select'
 import Table from '../../components/common/Table'
 import { useDebounce } from '../../hooks/useDebounce'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { formatDateTime } from '../../utils/formatDate'
 
 function formatAction(action: string): string {
@@ -21,7 +21,7 @@ export default function AdminActivityLogsPage() {
   const [date, setDate] = useState('')
   const [page, setPage] = useState(1)
   const debounced = useDebounce(search)
-  const logs = useFetch(() => listActivityLogs({ search: debounced, entity, date, page, limit: 15 }), [debounced, entity, date, page])
+  const logs = useLiveFetch(() => listActivityLogs({ search: debounced, entity, date, page, limit: 15 }), [debounced, entity, date, page])
 
   return (
     <>

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError, errorMessage } from '../../api/client'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import Button from './Button'
 import ConfirmDialog from './ConfirmDialog'
@@ -27,7 +27,7 @@ interface LookupManagerProps<T extends Item> {
 /** Add / edit / delete screen for simple name + description lists (categories, features). */
 export default function LookupManager<T extends Item>({ noun, load, create, update, remove }: LookupManagerProps<T>) {
   const toast = useToast()
-  const items = useFetch(load)
+  const items = useLiveFetch(load)
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState<T | 'new' | null>(null)
   const [form, setForm] = useState({ name: '', description: '' })
