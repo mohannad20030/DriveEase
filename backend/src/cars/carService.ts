@@ -11,14 +11,12 @@ import {
   countExisting,
   deleteCarById,
   findCarById,
-  findCarPhotoById,
   findCarsByStatus,
   insertCar,
-  insertCarPhoto,
   updateCarById,
-  type CarPhoto,
   type CarRow,
 } from './carRepository.js'
+import { findCarPhotoById, insertCarPhoto, type CarPhoto } from './carPhotoRepository.js'
 import type { AdminListCarsQuery, CAR_SORTS, CarAvailabilityQuery, CarInput, ListCarsQuery } from './carValidation.js'
 
 export type CarSort = (typeof CAR_SORTS)[number]

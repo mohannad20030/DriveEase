@@ -11,18 +11,22 @@ import {
 } from './verificationPolicy.js'
 import {
   createCompanyDocument,
-  createUserDocument,
   findCompanyDocumentFile,
   findCompanyDocumentsByCompanyId,
   findCompanyOwnerUserId,
+  isCompanyManager,
+  lockAndUpdateCompanyDocumentStatus,
+} from './companyDocumentRepository.js'
+import {
+  createUserDocument,
   findUserDocumentFile,
   findUserDocumentsByUserId,
-  insertVerificationReview,
-  isCompanyManager,
-  listPendingDocuments,
-  lockAndUpdateCompanyDocumentStatus,
   lockAndUpdateUserDocumentStatus,
   type DocumentFile,
+} from './userDocumentRepository.js'
+import {
+  insertVerificationReview,
+  listPendingDocuments,
   type PendingDocumentQueueItem,
 } from './verificationRepository.js'
 import type {

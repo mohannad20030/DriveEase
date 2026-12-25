@@ -3,9 +3,10 @@ import {
   cancelBookingByCreator,
   expireDueBookings,
   findMyBookings,
-  insertBooking,
 } from './bookingRepository.js'
-import { findBookingById, type BookingDetails } from './bookingReviewRepository.js'
+import { findBookingById } from './bookingReviewRepository.js'
+import type { BookingDetails } from './bookingSql.js'
+import { insertBooking } from './createBookingRepository.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
 import type { CreateBookingInput, ListMyBookingsQuery } from './bookingValidation.js'
 

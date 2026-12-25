@@ -4,10 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../auth/authRepository.js', () => ({
   findAuthUserById: vi.fn(),
 }))
-vi.mock('../verification/verificationRepository.js', () => ({
-  findUserDocumentsByUserId: vi.fn(),
-  findCompanyDocumentsByCompanyId: vi.fn(),
-}))
+vi.mock('../verification/userDocumentRepository.js', () => ({ findUserDocumentsByUserId: vi.fn() }))
+vi.mock('../verification/companyDocumentRepository.js', () => ({ findCompanyDocumentsByCompanyId: vi.fn() }))
 vi.mock('./customerRepository.js', () => ({
   findCustomers: vi.fn(),
   findCustomerById: vi.fn(),
@@ -18,12 +16,12 @@ vi.mock('./customerRepository.js', () => ({
 import { app } from '../app.js'
 import { findAuthUserById } from '../auth/authRepository.js'
 import { findTestUser, loginTokenFor, makeUser, TEST_ADMIN, TEST_CUSTOMER, TEST_JWT_SECRET } from '../auth/testUtils.js'
-import * as verificationRepository from '../verification/verificationRepository.js'
+import { findCompanyDocumentsByCompanyId } from '../verification/companyDocumentRepository.js'
+import { findUserDocumentsByUserId } from '../verification/userDocumentRepository.js'
 import * as customerRepository from './customerRepository.js'
 
 process.env.JWT_SECRET = TEST_JWT_SECRET
 const customers = vi.mocked(customerRepository)
-const documents = vi.mocked(verificationRepository)
 
 const sara = makeUser({ id: 7, fullName: 'Sara Haddad' })
 
@@ -40,8 +38,8 @@ beforeEach(() => {
   vi.mocked(findAuthUserById).mockImplementation(findTestUser)
   customers.findCustomerById.mockResolvedValue(sara)
   customers.findBookingsOfCustomer.mockResolvedValue([])
-  documents.findUserDocumentsByUserId.mockResolvedValue([])
-  documents.findCompanyDocumentsByCompanyId.mockResolvedValue([])
+  vi.mocked(findUserDocumentsByUserId).mockResolvedValue([])
+  vi.mocked(findCompanyDocumentsByCompanyId).mockResolvedValue([])
 })
 
 describe('only admins can manage customers', () => {
@@ -83,7 +81,7 @@ describe('GET /api/users/:id', () => {
 
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ ...sara, documents: [], companyDocuments: [], bookings: [] })
-    expect(documents.findCompanyDocumentsByCompanyId).not.toHaveBeenCalled()
+    expect(vi.mocked(findCompanyDocumentsByCompanyId)).not.toHaveBeenCalled()
   })
 
   it("also returns the company's documents for a company manager", async () => {
@@ -91,7 +89,7 @@ describe('GET /api/users/:id', () => {
 
     await asAdmin().get('/api/users/7')
 
-    expect(documents.findCompanyDocumentsByCompanyId).toHaveBeenCalledWith(3)
+    expect(vi.mocked(findCompanyDocumentsByCompanyId)).toHaveBeenCalledWith(3)
   })
 
   it('answers 404 for a customer that does not exist, and 400 for a wrong id', async () => {

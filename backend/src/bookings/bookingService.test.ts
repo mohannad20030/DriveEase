@@ -9,11 +9,11 @@ const { mockInsertBooking, mockFindMyBookings, mockCancelBookingByCreator, mockF
 }))
 
 vi.mock('./bookingRepository.js', () => ({
-  insertBooking: mockInsertBooking,
   findMyBookings: mockFindMyBookings,
   cancelBookingByCreator: mockCancelBookingByCreator,
 }))
 
+vi.mock('./createBookingRepository.js', () => ({ insertBooking: mockInsertBooking }))
 vi.mock('./bookingReviewRepository.js', () => ({ findBookingById: mockFindBookingById }))
 
 import { cancelBooking, createBooking, listMyBookings } from './bookingService.js'

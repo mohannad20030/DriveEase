@@ -20,8 +20,8 @@ import {
   rememberWhoChangesTheStatus,
   saveReview,
   updateItemStatus,
-  type BookingDetails,
 } from './bookingReviewRepository.js'
+import type { BookingDetails } from './bookingSql.js'
 import type { ListBookingsQuery, NewItemStatus, ReviewBookingInput } from './bookingReviewValidation.js'
 
 const CAR_IS_TAKEN_ERROR = '23P01'

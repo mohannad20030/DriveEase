@@ -28,17 +28,21 @@ vi.mock('./carRepository.js', () => ({
   updateCarById: vi.fn(),
   carHasBookings: vi.fn(),
   deleteCarById: vi.fn(),
+}))
+vi.mock('./carPhotoRepository.js', () => ({
   insertCarPhoto: vi.fn(),
   findCarPhotoById: vi.fn(),
 }))
 
 import { app } from '../app.js'
 import * as repository from './carRepository.js'
+import * as carPhotoRepository from './carPhotoRepository.js'
 import type { CarRow } from './carRepository.js'
 import * as authRepository from '../auth/authRepository.js'
 import { findTestUser, loginTokenFor, TEST_ADMIN, TEST_CUSTOMER, TEST_JWT_SECRET } from '../auth/testUtils.js'
 
 const repo = vi.mocked(repository)
+const photoRepo = vi.mocked(carPhotoRepository)
 process.env.JWT_SECRET = TEST_JWT_SECRET
 const authRepo = vi.mocked(authRepository)
 const asAdmin = () => request.agent(app).set('Authorization', `Bearer ${loginTokenFor(TEST_ADMIN)}`)
@@ -139,7 +143,7 @@ describe('admin lock on /api/cars', () => {
     expect(repo.insertCar).not.toHaveBeenCalled()
     expect(repo.updateCarById).not.toHaveBeenCalled()
     expect(repo.deleteCarById).not.toHaveBeenCalled()
-    expect(repo.insertCarPhoto).not.toHaveBeenCalled()
+    expect(photoRepo.insertCarPhoto).not.toHaveBeenCalled()
   })
 
   it('shows customers only Active cars, whatever status they ask for', async () => {
@@ -462,17 +466,17 @@ describe('POST /api/cars/images (admin)', () => {
     ['JPG', JPG, 'image/jpeg'],
     ['WEBP', WEBP, 'image/webp'],
   ])('accepts a %s photo, saves it in the database and returns its address', async (_name, bytes, mimeType) => {
-    repo.insertCarPhoto.mockResolvedValue(PHOTO_ID)
+    photoRepo.insertCarPhoto.mockResolvedValue(PHOTO_ID)
 
     const res = await asAdmin().post('/api/cars/images').attach('image', bytes, { filename: 'my photo', contentType: mimeType })
 
     expect(res.status).toBe(201)
     expect(res.body).toEqual({ imageUrl: PHOTO_URL })
-    expect(repo.insertCarPhoto).toHaveBeenCalledWith({ image: bytes, mimeType })
+    expect(photoRepo.insertCarPhoto).toHaveBeenCalledWith({ image: bytes, mimeType })
   })
 
   it('sends an uploaded photo to visitors', async () => {
-    repo.findCarPhotoById.mockResolvedValue({ image: PNG, mimeType: 'image/png' })
+    photoRepo.findCarPhotoById.mockResolvedValue({ image: PNG, mimeType: 'image/png' })
 
     const res = await request(app).get(PHOTO_URL)
 
@@ -491,7 +495,7 @@ describe('POST /api/cars/images (admin)', () => {
 
     expect(res.status).toBe(400)
     expect(res.body.details).toEqual({ image: message })
-    expect(repo.insertCarPhoto).not.toHaveBeenCalled()
+    expect(photoRepo.insertCarPhoto).not.toHaveBeenCalled()
   })
 
   it('asks for a photo when none is sent', async () => {
@@ -511,7 +515,7 @@ describe('POST /api/cars/images (admin)', () => {
   })
 
   it('answers 404 for a photo that does not exist, and 400 for a wrong id', async () => {
-    repo.findCarPhotoById.mockResolvedValue(null)
+    photoRepo.findCarPhotoById.mockResolvedValue(null)
 
     expect((await request(app).get(PHOTO_URL)).status).toBe(404)
     expect((await request(app).get('/api/cars/photos/nope')).status).toBe(400)
