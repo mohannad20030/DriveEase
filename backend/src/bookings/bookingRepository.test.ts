@@ -57,8 +57,8 @@ const car = {
 
 const baseItem = {
   carId: 1,
-  startDate: '2026-12-24T10:00:00.000Z',
-  endDate: '2026-12-25T10:00:00.000Z',
+  startDate: '2090-12-24T10:00:00.000Z',
+  endDate: '2090-12-25T10:00:00.000Z',
   driverUserIds: [5],
 }
 
@@ -304,8 +304,8 @@ describe('bookingRepository', () => {
     const secondItem = {
       ...baseItem,
       carId: 2,
-      startDate: '2026-12-26T10:00:00.000Z',
-      endDate: '2026-12-28T10:00:00.000Z',
+      startDate: '2090-12-26T10:00:00.000Z',
+      endDate: '2090-12-28T10:00:00.000Z',
       pickupType: 'Delivery' as const,
       deliveryAddress: 'Beirut, Lebanon',
     }
@@ -323,7 +323,7 @@ describe('bookingRepository', () => {
       String(sql).includes('INSERT INTO booking_items'),
     )
 
-    expect(bookingCall?.[1]).toEqual([5, null, 175])
+    expect(bookingCall?.[1]).toEqual([5, null, 175, 24])
     expect(itemCalls.map(([, values]) => values?.[5])).toEqual([50, 125])
     const availabilityCalls = mockQuery.mock.calls.filter(([sql]) =>
       String(sql).includes('AS is_available'),
@@ -338,8 +338,8 @@ describe('bookingRepository', () => {
     const secondItem = {
       ...baseItem,
       carId: 2,
-      startDate: '2026-12-26T10:00:00.000Z',
-      endDate: '2026-12-28T10:00:00.000Z',
+      startDate: '2090-12-26T10:00:00.000Z',
+      endDate: '2090-12-28T10:00:00.000Z',
       pickupType: 'Office' as const,
     }
     mockUnavailableCarId.value = secondItem.carId
@@ -367,7 +367,7 @@ describe('bookingRepository', () => {
       return { rows: [{ id: 100, bookingStatus: 'Pending', totalAmount: 75, createdAt: new Date(), items: [] }] }
     })
 
-    const result = await findMyBookings(5, 10, 0)
+    const result = await findMyBookings(5, 'Pending', 10, 0)
 
     expect(result.total).toBe(2)
     expect(mockPoolQuery).toHaveBeenCalledTimes(2)
@@ -378,8 +378,8 @@ describe('bookingRepository', () => {
     }
     expect(String(mockPoolQuery.mock.calls[1][0])).toContain('json_agg')
     expect(String(mockPoolQuery.mock.calls[1][0])).toContain('ORDER BY bookings.created_at DESC, bookings.id DESC')
-    expect(mockPoolQuery.mock.calls[0][1]).toEqual([5])
-    expect(mockPoolQuery.mock.calls[1][1]).toEqual([5, 10, 0])
+    expect(mockPoolQuery.mock.calls[0][1]).toEqual([5, 'Pending'])
+    expect(mockPoolQuery.mock.calls[1][1]).toEqual([5, 'Pending', 10, 0])
   })
 
   it('locks the creator-owned pending booking and atomically cancels it and its pending items', async () => {

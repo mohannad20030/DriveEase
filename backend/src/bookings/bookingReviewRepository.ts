@@ -120,7 +120,7 @@ const HAS_PENDING_PAYMENT = `EXISTS (
   SELECT 1 FROM payments WHERE payments.booking_id = bookings.id AND payment_status = 'Pending'
 )`
 
-const SELECT_BOOKINGS = `
+export const SELECT_BOOKINGS = `
   SELECT
     bookings.id,
     bookings.user_id AS "userId",
@@ -140,7 +140,7 @@ const SELECT_BOOKINGS = `
     ${ITEMS} AS items
 `
 
-const FROM_BOOKINGS = `
+export const FROM_BOOKINGS = `
   FROM bookings
   JOIN users ON users.id = bookings.user_id
   LEFT JOIN user_credentials ON user_credentials.user_id = users.id

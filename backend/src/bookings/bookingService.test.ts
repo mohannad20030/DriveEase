@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CreateBookingInput } from './bookingValidation.js'
 
-const { mockInsertBooking, mockFindMyBookings, mockCancelBookingByCreator } = vi.hoisted(() => ({
+const { mockInsertBooking, mockFindMyBookings, mockCancelBookingByCreator, mockFindBookingById } = vi.hoisted(() => ({
   mockInsertBooking: vi.fn(),
   mockFindMyBookings: vi.fn(),
   mockCancelBookingByCreator: vi.fn(),
+  mockFindBookingById: vi.fn(),
 }))
 
 vi.mock('./bookingRepository.js', () => ({
@@ -12,6 +13,8 @@ vi.mock('./bookingRepository.js', () => ({
   findMyBookings: mockFindMyBookings,
   cancelBookingByCreator: mockCancelBookingByCreator,
 }))
+
+vi.mock('./bookingReviewRepository.js', () => ({ findBookingById: mockFindBookingById }))
 
 import { cancelBooking, createBooking, listMyBookings } from './bookingService.js'
 
@@ -73,11 +76,13 @@ describe('bookingService', () => {
       total: 11,
       totalPages: 2,
     })
-    expect(mockFindMyBookings).toHaveBeenCalledWith(5, 10, 10)
+    expect(mockFindMyBookings).toHaveBeenCalledWith(5, null, 10, 10)
   })
 
-  it('passes through a successful pending booking cancellation', async () => {
-    await expect(cancelBooking(5, 100)).resolves.toBeUndefined()
+  it('returns the booking after cancelling it', async () => {
+    mockFindBookingById.mockResolvedValue({ id: 100, bookingStatus: 'Cancelled' })
+
+    await expect(cancelBooking(5, 100)).resolves.toEqual({ id: 100, bookingStatus: 'Cancelled' })
     expect(mockCancelBookingByCreator).toHaveBeenCalledWith(5, 100)
   })
 

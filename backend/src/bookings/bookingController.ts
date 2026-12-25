@@ -31,6 +31,6 @@ export const cancelMyBooking: RequestHandler = async (req, res) => {
   }
 
   const { id } = validate(bookingIdParamsSchema, req.params)
-  await cancelBooking(req.user.id, id)
-  return res.status(204).end()
+  const booking = await cancelBooking(req.user.id, id)
+  return res.json(booking)
 }

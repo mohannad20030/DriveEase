@@ -1,7 +1,9 @@
 import { z } from 'zod'
 import { paginationQuery } from '../utils/pagination.js'
+import { BOOKING_STATUSES } from './bookingReviewValidation.js'
 
 const POSTGRES_MAX_INT = 2_147_483_647
+const FIVE_MINUTES = 5 * 60 * 1000
 
 const positiveId = (label: string) =>
   z.number({ error: `${label} must be a whole number of 1 or more.` })
@@ -22,6 +24,10 @@ const bookingItemSchema = z
       .array(positiveId('Driver id'))
       .min(1, 'Assign at least one driver.')
       .max(20, 'A booking item can have at most 20 drivers.'),
+  })
+  .refine((item) => new Date(item.startDate).getTime() >= Date.now() - FIVE_MINUTES, {
+    message: 'The start date cannot be in the past.',
+    path: ['startDate'],
   })
   .refine((item) => new Date(item.endDate) > new Date(item.startDate), {
     message: 'End date must be later than start date.',
@@ -57,6 +63,8 @@ export const bookingIdParamsSchema = z.object({
     .max(POSTGRES_MAX_INT, 'Booking id is too large.'),
 })
 
-export const listMyBookingsQuerySchema = paginationQuery(10)
+export const listMyBookingsQuerySchema = paginationQuery(10).extend({
+  status: z.enum(BOOKING_STATUSES, { error: `Status must be one of: ${BOOKING_STATUSES.join(', ')}.` }).optional(),
+})
 
 export type ListMyBookingsQuery = z.infer<typeof listMyBookingsQuerySchema>

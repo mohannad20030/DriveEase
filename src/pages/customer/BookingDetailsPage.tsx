@@ -44,7 +44,7 @@ export default function BookingDetailsPage() {
   if (booking.error || !booking.data) return <ErrorMessage title="Booking not found" message={booking.error ?? ''} onRetry={booking.reload} />
 
   const b = booking.data
-  const canCancel = (b.bookingStatus === 'Pending' || b.bookingStatus === 'Approved') && !b.items.some((i) => i.itemStatus === 'Active')
+  const canCancel = b.bookingStatus === 'Pending'
   const canPay = b.bookingStatus === 'Approved' && !b.isPaid && !b.hasPendingPayment
 
   const cancel = async () => {

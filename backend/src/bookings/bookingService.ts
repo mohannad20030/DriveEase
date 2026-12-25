@@ -4,8 +4,8 @@ import {
   expireDueBookings,
   findMyBookings,
   insertBooking,
-  type BookingSummary,
 } from './bookingRepository.js'
+import { findBookingById, type BookingDetails } from './bookingReviewRepository.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
 import type { CreateBookingInput, ListMyBookingsQuery } from './bookingValidation.js'
 
@@ -38,13 +38,13 @@ export async function createBooking(
 export async function listMyBookings(
   userId: number,
   query: ListMyBookingsQuery,
-): Promise<Paginated<BookingSummary>> {
-  const { page, limit } = query
-  const { rows, total } = await findMyBookings(userId, limit, toOffset(page, limit))
+): Promise<Paginated<BookingDetails>> {
+  const { page, limit, status } = query
+  const { rows, total } = await findMyBookings(userId, status ?? null, limit, toOffset(page, limit))
   return toPaginated(rows, total, page, limit)
 }
 
-export async function cancelBooking(userId: number, bookingId: number): Promise<void> {
+export async function cancelBooking(userId: number, bookingId: number): Promise<BookingDetails> {
   const result = await cancelBookingByCreator(userId, bookingId)
   if (result === 'not-found') {
     throw new HttpError(404, 'Booking not found.')
@@ -52,6 +52,12 @@ export async function cancelBooking(userId: number, bookingId: number): Promise<
   if (result === 'not-pending') {
     throw new HttpError(409, 'Only Pending bookings can be cancelled.')
   }
+
+  const booking = await findBookingById(bookingId)
+  if (!booking) {
+    throw new HttpError(404, 'Booking not found.')
+  }
+  return booking
 }
 
 export async function expireOverdueBookings(): Promise<{ bookingsExpired: number; itemsExpired: number }> {
