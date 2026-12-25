@@ -2,7 +2,7 @@ import { apiRequest } from './client'
 import type { Notification } from '../types/notification'
 
 export function getNotifications(): Promise<Notification[]> {
-  return apiRequest('/notifications')
+  return apiRequest('/notifications/me')
 }
 
 export function getUnreadCount(): Promise<number> {
