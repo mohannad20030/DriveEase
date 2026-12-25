@@ -39,7 +39,12 @@ Without the email and AI values, everything works except the reset password emai
 
 You only need this for an empty database. The team database is ready.
 
-1. Run `src/db/schema.sql` in the database. It creates all the tables.
+1. Create all the tables:
+
+   ```
+   npm run migrate
+   ```
+
 2. Add `ADMIN_PASSWORD=your-password` (8 characters or more) to `.env`, then create the admin and the example cars:
 
    ```
@@ -51,9 +56,12 @@ You only need this for an empty database. The team database is ready.
 
 ## Change the database
 
-1. Add a new file to `src/db/migrations` with the next number, for example `013_add_car_color.sql`.
+1. Add a new file to `src/db/migrations` with the next number, for example `013_add_car_color.sql`. Do not write `BEGIN` or `COMMIT` in it.
 2. Make the same change in `src/db/schema.sql`.
-3. After the team agrees, run the new file once in the team database.
+
+The new file runs by itself on the next deploy. Each file runs only once, and the table `schema_migrations` remembers which ones are finished. If one fails, nothing changes and the old version of the API keeps running.
+
+To run it yourself, use `npm run migrate`. Your `.env` decides which database changes, so be careful with the team database.
 
 ## Commands
 
@@ -63,6 +71,8 @@ You only need this for an empty database. The team database is ready.
 | `npm test` | Runs the tests that need no database |
 | `npm run build` | Checks the types and creates the `dist` folder |
 | `npm start` | Starts the built API |
+| `npm run migrate` | Runs the new migration files |
+| `npm run start:production` | Runs the new migrations, then starts the built API |
 
 ### Tests with a real database
 
@@ -99,3 +109,18 @@ The shared code is in these folders:
 2. The admin approves or rejects it.
 3. The customer pays.
 4. The admin hands over the car, and later marks it as returned.
+
+## Deploy the API
+
+Use these settings on the hosting service, for example [Render](https://render.com):
+
+| Setting | Value |
+| --- | --- |
+| Root directory | `backend` |
+| Build command | `npm ci --include=dev && npm run build` |
+| Start command | `npm run start:production` |
+| Health check path | `/health` |
+
+Add the values of your `.env` as environment variables, with `NODE_ENV=production`. For `CORS_ORIGIN` and `FRONTEND_URL`, use the address of the website, without `/` at the end.
+
+Then open `/health` on the new address. It answers `{"status":"ok"}` when the API and the database work.

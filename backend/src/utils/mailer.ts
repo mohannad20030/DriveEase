@@ -1,6 +1,9 @@
 import nodemailer from "nodemailer";
 
+const TEN_SECONDS = 10_000;
+
 const transporter = nodemailer.createTransport({
+  connectionTimeout: TEN_SECONDS,
   host: process.env.SMTP_HOST,
   port: Number(process.env.SMTP_PORT || 587),
   secure: process.env.SMTP_SECURE === "true",
