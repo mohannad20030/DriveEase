@@ -397,7 +397,8 @@ CREATE INDEX IF NOT EXISTS idx_booking_drivers_driver_user_id ON booking_drivers
 CREATE INDEX IF NOT EXISTS idx_maintenance_car_id ON maintenance (car_id);
 CREATE INDEX IF NOT EXISTS idx_payments_booking_id ON payments (booking_id);
 CREATE INDEX IF NOT EXISTS idx_invoices_booking_id ON invoices (booking_id);
-CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications (user_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_user_id_is_read
+  ON notifications (user_id, is_read);
 CREATE INDEX IF NOT EXISTS idx_verification_reviews_document_id ON verification_reviews (document_id);
 CREATE INDEX IF NOT EXISTS idx_verification_reviews_company_document_id ON verification_reviews (company_document_id);
 CREATE INDEX IF NOT EXISTS idx_verification_reviews_admin_id ON verification_reviews (admin_id);
