@@ -20,6 +20,7 @@ import { errorHandler } from './middleware/errorHandler.js'
 import { bookingRoutes } from './bookings/bookingRoutes.js'
 import verificationRoutes, { companyDocumentRoutes } from './verification/verificationRoutes.js'
 import memberRoutes from './companies/memberRoutes.js'
+import { notificationRoutes } from './notifications/notificationRoutes.js'
 
 const corsOrigin = process.env.CORS_ORIGIN ?? 'http://localhost:5173'
 
@@ -59,6 +60,7 @@ app.use('/api/invoices', invoiceRoutes)
 app.use('/api/payments', paymentRoutes)
 app.use('/api/reports', reportRoutes)
 app.use('/api/activity-logs', activityLogRoutes)
+app.use('/api/notifications', notificationRoutes)
 app.use('/api/assistant', assistantRoutes)
 
 app.use((_req, res) => {

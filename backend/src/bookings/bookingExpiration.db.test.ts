@@ -69,6 +69,7 @@ describe.skipIf(!testDatabaseUrl)('booking expiration releases vehicle holds', (
     }
 
     if (userId !== null) {
+      await pool.query('DELETE FROM notifications WHERE user_id = $1', [userId])
       await pool.query('DELETE FROM user_documents WHERE user_id = $1', [userId])
       await pool.query('DELETE FROM customer_profiles WHERE user_id = $1', [userId])
     }

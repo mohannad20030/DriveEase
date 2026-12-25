@@ -209,11 +209,12 @@ export async function isActiveMember(companyId: number, userId: number): Promise
 export async function lockBooking(
   client: PoolClient,
   bookingId: number,
-): Promise<{ bookingStatus: BookingStatus; holdIsOver: boolean } | null> {
-  const result = await client.query<{ bookingStatus: BookingStatus; holdIsOver: boolean }>(
+): Promise<{ bookingStatus: BookingStatus; holdIsOver: boolean; userId: number } | null> {
+  const result = await client.query<{ bookingStatus: BookingStatus; holdIsOver: boolean; userId: number }>(
     `SELECT
        booking_status AS "bookingStatus",
-       COALESCE(hold_expires_at <= NOW(), false) AS "holdIsOver"
+       COALESCE(hold_expires_at <= NOW(), false) AS "holdIsOver",
+       user_id AS "userId"
      FROM bookings
      WHERE id = $1
      FOR UPDATE`,
@@ -301,14 +302,20 @@ export async function updateItemStatus(client: PoolClient, itemId: number, newSt
   await client.query('UPDATE booking_items SET item_status = $2 WHERE id = $1', [itemId, newStatus])
 }
 
-export async function completeBookingWhenAllCarsAreBack(client: PoolClient, bookingId: number): Promise<void> {
-  await client.query(
+export async function completeBookingWhenAllCarsAreBack(
+  client: PoolClient,
+  bookingId: number,
+): Promise<number | null> {
+  const result = await client.query<{ userId: number }>(
     `UPDATE bookings SET booking_status = 'Completed'
      WHERE id = $1
+       AND booking_status <> 'Completed'
        AND NOT EXISTS (
          SELECT 1 FROM booking_items
          WHERE booking_id = $1 AND item_status IN ('Pending', 'Approved', 'Active')
-       )`,
+       )
+     RETURNING user_id AS "userId"`,
     [bookingId],
   )
+  return result.rows[0]?.userId ?? null
 }

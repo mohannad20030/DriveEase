@@ -2,6 +2,7 @@ import { pool, withTransaction } from "../db/database.js";
 import type { AccountStatus, AuthUser, CustomerType, PublicUser } from "../types/auth.js";
 import { saveCredentials, updatePasswordHash } from "./credentialsRepository.js";
 import { PUBLIC_USER_COLUMNS, PUBLIC_USER_TABLES } from "./publicUserSql.js";
+import { notify } from "../notifications/notificationService.js";
 
 export interface CreateCustomerParams {
   fullName: string;
@@ -100,6 +101,13 @@ export async function createCustomerWithProfile(params: CreateCustomerParams): P
       `INSERT INTO activity_logs (user_id, action, entity, entity_id)
        VALUES ($1, 'Registered', 'users', $1)`,
       [newUser.id]
+    );
+
+    await notify(
+      newUser.id,
+      "Welcome to DriveEase",
+      "Your customer account has been created.",
+      client,
     );
 
     return {

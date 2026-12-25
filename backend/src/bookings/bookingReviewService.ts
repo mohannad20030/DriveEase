@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg'
 import { withTransaction } from '../db/database.js'
 import { HttpError } from '../errors/httpError.js'
+import { notify } from '../notifications/notificationService.js'
 import { generateInvoice } from '../invoices/invoiceService.js'
 import type { AuthUser } from '../types/auth.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
@@ -42,7 +43,7 @@ export async function reviewBooking(
   { decision, notes }: ReviewBookingInput,
 ): Promise<BookingDetails> {
   await changeBooking(async (client) => {
-    await checkBookingCanBeReviewed(client, bookingId)
+    const booking = await checkBookingCanBeReviewed(client, bookingId)
 
     if (decision === 'Approved') {
       await checkCarsAreAvailable(client, bookingId)
@@ -50,6 +51,13 @@ export async function reviewBooking(
 
     await rememberWhoChangesTheStatus(client, adminId)
     await saveReview(client, bookingId, adminId, decision, notes)
+
+    await notify(
+      booking.userId,
+      decision === 'Approved' ? 'Booking approved' : 'Booking rejected',
+      `Your booking #${bookingId} has been ${decision.toLowerCase()}.`,
+      client,
+    )
 
     if (decision === 'Approved') {
       await generateInvoice(client, bookingId)
@@ -82,7 +90,15 @@ export async function changeItemStatus(
 
     await rememberWhoChangesTheStatus(client, adminId)
     await updateItemStatus(client, itemId, newStatus)
-    await completeBookingWhenAllCarsAreBack(client, idOfBooking)
+    const completedBookingUserId = await completeBookingWhenAllCarsAreBack(client, idOfBooking)
+    if (completedBookingUserId !== null) {
+      await notify(
+        completedBookingUserId,
+        'Booking completed',
+        `Your booking #${idOfBooking} has been completed.`,
+        client,
+      )
+    }
     return idOfBooking
   })
 
@@ -103,7 +119,10 @@ async function canSeeBooking(booking: BookingDetails, user: AuthUser): Promise<b
   return isActiveMember(booking.companyId, user.id)
 }
 
-async function checkBookingCanBeReviewed(client: PoolClient, bookingId: number): Promise<void> {
+async function checkBookingCanBeReviewed(
+  client: PoolClient,
+  bookingId: number,
+): Promise<{ userId: number }> {
   const booking = await lockBooking(client, bookingId)
 
   if (!booking) {
@@ -115,6 +134,7 @@ async function checkBookingCanBeReviewed(client: PoolClient, bookingId: number):
   if (booking.holdIsOver) {
     throw new HttpError(409, 'This request has expired, so it cannot be reviewed.')
   }
+  return { userId: booking.userId }
 }
 
 async function checkCarsAreAvailable(client: PoolClient, bookingId: number): Promise<void> {

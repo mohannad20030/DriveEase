@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import type { PoolClient } from 'pg'
 import { withTransaction } from '../db/database.js'
 import { HttpError } from '../errors/httpError.js'
+import { notify } from '../notifications/notificationService.js'
 import { lockBookingStatus } from '../invoices/invoiceRepository.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
 import {
@@ -59,6 +60,13 @@ export function payBooking(userId: number, { bookingId, paymentMethod }: CreateP
     if (isPaidNow) {
       await changeInvoiceOfBooking(client, bookingId, 'Unpaid', 'Paid')
     }
+
+    await notify(
+      userId,
+      'Payment recorded',
+      `Your payment for booking #${bookingId} was recorded with status ${payment.paymentStatus}.`,
+      client,
+    )
     return payment
   })
 }

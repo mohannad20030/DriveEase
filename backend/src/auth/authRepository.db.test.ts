@@ -237,6 +237,7 @@ describe.skipIf(!testDatabaseUrl)("auth SQL against a real database", () => {
   it("deleting a user also deletes their credentials", async () => {
     const { id } = await repo.createCustomerWithProfile(individual());
     await pool.query("DELETE FROM activity_logs");
+    await pool.query("DELETE FROM notifications WHERE user_id = $1", [id]);
     await pool.query("DELETE FROM customer_profiles WHERE user_id = $1", [id]);
 
     await pool.query("DELETE FROM users WHERE id = $1", [id]);

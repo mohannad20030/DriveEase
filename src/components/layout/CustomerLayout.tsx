@@ -49,7 +49,7 @@ export default function CustomerLayout() {
   return (
     <>
       <ScrollToTop />
-      <Navbar />
+      <Navbar unreadNotificationCount={unread.data} />
       <div className="dash">
         <Sidebar
           user={user}
