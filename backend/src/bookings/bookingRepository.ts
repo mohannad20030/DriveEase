@@ -3,6 +3,12 @@ import type { PoolClient } from 'pg'
 import { pool, withTransaction } from '../db/database.js'
 import type { CreateBookingInput } from './bookingValidation.js'
 import { HttpError } from '../errors/httpError.js'
+import {
+  FROM_BOOKINGS,
+  SELECT_BOOKINGS,
+  type BookingDetails,
+  type BookingStatus,
+} from './bookingReviewRepository.js'
 import { notify } from '../notifications/notificationService.js'
 import {
   isCompanyVerifiedForBooking,
@@ -12,7 +18,22 @@ import {
 
 const OFFICE_ADDRESS = 'DriveEase HQ, Beirut'
 const DELIVERY_FEE = 25
+const HOLD_HOURS = 24
 const DAY_MS = 24 * 60 * 60 * 1000
+
+const IS_MY_BOOKING = `
+  WHERE (
+      bookings.user_id = $1
+      OR EXISTS (
+        SELECT 1
+        FROM company_members
+        WHERE company_members.company_id = bookings.company_id
+          AND company_members.user_id = $1
+          AND company_members.membership_status = 'Active'
+      )
+    )
+    AND ($2::text IS NULL OR bookings.booking_status = $2)
+`
 
 interface CarPriceRow {
   id: number
@@ -24,25 +45,6 @@ interface CarPriceRow {
 interface CustomerProfileRow {
   customer_type: 'Individual' | 'Company'
   company_id: number | null
-}
-
-export interface BookingItemSummary {
-  id: number
-  carId: number
-  car: string
-  startDate: string
-  endDate: string
-  itemStatus: string
-  dailyPrice: number
-  itemTotal: number | null
-}
-
-export interface BookingSummary {
-  id: number
-  bookingStatus: string
-  totalAmount: number | null
-  createdAt: Date | null
-  items: BookingItemSummary[]
 }
 
 export async function expireDueBookings(): Promise<{ bookingsExpired: number; itemsExpired: number }> {
@@ -103,54 +105,20 @@ export async function expireDueBookings(): Promise<{ bookingsExpired: number; it
 
 export async function findMyBookings(
   userId: number,
+  status: BookingStatus | null,
   limit: number,
   offset: number,
-): Promise<{ rows: BookingSummary[]; total: number }> {
-  const scope = `
-    WHERE bookings.user_id = $1
-       OR EXISTS (
-         SELECT 1
-         FROM company_members
-         WHERE company_members.company_id = bookings.company_id
-           AND company_members.user_id = $1
-           AND company_members.membership_status = 'Active'
-       )
-  `
-
+): Promise<{ rows: BookingDetails[]; total: number }> {
   const countResult = await pool.query<{ total: number }>(
-    `SELECT COUNT(*)::int AS total FROM bookings ${scope}`,
-    [userId],
+    `SELECT COUNT(*)::int AS total FROM bookings ${IS_MY_BOOKING}`,
+    [userId, status],
   )
 
-  const pageResult = await pool.query<BookingSummary>(
-    `SELECT
-       bookings.id,
-       bookings.booking_status AS "bookingStatus",
-       bookings.total_amount::float AS "totalAmount",
-       bookings.created_at AS "createdAt",
-       COALESCE(
-         json_agg(
-           json_build_object(
-             'id', booking_items.id,
-             'carId', booking_items.car_id,
-             'car', cars.brand || ' ' || cars.model,
-             'startDate', booking_items.start_date,
-             'endDate', booking_items.end_date,
-             'itemStatus', booking_items.item_status,
-             'dailyPrice', booking_items.daily_price_snapshot::float,
-             'itemTotal', booking_items.item_total::float
-           ) ORDER BY booking_items.id
-         ) FILTER (WHERE booking_items.id IS NOT NULL),
-         '[]'::json
-       ) AS items
-     FROM bookings
-     LEFT JOIN booking_items ON booking_items.booking_id = bookings.id
-     LEFT JOIN cars ON cars.id = booking_items.car_id
-     ${scope}
-     GROUP BY bookings.id
+  const pageResult = await pool.query<BookingDetails>(
+    `${SELECT_BOOKINGS} ${FROM_BOOKINGS} ${IS_MY_BOOKING}
      ORDER BY bookings.created_at DESC, bookings.id DESC
-     LIMIT $2 OFFSET $3`,
-    [userId, limit, offset],
+     LIMIT $3 OFFSET $4`,
+    [userId, status, limit, offset],
   )
 
   return { rows: pageResult.rows, total: countResult.rows[0].total }
@@ -388,10 +356,10 @@ export async function insertBooking(
     }, 0)
 
     const bookingResult = await client.query<{ id: number }>(
-      `INSERT INTO bookings (user_id, company_id, total_amount)
-       VALUES ($1, $2, $3)
+      `INSERT INTO bookings (user_id, company_id, total_amount, hold_expires_at)
+       VALUES ($1, $2, $3, NOW() + make_interval(hours => $4))
        RETURNING id`,
-      [userId, companyId, Math.round(totalAmount * 100) / 100],
+      [userId, companyId, Math.round(totalAmount * 100) / 100, HOLD_HOURS],
     )
 
     const bookingId = bookingResult.rows[0].id

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { paginationQuery } from '../utils/pagination.js'
 
-const BOOKING_STATUSES = ['Pending', 'Approved', 'Rejected', 'Cancelled', 'Expired', 'Completed'] as const
+export const BOOKING_STATUSES = ['Pending', 'Approved', 'Rejected', 'Cancelled', 'Expired', 'Completed'] as const
 
 const LARGEST_ID = 2_147_483_647
 const DEFAULT_PAGE_SIZE = 10

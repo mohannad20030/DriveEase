@@ -3,8 +3,8 @@ import { createBookingSchema } from './bookingValidation.js'
 
 const validItem = {
   carId: 1,
-  startDate: '2026-12-24T10:00:00.000Z',
-  endDate: '2026-12-25T10:00:00.000Z',
+  startDate: '2090-12-24T10:00:00.000Z',
+  endDate: '2090-12-25T10:00:00.000Z',
   driverUserIds: [7],
 }
 
@@ -75,5 +75,22 @@ describe('bookingValidation', () => {
     })
 
     expect(result.success).toBe(false)
+  })
+
+  it('rejects a start date in the past', () => {
+    const result = createBookingSchema.safeParse({
+      items: [{ ...validItem, pickupType: 'Office', startDate: '2020-01-01T10:00:00.000Z' }],
+    })
+
+    expect(result.error?.issues[0].message).toBe('The start date cannot be in the past.')
+  })
+
+  it('accepts a start time chosen two minutes ago', () => {
+    const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000).toISOString()
+    const result = createBookingSchema.safeParse({
+      items: [{ ...validItem, pickupType: 'Office', startDate: twoMinutesAgo }],
+    })
+
+    expect(result.success).toBe(true)
   })
 })

@@ -17,7 +17,7 @@ import { formatPrice } from '../../utils/formatPrice'
 
 export default function CustomerDashboardPage() {
   const { user } = useAuth()
-  const bookings = useFetch(() => getMyBookings({ limit: 100 }))
+  const bookings = useFetch(() => getMyBookings({ limit: 50 }))
   const invoices = useFetch(getMyInvoices)
   const notifications = useFetch(getNotifications)
 
