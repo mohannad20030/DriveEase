@@ -14,6 +14,7 @@ import StatusBadge from '../../components/common/StatusBadge'
 import Table from '../../components/common/Table'
 import { useDebounce } from '../../hooks/useDebounce'
 import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import type { Car, CarStatus } from '../../types/car'
 import { CAR_STATUSES, TABLE_PAGE_SIZE } from '../../utils/constants'
@@ -27,7 +28,7 @@ export default function AdminCarsPage() {
   const [page, setPage] = useState(1)
   const debounced = useDebounce(search)
   const categories = useFetch(listCategories)
-  const cars = useFetch(
+  const cars = useLiveFetch(
     () => listCars({ search: debounced, categoryId: categoryId ? Number(categoryId) : undefined, status, page, limit: TABLE_PAGE_SIZE, sort: 'name' }),
     [debounced, categoryId, status, page],
   )

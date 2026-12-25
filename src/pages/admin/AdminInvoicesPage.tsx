@@ -10,7 +10,7 @@ import Select from '../../components/common/Select'
 import StatusBadge from '../../components/common/StatusBadge'
 import Table from '../../components/common/Table'
 import { useDebounce } from '../../hooks/useDebounce'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import type { InvoiceStatus } from '../../types/invoice'
 import { INVOICE_STATUSES, TABLE_PAGE_SIZE } from '../../utils/constants'
@@ -23,7 +23,7 @@ export default function AdminInvoicesPage() {
   const [status, setStatus] = useState<InvoiceStatus | ''>('')
   const [page, setPage] = useState(1)
   const debounced = useDebounce(search)
-  const invoices = useFetch(() => listAllInvoices({ search: debounced, status, page, limit: TABLE_PAGE_SIZE }), [debounced, status, page])
+  const invoices = useLiveFetch(() => listAllInvoices({ search: debounced, status, page, limit: TABLE_PAGE_SIZE }), [debounced, status, page])
   const [busyId, setBusyId] = useState<number | null>(null)
 
   const change = async (id: number, next: InvoiceStatus) => {

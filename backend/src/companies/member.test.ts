@@ -10,7 +10,7 @@ vi.mock('../db/database.js', () => ({
 }))
 
 vi.mock('../verification/verificationService.js', () => ({
-  isDriverEligibleForBooking: vi.fn(),
+  isUserVerified: vi.fn(),
 }))
 
 import {
@@ -20,7 +20,7 @@ import {
   requestJoinCompany,
   updateCompanyMemberStatus,
 } from './memberService.js'
-import { isDriverEligibleForBooking } from '../verification/verificationService.js'
+import { isUserVerified } from '../verification/verificationService.js'
 
 describe('memberService — join, duplicate, approve, remove & verification state', () => {
   beforeEach(() => {
@@ -150,9 +150,7 @@ describe('memberService — join, duplicate, approve, remove & verification stat
     expect(missingErr).toMatchObject({ status: 404 })
   })
 
-  it('lists members with fail-closed verification state (expired/unverified docs stay false)', async () => {
-    const pastDate = '2020-01-01'
-    const futureDate = '2030-01-01'
+  it('lists members and shows who is verified', async () => {
 
     mockPoolQuery
       .mockResolvedValueOnce({ rows: [{ companyId: 10, ownerUserId: 1 }] })
@@ -166,16 +164,16 @@ describe('memberService — join, duplicate, approve, remove & verification stat
             membershipStatus: 'Active',
             isOwner: true,
             docStatus: 'Approved',
-            docExpiryDate: futureDate,
+            isVerified: true,
           },
           {
             userId: 42,
-            fullName: 'Expired Member',
-            email: 'expired@example.com',
+            fullName: 'Member Without License',
+            email: 'member@example.com',
             membershipStatus: 'Active',
             isOwner: false,
             docStatus: 'Approved',
-            docExpiryDate: pastDate,
+            isVerified: false,
           },
           {
             userId: 43,
@@ -184,7 +182,7 @@ describe('memberService — join, duplicate, approve, remove & verification stat
             membershipStatus: 'Pending',
             isOwner: false,
             docStatus: null,
-            docExpiryDate: null,
+            isVerified: false,
           },
         ],
       })
@@ -200,17 +198,15 @@ describe('memberService — join, duplicate, approve, remove & verification stat
         isOwner: true,
         isVerified: true,
         verificationStatus: 'Approved',
-        expiryDate: futureDate,
       },
       {
         userId: 42,
-        fullName: 'Expired Member',
-        email: 'expired@example.com',
+        fullName: 'Member Without License',
+        email: 'member@example.com',
         membershipStatus: 'Active',
         isOwner: false,
         isVerified: false,
         verificationStatus: 'Approved',
-        expiryDate: pastDate,
       },
       {
         userId: 43,
@@ -220,7 +216,6 @@ describe('memberService — join, duplicate, approve, remove & verification stat
         isOwner: false,
         isVerified: false,
         verificationStatus: 'Unverified',
-        expiryDate: null,
       },
     ])
   })
@@ -267,7 +262,7 @@ describe('memberService — join, duplicate, approve, remove & verification stat
       fullName,
       membershipStatus,
     })
-    vi.mocked(isDriverEligibleForBooking).mockImplementation(async (userId) => userId !== 43)
+    vi.mocked(isUserVerified).mockImplementation(async (userId) => userId !== 43)
     mockPoolQuery
       .mockResolvedValueOnce({ rows: [{ fullName: 'Owner User' }] })
       .mockResolvedValueOnce({ rows: [{ companyId: 10 }] })

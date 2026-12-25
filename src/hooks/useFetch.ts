@@ -6,6 +6,7 @@ export interface FetchState<T> {
   loading: boolean
   error: string | null
   reload: () => void
+  refresh: () => Promise<void>
   setData: (data: T | null) => void
 }
 
@@ -19,6 +20,7 @@ export function useFetch<T>(loader: () => Promise<T>, deps: DependencyList = [])
   const [error, setError] = useState<string | null>(null)
   const [version, setVersion] = useState(0)
   const requestId = useRef(0)
+  const refreshId = useRef(0)
   const loaderRef = useRef(loader)
   loaderRef.current = loader
 
@@ -41,5 +43,24 @@ export function useFetch<T>(loader: () => Promise<T>, deps: DependencyList = [])
   }, [...deps, version])
 
   const reload = useCallback(() => setVersion((v) => v + 1), [])
-  return { data, loading, error, reload, setData }
+
+  const refresh = useCallback(() => {
+    const request = requestId.current
+    const id = ++refreshId.current
+    const isNewest = () => request === requestId.current && id === refreshId.current
+
+    return loaderRef
+      .current()
+      .then((result) => {
+        if (isNewest()) setData(result)
+      })
+      .catch(() => undefined)
+  }, [])
+
+  const replaceData = useCallback((newData: T | null) => {
+    refreshId.current++
+    setData(newData)
+  }, [])
+
+  return { data, loading, error, reload, refresh, setData: replaceData }
 }

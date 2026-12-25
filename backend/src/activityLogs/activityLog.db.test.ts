@@ -152,7 +152,7 @@ describe.skipIf(!testDatabaseUrl)('the activity log with a real database', () =>
       await send('patch', '/api/bookings/1/review', { decision: 'Approved' })
       await send('post', '/api/payments', { bookingId: 1, paymentMethod: 'Cash on pickup' }, SARA)
       await send('patch', '/api/payments/1/status', { paymentStatus: 'Paid' })
-      await send('patch', '/api/bookings/locations/1', { deliveryStatus: 'Picked Up', scheduledTime: null, deliveryFee: 0 })
+      await send('patch', '/api/bookings/locations/1', { deliveryStatus: 'Pending', scheduledTime: null, deliveryFee: 0 })
       await send('patch', '/api/bookings/items/1/status', { itemStatus: 'Active' })
       await send('patch', '/api/bookings/items/1/status', { itemStatus: 'Completed' })
       await send('patch', '/api/payments/1/status', { paymentStatus: 'Refunded' })

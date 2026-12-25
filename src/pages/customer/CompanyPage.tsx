@@ -16,6 +16,7 @@ import DocumentUploadForm from '../../components/documents/DocumentUploadForm'
 import { useAuth } from '../../hooks/useAuth'
 import { useDebounce } from '../../hooks/useDebounce'
 import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import type { CompanyInput } from '../../types/company'
 import { COMPANY_DOCUMENT_TYPES } from '../../utils/constants'
@@ -28,7 +29,7 @@ function ManagerView({ companyId }: ManagerViewProps) {
   const toast = useToast()
   const { refreshUser } = useAuth()
   const company = useFetch(getMyCompany)
-  const documents = useFetch(() => getCompanyDocuments(companyId), [companyId])
+  const documents = useLiveFetch(() => getCompanyDocuments(companyId), [companyId])
   const [saving, setSaving] = useState(false)
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({})
 
@@ -79,7 +80,6 @@ function ManagerView({ companyId }: ManagerViewProps) {
           <DocumentUploadForm
             documentTypes={COMPANY_DOCUMENT_TYPES}
             withSide={false}
-            withExpiry={false}
             onUpload={async (input) => {
               await uploadCompanyDocument(companyId, input)
               toast.show('Company document uploaded.')
@@ -111,7 +111,7 @@ function ManagerView({ companyId }: ManagerViewProps) {
 
 function MemberView() {
   const toast = useToast()
-  const memberships = useFetch(getMyMemberships)
+  const memberships = useLiveFetch(getMyMemberships)
   const [search, setSearch] = useState('')
   const debounced = useDebounce(search)
   const results = useFetch(() => (debounced.trim().length >= 2 ? searchCompanies(debounced) : Promise.resolve([])), [debounced])

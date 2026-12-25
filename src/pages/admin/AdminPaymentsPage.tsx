@@ -11,7 +11,7 @@ import Select from '../../components/common/Select'
 import StatusBadge from '../../components/common/StatusBadge'
 import Table from '../../components/common/Table'
 import { useDebounce } from '../../hooks/useDebounce'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import type { Payment, PaymentStatus } from '../../types/payment'
 import { PAYMENT_STATUSES, TABLE_PAGE_SIZE } from '../../utils/constants'
@@ -24,7 +24,7 @@ export default function AdminPaymentsPage() {
   const [status, setStatus] = useState<PaymentStatus | ''>('')
   const [page, setPage] = useState(1)
   const debounced = useDebounce(search)
-  const payments = useFetch(() => listAllPayments({ search: debounced, status, page, limit: TABLE_PAGE_SIZE }), [debounced, status, page])
+  const payments = useLiveFetch(() => listAllPayments({ search: debounced, status, page, limit: TABLE_PAGE_SIZE }), [debounced, status, page])
   const [change, setChange] = useState<{ payment: Payment; status: PaymentStatus } | null>(null)
   const [saving, setSaving] = useState(false)
 

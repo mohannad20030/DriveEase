@@ -1,7 +1,7 @@
 import { pool } from '../db/database.js'
 import { HttpError } from '../errors/httpError.js'
-import { isVerified, type VerificationStatus } from '../verification/verificationPolicy.js'
-import { isDriverEligibleForBooking } from '../verification/verificationService.js'
+import type { VerificationStatus } from '../verification/verificationPolicy.js'
+import { isUserVerified } from '../verification/verificationService.js'
 import {
   findCompanyOwner,
   isActiveCompanyManager,
@@ -19,7 +19,6 @@ export interface CompanyMemberDTO {
   isOwner: boolean
   isVerified: boolean
   verificationStatus: VerificationStatus | 'Unverified'
-  expiryDate: string | null
 }
 
 export interface MyMembershipDTO {
@@ -47,12 +46,6 @@ function normalizeDocStatus(raw: string | null): VerificationStatus | 'Unverifie
     return raw as VerificationStatus
   }
   return 'Unverified'
-}
-
-function toIsoDateString(value: string | Date | null): string | null {
-  if (!value) return null
-  if (value instanceof Date) return value.toISOString().slice(0, 10)
-  return value
 }
 
 export async function getMyMemberships(userId: number): Promise<MyMembershipDTO[]> {
@@ -122,27 +115,16 @@ export async function getCompanyMembers(
   }
 
   const rows = await listCompanyMembersWithDocs(companyId)
-  const now = new Date()
 
-  return rows.map((row) => {
-    const docStatus = normalizeDocStatus(row.docStatus)
-    const expiryDate = toIsoDateString(row.docExpiryDate)
-    const verified =
-      docStatus === 'Approved'
-        ? isVerified({ verificationStatus: 'Approved', expiryDate }, now)
-        : false
-
-    return {
-      userId: row.userId,
-      fullName: row.fullName,
-      email: row.email,
-      membershipStatus: row.membershipStatus,
-      isOwner: row.isOwner,
-      isVerified: verified,
-      verificationStatus: docStatus,
-      expiryDate,
-    }
-  })
+  return rows.map((row) => ({
+    userId: row.userId,
+    fullName: row.fullName,
+    email: row.email,
+    membershipStatus: row.membershipStatus,
+    isOwner: row.isOwner,
+    isVerified: row.isVerified,
+    verificationStatus: normalizeDocStatus(row.docStatus),
+  }))
 }
 
 export async function getEligibleDriversForUser(userId: number): Promise<EligibleDriverDTO[]> {
@@ -175,7 +157,7 @@ export async function getEligibleDriversForUser(userId: number): Promise<Eligibl
 
   const drivers: EligibleDriverDTO[] = []
   for (const [driverId, fullName] of people) {
-    const isVerified = await isDriverEligibleForBooking(driverId)
+    const isVerified = await isUserVerified(driverId)
     drivers.push({ userId: driverId, fullName, isVerified })
   }
   return drivers

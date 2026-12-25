@@ -8,7 +8,7 @@ import ErrorMessage from '../../components/common/ErrorMessage'
 import PageTitle from '../../components/common/PageTitle'
 import StatusBadge from '../../components/common/StatusBadge'
 import Table from '../../components/common/Table'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import type { BookingToPay } from '../../types/payment'
 import { formatDateTime } from '../../utils/formatDate'
@@ -16,8 +16,8 @@ import { formatPrice } from '../../utils/formatPrice'
 
 export default function PaymentsPage() {
   const toast = useToast()
-  const payments = useFetch(getMyPayments)
-  const bookingsToPay = useFetch(getBookingsToPay)
+  const payments = useLiveFetch(getMyPayments)
+  const bookingsToPay = useLiveFetch(getBookingsToPay)
   const [paying, setPaying] = useState<BookingToPay | null>(null)
   const toPay = bookingsToPay.data ?? []
   const paidTotal = payments.data?.filter((p) => p.paymentStatus === 'Paid').reduce((s, p) => s + p.amount, 0) ?? 0

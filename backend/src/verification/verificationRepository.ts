@@ -14,7 +14,6 @@ export interface UserDocumentRow {
   documentSide: 'Front' | 'Back' | null
   hasFile: boolean
   verificationStatus: VerificationStatus
-  expiryDate: string | null
   uploadedAt: string
   reviewNotes?: string | null
 }
@@ -39,7 +38,6 @@ export interface PendingDocumentQueueItem {
   documentType: string
   documentSide: 'Front' | 'Back' | null
   verificationStatus: VerificationStatus
-  expiryDate: string | null
   uploadedAt: string
   hasFile: boolean
 }
@@ -49,7 +47,6 @@ export async function createUserDocument(input: {
   documentType: string
   documentSide?: 'Front' | 'Back'
   file: DocumentFile
-  expiryDate?: string
 }): Promise<UserDocumentRow> {
   const { rows } = await pool.query<UserDocumentRow>(
     `INSERT INTO user_documents (
@@ -57,10 +54,9 @@ export async function createUserDocument(input: {
        document_type,
        document_side,
        file_data,
-       mime_type,
-       expiry_date
+       mime_type
      )
-     VALUES ($1, $2, $3, $4, $5, $6)
+     VALUES ($1, $2, $3, $4, $5)
      RETURNING
        id,
        user_id AS "userId",
@@ -68,7 +64,6 @@ export async function createUserDocument(input: {
        document_side AS "documentSide",
        file_data IS NOT NULL AS "hasFile",
        verification_status AS "verificationStatus",
-       expiry_date::text AS "expiryDate",
        uploaded_at AS "uploadedAt"`,
     [
       input.userId,
@@ -76,7 +71,6 @@ export async function createUserDocument(input: {
       input.documentSide ?? null,
       input.file.data,
       input.file.mimeType,
-      input.expiryDate ?? null,
     ],
   )
 
@@ -100,7 +94,6 @@ export async function findUserDocumentsByUserId(
        document_side AS "documentSide",
        file_data IS NOT NULL AS "hasFile",
        verification_status AS "verificationStatus",
-       expiry_date::text AS "expiryDate",
        uploaded_at AS "uploadedAt",
        (
          SELECT notes
@@ -238,7 +231,6 @@ export async function listPendingDocuments(
        document_type AS "documentType",
        document_side AS "documentSide",
        verification_status AS "verificationStatus",
-       expiry_date::text AS "expiryDate",
        uploaded_at AS "uploadedAt",
        has_file AS "hasFile"
      FROM (
@@ -252,7 +244,6 @@ export async function listPendingDocuments(
          ud.document_type,
          ud.document_side,
          ud.verification_status,
-         ud.expiry_date,
          ud.uploaded_at,
          ud.file_data IS NOT NULL AS has_file
        FROM user_documents ud
@@ -272,7 +263,6 @@ export async function listPendingDocuments(
          cd.document_type,
          NULL::varchar AS document_side,
          cd.verification_status,
-         NULL::date AS expiry_date,
          cd.uploaded_at,
          cd.file_data IS NOT NULL AS has_file
        FROM company_documents cd
@@ -313,7 +303,6 @@ export async function lockAndUpdateUserDocumentStatus(
        document_side AS "documentSide",
        file_data IS NOT NULL AS "hasFile",
        verification_status AS "verificationStatus",
-       expiry_date::text AS "expiryDate",
        uploaded_at AS "uploadedAt"`,
     [input.status, input.documentId],
   )

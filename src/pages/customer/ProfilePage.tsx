@@ -1,6 +1,7 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { ApiError, errorMessage, fileUrl } from '../../api/client'
 import { changeEmail, changePassword, updateProfile, uploadProfilePhoto } from '../../api/userApi'
+import DeleteAccount from '../../components/account/DeleteAccount'
 import Button from '../../components/common/Button'
 import Input from '../../components/common/Input'
 import PageTitle from '../../components/common/PageTitle'
@@ -10,7 +11,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { useToast } from '../../hooks/useToast'
 import { formatDate } from '../../utils/formatDate'
 import { shrinkPhoto } from '../../utils/shrinkPhoto'
-import { EMAIL_PATTERN, PHONE_PATTERN, passwordProblem } from '../../utils/validation'
+import { EMAIL_PATTERN, PHONE_PATTERN, fullNameProblem, passwordProblem } from '../../utils/validation'
 
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 const MAX_PHOTO_SIZE_MB = 10
@@ -36,7 +37,8 @@ export default function ProfilePage() {
   const saveProfile = async (e: FormEvent) => {
     e.preventDefault()
     const next: Record<string, string> = {}
-    if (form.fullName.trim().length < 3) next.fullName = 'Enter your full name.'
+    const nameProblem = fullNameProblem(form.fullName)
+    if (nameProblem) next.fullName = nameProblem
     if (form.phone && !PHONE_PATTERN.test(form.phone)) next.phone = 'Enter a valid phone number.'
     setErrors(next)
     if (Object.keys(next).length) return
@@ -246,6 +248,8 @@ export default function ProfilePage() {
           </div>
         </form>
       </section>
+
+      <DeleteAccount />
     </>
   )
 }

@@ -78,7 +78,6 @@ describe('/api/documents', () => {
         documentSide: 'Front',
         hasFile: true,
         verificationStatus: 'Pending',
-        expiryDate: '2028-05-01',
         uploadedAt: '2026-12-22T12:00:00.000Z',
       })
 
@@ -86,7 +85,6 @@ describe('/api/documents', () => {
         .post('/api/documents')
         .field('documentType', 'Driver License')
         .field('documentSide', 'Front')
-        .field('expiryDate', '2028-05-01')
         .attach('file', FAKE_PDF, {
           filename: 'license.pdf',
           contentType: 'application/pdf',
@@ -99,14 +97,12 @@ describe('/api/documents', () => {
         documentType: 'Driver License',
         documentSide: 'Front',
         verificationStatus: 'Pending',
-        expiryDate: '2028-05-01',
       })
       expect(res.body.document.hasFile).toBe(true)
       expect(mockCreateUserDocument).toHaveBeenCalledWith({
         userId: 1,
         documentType: 'Driver License',
         documentSide: 'Front',
-        expiryDate: '2028-05-01',
         file: { data: FAKE_PDF, mimeType: 'application/pdf' },
       })
     })
@@ -121,18 +117,6 @@ describe('/api/documents', () => {
         })
 
       expect(res.status).toBe(400)
-      expect(mockCreateUserDocument).not.toHaveBeenCalled()
-    })
-
-    it('refuses a driving license without an expiry date', async () => {
-      const res = await request(app)
-        .post('/api/documents')
-        .field('documentType', 'Driving License')
-        .field('documentSide', 'Front')
-        .attach('file', FAKE_PDF, { filename: 'license.pdf', contentType: 'application/pdf' })
-
-      expect(res.status).toBe(400)
-      expect(res.body.details).toEqual({ expiryDate: 'Enter the expiry date of your driving license.' })
       expect(mockCreateUserDocument).not.toHaveBeenCalled()
     })
 
@@ -161,7 +145,6 @@ describe('/api/documents', () => {
           documentSide: 'Front',
         hasFile: true,
           verificationStatus: 'Pending',
-          expiryDate: '2028-05-01',
           uploadedAt: '2026-12-22T12:00:00.000Z',
         },
       ])

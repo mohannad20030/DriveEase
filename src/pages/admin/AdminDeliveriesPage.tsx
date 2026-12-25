@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { listDeliveries, updateDelivery } from '../../api/bookingApi'
+import { listDeliveries, updateDelivery, updateItemStatus } from '../../api/bookingApi'
 import { errorMessage } from '../../api/client'
 import Button from '../../components/common/Button'
 import ErrorMessage from '../../components/common/ErrorMessage'
@@ -11,23 +11,35 @@ import Pagination from '../../components/common/Pagination'
 import Select from '../../components/common/Select'
 import StatusBadge from '../../components/common/StatusBadge'
 import Table from '../../components/common/Table'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import type { DeliveryRow, DeliveryStatus, PickupType } from '../../types/booking'
-import { DELIVERY_STATUSES, STATUSES_BY_PICKUP_TYPE, TABLE_PAGE_SIZE } from '../../utils/constants'
+import { STATUSES_BY_PICKUP_TYPE, TABLE_PAGE_SIZE } from '../../utils/constants'
 import { formatDateTime, fromDateTimeInput, toDateTimeInput } from '../../utils/formatDate'
-import { formatPrice } from '../../utils/formatPrice'
 
 export default function AdminDeliveriesPage() {
   const toast = useToast()
-  const [status, setStatus] = useState<DeliveryStatus | ''>('')
   const [pickupType, setPickupType] = useState<PickupType | ''>('')
   const [date, setDate] = useState('')
   const [page, setPage] = useState(1)
-  const rows = useFetch(() => listDeliveries({ status, pickupType, date, page, limit: TABLE_PAGE_SIZE }), [status, pickupType, date, page])
+  const rows = useLiveFetch(() => listDeliveries({ pickupType, date, page, limit: TABLE_PAGE_SIZE }), [pickupType, date, page])
   const [editing, setEditing] = useState<DeliveryRow | null>(null)
   const [form, setForm] = useState({ deliveryStatus: 'Pending' as DeliveryStatus, scheduledTime: '', deliveryFee: '0' })
   const [saving, setSaving] = useState(false)
+
+  const [busyId, setBusyId] = useState<number | null>(null)
+
+  const moveCar = async (row: DeliveryRow, itemStatus: 'Active' | 'Completed') => {
+    setBusyId(row.id)
+    try {
+      await updateItemStatus(row.bookingItemId, itemStatus)
+      toast.show(itemStatus === 'Active' ? 'Car handed over.' : 'Car is back.')
+    } catch (err) {
+      toast.show(errorMessage(err), 'error')
+    } finally {
+      setBusyId(null)
+    }
+  }
 
   const open = (row: DeliveryRow) => {
     setEditing(row)
@@ -52,10 +64,9 @@ export default function AdminDeliveriesPage() {
 
   return (
     <>
-      <PageTitle eyebrow="Rentals" title="Pickup & delivery" lead="Schedule drivers for deliveries and track office pickups and returns." />
+      <PageTitle eyebrow="Rentals" title="Pickup & delivery" lead="Plan when each car leaves, hand it over after the payment, and mark it when it is back." />
       <div className="toolbar">
         <Select aria-label="Type" placeholder="Pickup & delivery" value={pickupType} options={['Office', 'Delivery']} onChange={(e) => { setPickupType(e.target.value as PickupType | ''); setPage(1) }} />
-        <Select aria-label="Status" placeholder="All statuses" value={status} options={DELIVERY_STATUSES} onChange={(e) => { setStatus(e.target.value as DeliveryStatus | ''); setPage(1) }} />
         <input type="date" aria-label="Date" value={date} onChange={(e) => { setDate(e.target.value); setPage(1) }} />
       </div>
       {rows.error ? (
@@ -68,21 +79,61 @@ export default function AdminDeliveriesPage() {
             rowKey={(r) => r.id}
             emptyText="Nothing scheduled."
             columns={[
-              { key: 'when', header: 'Rental starts', render: (r) => formatDateTime(r.startDate) },
-              { key: 'booking', header: 'Booking', render: (r) => <Link className="text-red" to={`/admin/bookings/${r.bookingId}`}>#{r.bookingId}</Link> },
-              { key: 'car', header: 'Car', render: (r) => <span className="strong">{r.carName}</span> },
-              { key: 'customer', header: 'Customer', render: (r) => r.customerName },
-              { key: 'type', header: 'Type', render: (r) => <>{r.pickupType}{r.deliveryFee > 0 && <span className="cell-sub">{formatPrice(r.deliveryFee)}</span>}</> },
-              { key: 'where', header: 'Address', render: (r) => r.deliveryAddress ?? r.pickupAddress ?? '—' },
-              { key: 'scheduled', header: 'Scheduled', render: (r) => formatDateTime(r.scheduledTime) },
-              { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.deliveryStatus} /> },
               {
-                key: 'edit',
+                key: 'when',
+                header: 'When',
+                render: (r) => (
+                  <>
+                    <span className="strong">{formatDateTime(r.scheduledTime ?? r.startDate)}</span>
+                    <span className="cell-sub">back on {formatDateTime(r.endDate)}</span>
+                  </>
+                ),
+              },
+              {
+                key: 'car',
+                header: 'Car',
+                render: (r) => (
+                  <>
+                    <span className="strong">{r.carName}</span>
+                    <span className="cell-sub">
+                      {r.customerName} · <Link className="text-red" to={`/admin/bookings/${r.bookingId}`}>booking #{r.bookingId}</Link>
+                    </span>
+                  </>
+                ),
+              },
+              {
+                key: 'where',
+                header: 'Where',
+                render: (r) => (
+                  <>
+                    {r.pickupType === 'Office' ? 'Office pickup' : 'Delivery'}
+                    <span className="cell-sub">{r.deliveryAddress ?? r.pickupAddress}</span>
+                  </>
+                ),
+              },
+              { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.itemStatus === 'Completed' ? 'Returned' : r.deliveryStatus} /> },
+              {
+                key: 'actions',
                 header: '',
                 render: (r) => (
-                  <button type="button" className="icon-btn" onClick={() => open(r)}>
-                    Update
-                  </button>
+                  <div className="table-actions">
+                    {r.itemStatus === 'Approved' && (
+                      <button type="button" className="icon-btn" onClick={() => open(r)}>
+                        Schedule
+                      </button>
+                    )}
+                    {r.itemStatus === 'Approved' && !r.isPaid && <span className="muted">Not paid yet</span>}
+                    {r.itemStatus === 'Approved' && r.isPaid && (
+                      <button type="button" className="icon-btn success" disabled={busyId === r.id} onClick={() => moveCar(r, 'Active')}>
+                        Hand over
+                      </button>
+                    )}
+                    {r.itemStatus === 'Active' && (
+                      <button type="button" className="icon-btn success" disabled={busyId === r.id} onClick={() => moveCar(r, 'Completed')}>
+                        Car is back
+                      </button>
+                    )}
+                  </div>
                 ),
               },
             ]}

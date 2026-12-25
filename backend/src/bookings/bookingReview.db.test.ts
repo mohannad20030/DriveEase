@@ -73,6 +73,10 @@ describe.skipIf(!testDatabaseUrl)('reviewing bookings with a real database', () 
     return result.rows[0].total
   }
 
+  function pay() {
+    return pool.query("INSERT INTO payments (booking_id, amount, payment_status) VALUES (1, 350, 'Paid')")
+  }
+
   function getItemStatuses(booking: { items: { itemStatus: string }[] }) {
     return booking.items.map((item) => item.itemStatus)
   }
@@ -251,6 +255,7 @@ describe.skipIf(!testDatabaseUrl)('reviewing bookings with a real database', () 
   describe('handing cars over and getting them back', () => {
     it('completes the booking when the last car is back', async () => {
       await review('Approved')
+      await pay()
       await changeItem(KIA_ITEM_ID, 'Active')
       await changeItem(BMW_ITEM_ID, 'Active')
 
@@ -259,6 +264,59 @@ describe.skipIf(!testDatabaseUrl)('reviewing bookings with a real database', () 
 
       const lastCarBack = await changeItem(BMW_ITEM_ID, 'Completed')
       expect(lastCarBack.body.bookingStatus).toBe('Completed')
+    })
+
+    it('waits until the customer pays', async () => {
+      await review('Approved')
+      await pool.query("INSERT INTO payments (booking_id, amount, payment_status) VALUES (1, 350, 'Pending')")
+
+      const beforePaying = await changeItem(KIA_ITEM_ID, 'Active')
+      expect(beforePaying.status).toBe(409)
+      expect(beforePaying.body.error).toBe('The customer has to pay before the car can be handed over.')
+      expect(getItemStatuses((await getBooking(ADMIN)).body)).toEqual(['Approved', 'Approved'])
+
+      await pool.query("UPDATE payments SET payment_status = 'Paid'")
+      expect((await changeItem(KIA_ITEM_ID, 'Active')).status).toBe(200)
+    })
+
+    it('updates the delivery at the same time', async () => {
+      await review('Approved')
+      await pay()
+
+      const handedOver = await changeItem(KIA_ITEM_ID, 'Active')
+      expect(handedOver.body.items[0].location.deliveryStatus).toBe('Delivered')
+      expect(handedOver.body.items[1].location.deliveryStatus).toBe('Pending')
+
+      const returned = await changeItem(KIA_ITEM_ID, 'Completed')
+      expect(returned.body.items[0].location.deliveryStatus).toBe('Returned')
+    })
+
+    it('shows each booking under the step it is waiting for', async () => {
+      const getSteps = async () => ({
+        approval: await getIds({ step: 'approval' }),
+        payment: await getIds({ step: 'payment' }),
+        handover: await getIds({ step: 'handover' }),
+        return: await getIds({ step: 'return' }),
+      })
+      const nothing = { approval: [], payment: [], handover: [], return: [] }
+
+      expect(await getSteps()).toEqual({ ...nothing, approval: [1] })
+
+      await review('Approved')
+      expect(await getSteps()).toEqual({ ...nothing, payment: [1] })
+
+      await pay()
+      expect(await getSteps()).toEqual({ ...nothing, handover: [1] })
+
+      await changeItem(KIA_ITEM_ID, 'Active')
+      expect(await getSteps()).toEqual({ ...nothing, handover: [1], return: [1] })
+
+      await changeItem(BMW_ITEM_ID, 'Active')
+      expect(await getSteps()).toEqual({ ...nothing, return: [1] })
+
+      await changeItem(KIA_ITEM_ID, 'Completed')
+      await changeItem(BMW_ITEM_ID, 'Completed')
+      expect(await getSteps()).toEqual(nothing)
     })
 
     it('cannot hand over a car before approval, or get it back before handing it over', async () => {

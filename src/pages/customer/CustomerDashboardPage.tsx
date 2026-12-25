@@ -10,16 +10,16 @@ import Loader from '../../components/common/Loader'
 import PageTitle from '../../components/common/PageTitle'
 import StatusBadge from '../../components/common/StatusBadge'
 import { useAuth } from '../../hooks/useAuth'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { FALLBACK_CAR_IMAGE } from '../../utils/constants'
 import { formatDateTime, timeAgo } from '../../utils/formatDate'
 import { formatPrice } from '../../utils/formatPrice'
 
 export default function CustomerDashboardPage() {
   const { user } = useAuth()
-  const bookings = useFetch(() => getMyBookings({ limit: 50 }))
-  const invoices = useFetch(getMyInvoices)
-  const notifications = useFetch(getNotifications)
+  const bookings = useLiveFetch(() => getMyBookings({ limit: 50 }))
+  const invoices = useLiveFetch(getMyInvoices)
+  const notifications = useLiveFetch(getNotifications)
 
   if (!user) return null
   const all = bookings.data?.data ?? []

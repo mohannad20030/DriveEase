@@ -50,6 +50,10 @@ describe.skipIf(!testDatabaseUrl)('the report numbers with a real database', () 
       totalRevenue: 0,
       activeBookings: 0,
       pendingBookings: 0,
+      unpaidBookings: 0,
+      bookingsToHandOver: 0,
+      bookingsToReturn: 0,
+      pendingPayments: 0,
       pendingVerifications: 0,
       totalCustomers: 0,
       verifiedCustomers: 0,
@@ -68,10 +72,12 @@ describe.skipIf(!testDatabaseUrl)('the report numbers with a real database', () 
       await pool.query(`
         INSERT INTO users (full_name, role, account_status)
         VALUES ('Sara', 'Customer', 'Active'), ('Omar', 'Customer', 'Active'), ('Lea', 'Customer', 'Active');
-        INSERT INTO user_documents (user_id, document_type, verification_status)
+        INSERT INTO user_documents (user_id, document_type, document_side, verification_status)
         VALUES
-          (2, 'Passport', 'Approved'), (2, 'Driving License', 'Approved'),
-          (3, 'Passport', 'Pending'), (4, 'Passport', 'Rejected');
+          (2, 'Passport', NULL, 'Approved'), (2, 'Driving License', 'Front', 'Approved'), (2, 'Driving License', 'Back', 'Approved'),
+          (3, 'Passport', NULL, 'Pending'), (4, 'Passport', NULL, 'Approved');
+        INSERT INTO user_credentials (user_id, email, password_hash)
+        VALUES (2, 'sara@example.com', 'hash'), (3, 'omar@example.com', 'hash'), (4, 'lea@example.com', 'hash');
         INSERT INTO customer_profiles (user_id, customer_type) VALUES (2, 'Company');
         INSERT INTO companies (customer_profile_id, company_name) VALUES (1, 'Haddad Travel');
         INSERT INTO company_documents (company_id, document_type, verification_status)
@@ -112,6 +118,10 @@ describe.skipIf(!testDatabaseUrl)('the report numbers with a real database', () 
       expect(summary).toMatchObject({
         activeBookings: 2,
         pendingBookings: 1,
+        unpaidBookings: 1,
+        bookingsToHandOver: 0,
+        bookingsToReturn: 1,
+        pendingPayments: 1,
         pendingVerifications: 2,
         totalCustomers: 3,
         verifiedCustomers: 1,

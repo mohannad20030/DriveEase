@@ -9,7 +9,7 @@ import StatusBadge from '../../components/common/StatusBadge'
 import Table from '../../components/common/Table'
 import ReviewDocumentModal from '../../components/documents/ReviewDocumentModal'
 import { useDebounce } from '../../hooks/useDebounce'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import type { PendingDocument } from '../../types/document'
 import { TABLE_PAGE_SIZE, VERIFICATION_STATUSES } from '../../utils/constants'
@@ -22,7 +22,7 @@ export default function AdminVerificationsPage() {
   const [kind, setKind] = useState<DocumentQuery['kind']>('')
   const [page, setPage] = useState(1)
   const debounced = useDebounce(search)
-  const docs = useFetch(() => listDocumentsForReview({ search: debounced, status, kind, page, limit: TABLE_PAGE_SIZE }), [debounced, status, kind, page])
+  const docs = useLiveFetch(() => listDocumentsForReview({ search: debounced, status, kind, page, limit: TABLE_PAGE_SIZE }), [debounced, status, kind, page])
   const [reviewing, setReviewing] = useState<PendingDocument | null>(null)
 
   return (

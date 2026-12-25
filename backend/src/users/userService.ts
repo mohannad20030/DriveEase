@@ -1,7 +1,8 @@
 import { findPublicUserById } from "../auth/authRepository.js";
 import { changeEmail, changePasswordHash, findPasswordHashByUserId } from "../auth/credentialsRepository.js";
 import { HttpError } from "../errors/httpError.js";
-import type { PublicUser } from "../types/auth.js";
+import type { AuthUser, PublicUser } from "../types/auth.js";
+import { deleteCustomerAccount } from "./deleteAccountRepository.js";
 import { isUniqueViolation } from "../utils/databaseErrors.js";
 import { hashPassword, verifyPassword } from "../utils/password.js";
 import { findAvatarById, saveAvatar, updateUserMe, type Avatar } from "./userRepository.js";
@@ -83,5 +84,21 @@ export async function changeMyEmail(userId: number, input: ChangeEmailInput): Pr
       });
     }
     throw error;
+  }
+}
+
+export async function deleteMyAccount(user: AuthUser, currentPassword: string): Promise<void> {
+  if (user.role !== "Customer") {
+    throw new HttpError(403, "Admin accounts cannot be deleted here.");
+  }
+
+  await checkCurrentPassword(user.id, currentPassword);
+
+  const accountWasDeleted = await deleteCustomerAccount(user.id);
+  if (!accountWasDeleted) {
+    throw new HttpError(
+      409,
+      "You still have an open booking. Cancel it or wait until it is completed, then delete your account."
+    );
   }
 }

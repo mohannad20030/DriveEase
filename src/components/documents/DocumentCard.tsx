@@ -6,7 +6,6 @@ import PrivateFile from './PrivateFile'
 type Doc = (UserDocument | CompanyDocument) & {
   companyId?: number
   documentSide?: string | null
-  expiryDate?: string | null
 }
 
 export default function DocumentCard({ document }: { document: Doc }) {
@@ -27,7 +26,6 @@ export default function DocumentCard({ document }: { document: Doc }) {
       </div>
       <span className="muted" style={{ fontSize: 13 }}>
         Uploaded {formatDate(document.uploadedAt)}
-        {document.expiryDate ? ` · expires ${formatDate(document.expiryDate)}` : ''}
       </span>
       {document.reviewNotes && <p className="doc-note">{document.reviewNotes}</p>}
     </article>

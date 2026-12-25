@@ -3,6 +3,7 @@ import type { Paginated } from '../types/api'
 import type {
   Booking,
   BookingStatus,
+  BookingStep,
   CreateBookingInput,
   DeliveryRow,
   DeliveryStatus,
@@ -14,6 +15,7 @@ export interface BookingQuery {
   page?: number
   limit?: number
   status?: BookingStatus | ''
+  step?: BookingStep | ''
   search?: string
 }
 

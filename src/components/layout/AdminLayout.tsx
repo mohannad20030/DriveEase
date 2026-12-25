@@ -1,9 +1,9 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { getUnreadCount } from '../../api/notificationApi'
 import { getReportSummary } from '../../api/reportApi'
 import { useAuth } from '../../hooks/useAuth'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import Button from '../common/Button'
+import AdminTasksLink from './AdminTasksLink'
 import { Logo } from './Logo'
 import { ScrollToTop } from './PublicLayout'
 import Sidebar, { type SidebarGroup } from './Sidebar'
@@ -12,8 +12,7 @@ export default function AdminLayout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const summary = useFetch(getReportSummary, [location.pathname])
-  const unread = useFetch(getUnreadCount, [location.pathname])
+  const summary = useLiveFetch(getReportSummary, [location.pathname])
 
   if (!user) return null
 
@@ -39,8 +38,8 @@ export default function AdminLayout() {
       title: 'Rentals',
       links: [
         { to: '/admin/bookings', label: 'Bookings', count: summary.data?.pendingBookings },
-        { to: '/admin/deliveries', label: 'Pickup & delivery' },
-        { to: '/admin/payments', label: 'Payments' },
+        { to: '/admin/deliveries', label: 'Pickup & delivery', count: summary.data?.bookingsToHandOver },
+        { to: '/admin/payments', label: 'Payments', count: summary.data?.pendingPayments },
         { to: '/admin/invoices', label: 'Invoices' },
       ],
     },
@@ -56,10 +55,10 @@ export default function AdminLayout() {
           <span className="admin-badge">Admin</span>
         </div>
         <div className="row">
+          <AdminTasksLink summary={summary.data} />
           <Link to="/" className="icon-btn">
             View site
           </Link>
-          {Boolean(unread.data) && <span className="nav-count">{unread.data}</span>}
           <Button
             variant="secondary"
             size="sm"

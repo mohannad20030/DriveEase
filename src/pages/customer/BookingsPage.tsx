@@ -10,7 +10,7 @@ import PageTitle from '../../components/common/PageTitle'
 import Pagination from '../../components/common/Pagination'
 import Select from '../../components/common/Select'
 import StatusBadge from '../../components/common/StatusBadge'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import type { BookingStatus } from '../../types/booking'
 import { BOOKING_STATUSES, FALLBACK_CAR_IMAGE } from '../../utils/constants'
 import { formatDate, formatDateTime } from '../../utils/formatDate'
@@ -19,7 +19,7 @@ import { formatPrice } from '../../utils/formatPrice'
 export default function BookingsPage() {
   const [status, setStatus] = useState<BookingStatus | ''>('')
   const [page, setPage] = useState(1)
-  const bookings = useFetch(() => getMyBookings({ status, page, limit: 5 }), [status, page])
+  const bookings = useLiveFetch(() => getMyBookings({ status, page, limit: 5 }), [status, page])
 
   return (
     <>

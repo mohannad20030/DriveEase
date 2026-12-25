@@ -42,7 +42,11 @@ describe.skipIf(!testDatabaseUrl)('customer SQL against a real database', () => 
       VALUES (1, 'admin@example.com', 'x'), (2, 'sara@example.com', 'x'), (3, 'omar@example.com', 'x');
       INSERT INTO customer_profiles (user_id, customer_type) VALUES (2, 'Individual'), (3, 'Company');
       INSERT INTO companies (customer_profile_id, company_name) VALUES (2, 'Acme');
-      INSERT INTO user_documents (user_id, document_type, verification_status) VALUES (2, 'Passport', 'Approved');
+      INSERT INTO user_documents (user_id, document_type, document_side, verification_status)
+      VALUES
+        (2, 'Passport', NULL, 'Approved'),
+        (2, 'Driving License', 'Front', 'Approved'),
+        (2, 'Driving License', 'Back', 'Approved');
     `)
   })
 

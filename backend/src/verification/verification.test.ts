@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { HttpError } from '../errors/httpError.js'
 import {
   ACTION_TO_STATUS,
-  isVerified,
+  isApproved,
   type ReviewAction,
   type VerificationStatus,
 } from './verificationPolicy.js'
@@ -23,12 +23,11 @@ vi.mock('../db/database.js', () => ({
 import {
   getAdminDocumentQueue,
   isCompanyVerifiedForBooking,
-  isDriverEligibleForBooking,
-  isUserVerifiedForBooking,
+  isUserVerified,
   reviewDocumentAsAdmin,
 } from './verificationService.js'
 
-describe('verificationPolicy — review decisions & isVerified', () => {
+describe('verificationPolicy — review decisions & isApproved', () => {
   it('maps review actions to capitalized PostgreSQL decisions', () => {
     const expected: Record<ReviewAction, VerificationStatus> = {
       approve: 'Approved',
@@ -39,39 +38,13 @@ describe('verificationPolicy — review decisions & isVerified', () => {
     expect(ACTION_TO_STATUS).toEqual(expected)
   })
 
-  it('returns true only when status is Approved and not expired', () => {
-    const now = new Date('2026-12-23T12:00:00.000Z')
-
-    expect(isVerified({ verificationStatus: 'Approved', expiryDate: null }, now)).toBe(true)
-    expect(isVerified({ verificationStatus: 'Approved', expiryDate: '2026-12-23' }, now)).toBe(true)
-    expect(isVerified({ verificationStatus: 'Approved', expiryDate: '2027-06-01' }, now)).toBe(true)
-  })
-
-  it('returns false for non-Approved statuses', () => {
-    const now = new Date('2026-12-23T12:00:00.000Z')
-    const statuses: VerificationStatus[] = ['Pending', 'Rejected', 'Resubmission Required']
-
-    for (const status of statuses) {
-      expect(isVerified({ verificationStatus: status, expiryDate: '2028-01-01' }, now)).toBe(
-        false,
-      )
-    }
-    expect(isVerified(null, now)).toBe(false)
-    expect(isVerified(undefined, now)).toBe(false)
-  })
-
-  it('returns false for expired or unparseable expiry dates (fail closed)', () => {
-    const now = new Date('2026-12-23T12:00:00.000Z')
-
-    expect(isVerified({ verificationStatus: 'Approved', expiryDate: '2026-12-22' }, now)).toBe(
-      false,
-    )
-    expect(
-      isVerified({ verificationStatus: 'Approved', expiryDate: '2026-12-23T11:59:59.000Z' }, now),
-    ).toBe(false)
-    expect(isVerified({ verificationStatus: 'Approved', expiryDate: 'not-a-date' }, now)).toBe(
-      false,
-    )
+  it.each([
+    { verificationStatus: 'Approved', expected: true },
+    { verificationStatus: 'Pending', expected: false },
+    { verificationStatus: 'Rejected', expected: false },
+    { verificationStatus: 'Resubmission Required', expected: false },
+  ] as const)('counts a $verificationStatus document as approved: $expected', ({ verificationStatus, expected }) => {
+    expect(isApproved({ verificationStatus })).toBe(expected)
   })
 })
 
@@ -101,7 +74,6 @@ describe('verificationService — transactional review & status updates', () => 
             documentSide: 'Front',
             fileUrl: 'secret.pdf',
             verificationStatus: 'Approved',
-            expiryDate: '2029-01-01',
             uploadedAt: '2026-12-01T00:00:00.000Z',
           },
         ],
@@ -158,7 +130,6 @@ describe('verificationService — transactional review & status updates', () => 
             documentSide: 'Front',
             fileUrl: 'secret.pdf',
             verificationStatus: 'Approved',
-            expiryDate: '2029-01-01',
             uploadedAt: '2026-12-01T00:00:00.000Z',
           },
         ],
@@ -199,7 +170,6 @@ describe('verificationService — transactional review & status updates', () => 
         documentSide: null,
         fileUrl: 'secret.pdf',
         verificationStatus: 'Rejected',
-        expiryDate: null,
         uploadedAt: '2026-12-01T00:00:00.000Z',
       }] })
       .mockResolvedValueOnce({ rows: [{ id: 101, reviewedAt: '2026-12-23T10:00:00.000Z' }] })
@@ -268,7 +238,6 @@ describe('verificationService — transactional review & status updates', () => 
         documentSide: null,
         fileUrl: 'secret.pdf',
         verificationStatus: 'Approved',
-        expiryDate: null,
         uploadedAt: '2026-12-01T00:00:00.000Z',
       }] })
       .mockResolvedValueOnce({ rows: [{ id: 103, reviewedAt: '2026-12-23T10:00:00.000Z' }] })
@@ -348,35 +317,6 @@ describe('verificationService — verified-customer booking rules', () => {
     vi.clearAllMocks()
   })
 
-  it('returns true for user booking eligibility only when at least one doc is verified', async () => {
-    mockPoolQuery.mockResolvedValueOnce({
-      rows: [
-        {
-          id: 1,
-          userId: 7,
-          documentType: 'ID',
-          documentSide: 'Front',
-          fileUrl: 'a.jpg',
-          verificationStatus: 'Pending',
-          expiryDate: '2030-01-01',
-          uploadedAt: '2026-12-01T00:00:00.000Z',
-        },
-        {
-          id: 2,
-          userId: 7,
-          documentType: 'Driver License',
-          documentSide: 'Front',
-          fileUrl: 'b.jpg',
-          verificationStatus: 'Approved',
-          expiryDate: '2030-01-01',
-          uploadedAt: '2026-12-02T00:00:00.000Z',
-        },
-      ],
-    })
-
-    await expect(isUserVerifiedForBooking(7)).resolves.toBe(true)
-  })
-
   it('returns false for company booking eligibility when no company doc is Approved', async () => {
     mockPoolQuery.mockResolvedValueOnce({
       rows: [
@@ -394,23 +334,6 @@ describe('verificationService — verified-customer booking rules', () => {
     await expect(isCompanyVerifiedForBooking(2)).resolves.toBe(false)
   })
 
-  it('uses the supplied transaction client when checking user verification', async () => {
-    mockClientQuery.mockResolvedValueOnce({
-      rows: [
-        {
-          verificationStatus: 'Approved',
-          expiryDate: '2090-01-01',
-        },
-      ],
-    })
-    const client = { query: mockClientQuery } as never
-
-    await expect(isUserVerifiedForBooking(7, client)).resolves.toBe(true)
-
-    expect(mockClientQuery).toHaveBeenCalledWith(expect.stringContaining('FROM user_documents'), [7])
-    expect(mockPoolQuery).not.toHaveBeenCalled()
-  })
-
   it('uses the supplied transaction client when checking company verification', async () => {
     mockClientQuery.mockResolvedValueOnce({
       rows: [{ verificationStatus: 'Approved' }],
@@ -424,46 +347,46 @@ describe('verificationService — verified-customer booking rules', () => {
   })
 })
 
-describe('verificationService - driver assignment eligibility', () => {
+describe('verificationService - verified users', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
   const validLicenseSides = [
-    { documentType: 'Driving License', documentSide: 'Front', verificationStatus: 'Approved', expiryDate: '2999-01-01' },
-    { documentType: 'Driving License', documentSide: 'Back', verificationStatus: 'Approved', expiryDate: '2999-01-01' },
+    { documentType: 'Driving License', documentSide: 'Front', verificationStatus: 'Approved' },
+    { documentType: 'Driving License', documentSide: 'Back', verificationStatus: 'Approved' },
   ]
 
   it.each(['National ID', 'Passport'])(
-    'accepts an approved %s with approved, unexpired front and back licence documents',
+    'accepts an approved %s with approved front and back licence documents',
     async (documentType) => {
       mockPoolQuery.mockResolvedValueOnce({
         rows: [
-          { documentType, documentSide: null, verificationStatus: 'Approved', expiryDate: null },
+          { documentType, documentSide: null, verificationStatus: 'Approved' },
           ...validLicenseSides,
         ],
       })
 
-      await expect(isDriverEligibleForBooking(7)).resolves.toBe(true)
+      await expect(isUserVerified(7)).resolves.toBe(true)
     },
   )
 
   it('rejects a driver with no identity document despite valid approved licence sides', async () => {
     mockPoolQuery.mockResolvedValueOnce({ rows: validLicenseSides })
 
-    await expect(isDriverEligibleForBooking(7)).resolves.toBe(false)
+    await expect(isUserVerified(7)).resolves.toBe(false)
   })
 
   it('does not accept the inconsistent legacy test labels as document types', async () => {
     mockPoolQuery.mockResolvedValueOnce({
       rows: [
-        { documentType: 'ID', documentSide: null, verificationStatus: 'Approved', expiryDate: null },
-        { documentType: 'Driver License', documentSide: 'Front', verificationStatus: 'Approved', expiryDate: '2999-01-01' },
-        { documentType: 'Driver License', documentSide: 'Back', verificationStatus: 'Approved', expiryDate: '2999-01-01' },
+        { documentType: 'ID', documentSide: null, verificationStatus: 'Approved' },
+        { documentType: 'Driver License', documentSide: 'Front', verificationStatus: 'Approved' },
+        { documentType: 'Driver License', documentSide: 'Back', verificationStatus: 'Approved' },
       ],
     })
 
-    await expect(isDriverEligibleForBooking(7)).resolves.toBe(false)
+    await expect(isUserVerified(7)).resolves.toBe(false)
   })
 
   it.each([
@@ -472,68 +395,60 @@ describe('verificationService - driver assignment eligibility', () => {
   ])('rejects an identity document that is not Approved: $documentType $verificationStatus', async (identity) => {
     mockPoolQuery.mockResolvedValueOnce({
       rows: [
-        { ...identity, documentSide: null, expiryDate: null },
+        { ...identity, documentSide: null },
         ...validLicenseSides,
       ],
     })
 
-    await expect(isDriverEligibleForBooking(7)).resolves.toBe(false)
+    await expect(isUserVerified(7)).resolves.toBe(false)
   })
 
   it.each([
     { name: 'missing', rows: [] },
     {
       name: 'unapproved',
-      rows: [{ documentType: 'Driving License', documentSide: 'Front', verificationStatus: 'Pending', expiryDate: '2999-01-01' }],
-    },
-    {
-      name: 'expired',
-      rows: [{ documentType: 'Driving License', documentSide: 'Front', verificationStatus: 'Approved', expiryDate: '2000-01-01' }],
-    },
-    {
-      name: 'without an expiry date',
-      rows: [{ documentType: 'Driving License', documentSide: 'Front', verificationStatus: 'Approved', expiryDate: null }],
+      rows: [{ documentType: 'Driving License', documentSide: 'Front', verificationStatus: 'Pending' }],
     },
   ])('rejects a $name licence side', async ({ rows }) => {
     mockPoolQuery.mockResolvedValueOnce({
       rows: [
-        { documentType: 'National ID', documentSide: null, verificationStatus: 'Approved', expiryDate: null },
+        { documentType: 'National ID', documentSide: null, verificationStatus: 'Approved' },
         ...validLicenseSides.filter((doc) => doc.documentSide !== 'Front'),
         ...rows,
       ],
     })
 
-    await expect(isDriverEligibleForBooking(7)).resolves.toBe(false)
+    await expect(isUserVerified(7)).resolves.toBe(false)
   })
 
   it.each([
     { name: 'missing', backSide: null },
     {
       name: 'not Approved',
-      backSide: { documentType: 'Driving License', documentSide: 'Back', verificationStatus: 'Pending', expiryDate: '2999-01-01' },
+      backSide: { documentType: 'Driving License', documentSide: 'Back', verificationStatus: 'Pending' },
     },
   ])('rejects a driver when the licence back side is $name', async ({ backSide }) => {
     mockPoolQuery.mockResolvedValueOnce({
       rows: [
-        { documentType: 'National ID', documentSide: null, verificationStatus: 'Approved', expiryDate: null },
+        { documentType: 'National ID', documentSide: null, verificationStatus: 'Approved' },
         validLicenseSides[0],
         ...(backSide ? [backSide] : []),
       ],
     })
 
-    await expect(isDriverEligibleForBooking(7)).resolves.toBe(false)
+    await expect(isUserVerified(7)).resolves.toBe(false)
   })
 
   it('uses the supplied transaction client when checking driver eligibility', async () => {
     mockClientQuery.mockResolvedValueOnce({
       rows: [
-        { documentType: 'Passport', documentSide: null, verificationStatus: 'Approved', expiryDate: null },
+        { documentType: 'Passport', documentSide: null, verificationStatus: 'Approved' },
         ...validLicenseSides,
       ],
     })
     const client = { query: mockClientQuery } as never
 
-    await expect(isDriverEligibleForBooking(7, client)).resolves.toBe(true)
+    await expect(isUserVerified(7, client)).resolves.toBe(true)
 
     expect(mockClientQuery).toHaveBeenCalledWith(expect.stringContaining('FROM user_documents'), [7])
     expect(mockPoolQuery).not.toHaveBeenCalled()

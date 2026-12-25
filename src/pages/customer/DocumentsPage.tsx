@@ -8,7 +8,7 @@ import StatusBadge from '../../components/common/StatusBadge'
 import DocumentCard from '../../components/documents/DocumentCard'
 import DocumentUploadForm from '../../components/documents/DocumentUploadForm'
 import { useAuth } from '../../hooks/useAuth'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import type { UserDocument, VerificationStatus } from '../../types/document'
 
@@ -31,7 +31,7 @@ function requirementStatus(docs: unknown, match: (d: UserDocument) => boolean): 
 export default function DocumentsPage() {
   const { user, isCompanyManager, refreshUser } = useAuth()
   const toast = useToast()
-  const docs = useFetch(getMyDocuments)
+  const docs = useLiveFetch(getMyDocuments)
   const list = normalizeDocuments(docs.data)
 
   const requirements: [string, VerificationStatus | 'Missing'][] = [
@@ -52,7 +52,7 @@ export default function DocumentsPage() {
         </div>
       ) : (
         <div className="alert">
-          <span>Our team usually reviews new documents within one business day. You’ll get a notification when it’s done.</span>
+          <span>You are verified when all the documents below are approved. Our team usually reviews new documents within one business day. You’ll get a notification when it’s done.</span>
         </div>
       )}
 

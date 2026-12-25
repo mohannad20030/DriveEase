@@ -2,6 +2,7 @@ const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions'
 const FREE_MODEL = 'openrouter/free'
 const THIRTY_SECONDS = 30_000
 const LONGEST_ANSWER_IN_TOKENS = 2000
+const CREATIVITY = 0.2
 
 export interface AiMessage {
   role: 'system' | 'user' | 'assistant'
@@ -30,6 +31,7 @@ export async function askOpenRouter(messages: AiMessage[]): Promise<string> {
       model: process.env.OPENROUTER_MODEL || FREE_MODEL,
       messages,
       max_tokens: LONGEST_ANSWER_IN_TOKENS,
+      temperature: CREATIVITY,
     }),
     signal: AbortSignal.timeout(THIRTY_SECONDS),
   }).catch(() => {

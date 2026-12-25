@@ -4,7 +4,7 @@ import { HttpError } from '../errors/httpError.js'
 import { notify } from '../notifications/notificationService.js'
 import {
   ACTION_TO_STATUS,
-  isVerified,
+  isApproved,
   type ReviewAction,
   type ReviewDecision,
   type VerificationStatus,
@@ -55,7 +55,6 @@ export async function uploadMyDocument(
     userId,
     documentType: input.documentType,
     documentSide: input.documentSide,
-    expiryDate: input.expiryDate,
     file,
   })
 }
@@ -217,43 +216,20 @@ export async function reviewDocumentAsAdmin(input: {
   }
 }
 
-export async function isUserVerifiedForBooking(
-  userId: number,
-  client?: PoolClient,
-): Promise<boolean> {
-  const docs = await findUserDocumentsByUserId(userId, client)
-  return docs.some((doc) => isVerified(doc))
+export async function isUserVerified(userId: number, client?: PoolClient): Promise<boolean> {
+  const documents = await findUserDocumentsByUserId(userId, client)
+  const approved = documents.filter(isApproved)
+
+  const hasId = approved.some(
+    (document) => document.documentType === 'National ID' || document.documentType === 'Passport',
+  )
+  const hasLicense = (side: 'Front' | 'Back') =>
+    approved.some((document) => document.documentType === 'Driving License' && document.documentSide === side)
+
+  return hasId && hasLicense('Front') && hasLicense('Back')
 }
 
-export async function isDriverEligibleForBooking(
-  userId: number,
-  client?: PoolClient,
-): Promise<boolean> {
-  const docs = await findUserDocumentsByUserId(userId, client)
-
-  const hasApprovedIdentity = docs.some(
-    (doc) =>
-      (doc.documentType === 'National ID' || doc.documentType === 'Passport') &&
-      doc.verificationStatus === 'Approved',
-  )
-  const hasValidLicenseSide = (side: 'Front' | 'Back') =>
-    docs.some(
-      (doc) =>
-        doc.documentType === 'Driving License' &&
-        doc.documentSide === side &&
-        doc.expiryDate !== null &&
-        isVerified(doc),
-    )
-
-  return hasApprovedIdentity && hasValidLicenseSide('Front') && hasValidLicenseSide('Back')
-}
-
-export async function isCompanyVerifiedForBooking(
-  companyId: number,
-  client?: PoolClient,
-): Promise<boolean> {
-  const docs = await findCompanyDocumentsByCompanyId(companyId, client)
-  return docs.some((doc) =>
-    isVerified({ verificationStatus: doc.verificationStatus, expiryDate: null }),
-  )
+export async function isCompanyVerifiedForBooking(companyId: number, client?: PoolClient): Promise<boolean> {
+  const documents = await findCompanyDocumentsByCompanyId(companyId, client)
+  return documents.some(isApproved)
 }

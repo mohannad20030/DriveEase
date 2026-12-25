@@ -259,16 +259,27 @@ describe.skipIf(!testDatabaseUrl)("auth SQL against a real database", () => {
     expect(await repo.findAuthUserById(999)).toBeNull();
   });
 
-  it("marks a user verified once an admin approves one of their documents", async () => {
+  it("marks a user verified only when the ID and both sides of the license are approved", async () => {
     const { id } = await repo.createCustomerWithProfile(individual());
     await pool.query(
-      "INSERT INTO user_documents (user_id, document_type, file_url, verification_status) VALUES ($1, 'ID', 'x.jpg', 'Pending')",
+      `INSERT INTO user_documents (user_id, document_type, document_side)
+       VALUES ($1, 'Passport', NULL), ($1, 'Driving License', 'Front'), ($1, 'Driving License', 'Back')`,
       [id]
     );
-    expect((await repo.findPublicUserById(id))!.isVerified).toBe(false);
+    const approve = (condition: string) =>
+      pool.query(`UPDATE user_documents SET verification_status = 'Approved' WHERE ${condition}`);
+    const isVerified = async () => (await repo.findPublicUserById(id))!.isVerified;
 
-    await pool.query("UPDATE user_documents SET verification_status = 'Approved'");
-    expect((await repo.findPublicUserById(id))!.isVerified).toBe(true);
+    expect(await isVerified()).toBe(false);
+
+    await approve("document_type = 'Passport'");
+    expect(await isVerified()).toBe(false);
+
+    await approve("document_side = 'Front'");
+    expect(await isVerified()).toBe(false);
+
+    await approve("document_side = 'Back'");
+    expect(await isVerified()).toBe(true);
   });
 
   it("finds an admin, who has no customer profile", async () => {

@@ -24,7 +24,6 @@ async function toFormData(input: UploadDocumentInput): Promise<FormData> {
   form.append('file', await shrinkDocument(input.file))
   form.append('documentType', input.documentType)
   if (input.documentSide) form.append('documentSide', input.documentSide)
-  if (input.expiryDate) form.append('expiryDate', input.expiryDate)
   return form
 }
 

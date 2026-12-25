@@ -9,6 +9,7 @@ import PageTitle from '../../components/common/PageTitle'
 import StatusBadge from '../../components/common/StatusBadge'
 import Table from '../../components/common/Table'
 import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import type { Invoice } from '../../types/invoice'
 import { calculateRentalPrice } from '../../utils/calculateRentalPrice'
 import { formatDate, formatDateTime } from '../../utils/formatDate'
@@ -72,7 +73,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
 }
 
 export default function InvoicesPage() {
-  const invoices = useFetch(getMyInvoices)
+  const invoices = useLiveFetch(getMyInvoices)
   const [open, setOpen] = useState<Invoice | null>(null)
 
   return (

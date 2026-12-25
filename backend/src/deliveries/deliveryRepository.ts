@@ -25,6 +25,8 @@ export interface Delivery {
   deliveryStatus: DeliveryStatus
   scheduledTime: Date | null
   deliveryFee: number
+  itemStatus: 'Approved' | 'Active' | 'Completed'
+  isPaid: boolean
 }
 
 export interface DeliveryFilters {
@@ -53,7 +55,12 @@ const APPROVED_DELIVERIES = `
     booking_locations.delivery_address AS "deliveryAddress",
     booking_locations.delivery_status AS "deliveryStatus",
     booking_locations.scheduled_time AS "scheduledTime",
-    booking_locations.delivery_fee::float AS "deliveryFee"
+    booking_locations.delivery_fee::float AS "deliveryFee",
+    booking_items.item_status AS "itemStatus",
+    (
+      EXISTS (SELECT 1 FROM invoices WHERE invoices.booking_id = bookings.id AND invoice_status = 'Paid')
+      OR EXISTS (SELECT 1 FROM payments WHERE payments.booking_id = bookings.id AND payment_status = 'Paid')
+    ) AS "isPaid"
   FROM booking_locations
   JOIN booking_items ON booking_items.id = booking_locations.booking_item_id
   JOIN bookings ON bookings.id = booking_items.booking_id
@@ -71,7 +78,7 @@ const MATCHES_FILTERS = `
     AND ($3::date IS NULL OR ${DAY_IN_LEBANON} = $3)
 `
 
-const FINISHED_LAST = `"deliveryStatus" IN ('Returned', 'Cancelled')`
+const FINISHED_LAST = `("itemStatus" = 'Completed' OR "deliveryStatus" = 'Cancelled')`
 
 export async function findDeliveries(
   filters: DeliveryFilters,

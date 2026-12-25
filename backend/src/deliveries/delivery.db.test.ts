@@ -111,15 +111,17 @@ describe.skipIf(!testDatabaseUrl)('pickups and deliveries with a real database',
         deliveryStatus: 'Pending',
         scheduledTime: null,
         deliveryFee: 25,
+        itemStatus: 'Approved',
+        isPaid: false,
       })
     })
 
     it('filters by type and status', async () => {
-      await updateOffice({ deliveryStatus: 'Picked Up' })
+      await updateOffice({ deliveryStatus: 'Cancelled' })
 
       expect(await getIds({ pickupType: 'Delivery' })).toEqual([DELIVERY_ID])
-      expect(await getIds({ status: 'Picked Up' })).toEqual([OFFICE_ID])
-      expect(await getIds({ pickupType: 'Delivery', status: 'Picked Up' })).toEqual([])
+      expect(await getIds({ status: 'Cancelled' })).toEqual([OFFICE_ID])
+      expect(await getIds({ pickupType: 'Delivery', status: 'Cancelled' })).toEqual([])
     })
 
     it('filters by the day in Lebanon, not the day in UTC', async () => {
@@ -135,17 +137,17 @@ describe.skipIf(!testDatabaseUrl)('pickups and deliveries with a real database',
     })
 
     it('puts finished ones last', async () => {
-      await update(DELIVERY_ID, { deliveryStatus: 'Returned' })
+      await pool.query("UPDATE booking_items SET item_status = 'Completed' WHERE id = 1")
 
       expect(await getIds()).toEqual([OFFICE_ID, DELIVERY_ID])
     })
   })
 
   describe('the status', () => {
-    it('follows a delivery from scheduled to returned', async () => {
+    it('follows a delivery until the car is handed over', async () => {
       const scheduledTime = '2090-01-01T07:30:00.000Z'
 
-      for (const deliveryStatus of ['Scheduled', 'Out for Delivery', 'Delivered', 'Returned']) {
+      for (const deliveryStatus of ['Scheduled', 'Out for Delivery', 'Cancelled']) {
         const res = await update(DELIVERY_ID, { deliveryStatus, scheduledTime })
 
         expect(res.status).toBe(200)
@@ -153,10 +155,10 @@ describe.skipIf(!testDatabaseUrl)('pickups and deliveries with a real database',
       }
     })
 
-    it('follows an office pickup from scheduled to returned', async () => {
+    it('follows an office pickup until the car is handed over', async () => {
       const scheduledTime = '2090-01-05T23:00:00.000Z'
 
-      for (const deliveryStatus of ['Scheduled', 'Picked Up', 'Returned']) {
+      for (const deliveryStatus of ['Scheduled', 'Cancelled']) {
         expect((await updateOffice({ deliveryStatus, scheduledTime })).body.deliveryStatus).toBe(deliveryStatus)
       }
     })
@@ -169,6 +171,16 @@ describe.skipIf(!testDatabaseUrl)('pickups and deliveries with a real database',
       expect(office.body.error).toBe('"Out for Delivery" cannot be used for an office pickup.')
       expect(delivery.status).toBe(400)
       expect(delivery.body.error).toBe('"Picked Up" cannot be used for a delivery.')
+    })
+
+    it.each(['Delivered', 'Returned'])('cannot be set to %s here, because the booking does it', async (deliveryStatus) => {
+      expect((await update(DELIVERY_ID, { deliveryStatus })).status).toBe(400)
+    })
+
+    it('cannot change after the car is handed over', async () => {
+      await pool.query("UPDATE booking_items SET item_status = 'Active' WHERE id = 1")
+
+      expect((await update(DELIVERY_ID, { deliveryStatus: 'Pending' })).status).toBe(409)
     })
 
     it('needs a time before it can be scheduled', async () => {
@@ -201,7 +213,7 @@ describe.skipIf(!testDatabaseUrl)('pickups and deliveries with a real database',
 
     it('does not change the totals when only the status changes', async () => {
       await createInvoice()
-      await update(DELIVERY_ID, { deliveryStatus: 'Delivered' })
+      await update(DELIVERY_ID, { deliveryStatus: 'Out for Delivery' })
 
       expect(await getTotals()).toEqual({ item: 125, booking: 325, invoice: 325 })
     })
@@ -214,7 +226,7 @@ describe.skipIf(!testDatabaseUrl)('pickups and deliveries with a real database',
       await pool.query(sql)
 
       expect((await update(DELIVERY_ID, { deliveryFee: 40 })).status).toBe(409)
-      expect((await update(DELIVERY_ID, { deliveryStatus: 'Delivered' })).status).toBe(200)
+      expect((await update(DELIVERY_ID, { deliveryStatus: 'Out for Delivery' })).status).toBe(200)
       expect(await getTotals()).toEqual({ item: 125, booking: 325, invoice: 325 })
     })
 

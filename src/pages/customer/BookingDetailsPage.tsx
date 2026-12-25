@@ -11,7 +11,7 @@ import ErrorMessage from '../../components/common/ErrorMessage'
 import Loader from '../../components/common/Loader'
 import PageTitle from '../../components/common/PageTitle'
 import StatusBadge from '../../components/common/StatusBadge'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatPrice } from '../../utils/formatPrice'
@@ -34,7 +34,7 @@ function useCountdown(until: string | null) {
 export default function BookingDetailsPage() {
   const id = Number(useParams().id)
   const toast = useToast()
-  const booking = useFetch(() => getBooking(id), [id])
+  const booking = useLiveFetch(() => getBooking(id), [id])
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [paying, setPaying] = useState(false)

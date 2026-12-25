@@ -12,8 +12,7 @@ import {
 import { notify } from '../notifications/notificationService.js'
 import {
   isCompanyVerifiedForBooking,
-  isDriverEligibleForBooking,
-  isUserVerifiedForBooking,
+  isUserVerified,
 } from '../verification/verificationService.js'
 
 const OFFICE_ADDRESS = 'DriveEase HQ, Beirut'
@@ -251,7 +250,7 @@ export async function insertBooking(
     if (customer?.customer_type === 'Company' && companyId !== null) {
       isVerified = await isCompanyVerifiedForBooking(companyId, client)
     } else if (customer?.customer_type === 'Individual') {
-      isVerified = await isUserVerifiedForBooking(userId, client)
+      isVerified = await isUserVerified(userId, client)
     }
 
     if (!isVerified) {
@@ -284,8 +283,8 @@ export async function insertBooking(
         throw new HttpError(403, 'Assigned drivers must be active members of your company.')
       }
 
-      if (!(await isDriverEligibleForBooking(driverUserId, client))) {
-        throw new HttpError(403, 'Assigned drivers need an approved ID and a valid driving license.')
+      if (!(await isUserVerified(driverUserId, client))) {
+        throw new HttpError(403, 'Assigned drivers need an approved ID and both sides of their driving license approved.')
       }
     }
 
