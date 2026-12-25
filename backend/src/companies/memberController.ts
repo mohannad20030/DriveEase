@@ -4,7 +4,7 @@ import { HttpError } from '../errors/httpError.js'
 import { getCompanyForUser } from './companyService.js'
 import {
   getCompanyMembers,
-  getEligibleDriversForUser,
+  getEligibleDrivers,
   getMyMemberships,
   requestJoinCompany,
   updateCompanyMemberStatus,
@@ -93,7 +93,7 @@ export async function handleUpdateMyCompanyMemberStatus(
 export async function handleGetEligibleDrivers(req: Request, res: Response, next: NextFunction) {
   try {
     if (!req.user) throw new HttpError(401, 'Please log in to continue.')
-    const drivers = await getEligibleDriversForUser(req.user.id)
+    const drivers = await getEligibleDrivers(req.user.id)
     res.status(200).json({ drivers })
   } catch (error) {
     next(error)

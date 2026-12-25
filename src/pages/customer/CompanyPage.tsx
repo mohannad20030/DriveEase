@@ -52,7 +52,7 @@ function ManagerView({ companyId }: ManagerViewProps) {
       <PageTitle
         eyebrow="Company"
         title={company.data?.companyName ?? 'My company'}
-        lead="Keep your company details and official documents up to date."
+        lead="Your company is verified when we approve one of its documents. Then you can book cars."
         actions={
           <Link to="/dashboard/company/members" className="btn btn-secondary btn-sm">
             Members & drivers
@@ -147,7 +147,7 @@ function MemberView() {
           ) : (
             <div className="requirements">
               {memberships.data.map((m) => (
-                <div key={m.id} className="requirement">
+                <div key={m.companyId} className="requirement">
                   <strong>{m.companyName}</strong>
                   <StatusBadge status={m.membershipStatus} />
                 </div>

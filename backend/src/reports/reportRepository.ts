@@ -1,6 +1,6 @@
 import { IS_AT_STEP } from '../bookings/bookingReviewRepository.js'
 import { pool } from '../db/database.js'
-import { isVerifiedUser } from '../verification/verifiedUserSql.js'
+import { isVerifiedCustomer } from '../verification/verifiedUserSql.js'
 
 export interface ReportTotals {
   totalRevenue: number
@@ -65,7 +65,7 @@ export async function findTotals(): Promise<ReportTotals> {
         SELECT COUNT(*)::int
         FROM users
         JOIN user_credentials ON user_credentials.user_id = users.id
-        WHERE users.role = 'Customer' AND ${isVerifiedUser('users.id')}
+        WHERE users.role = 'Customer' AND ${isVerifiedCustomer('users.id')}
       ) AS "verifiedCustomers",
       (SELECT COUNT(*)::int FROM cars WHERE car_status <> 'Retired') AS "totalCars",
       (

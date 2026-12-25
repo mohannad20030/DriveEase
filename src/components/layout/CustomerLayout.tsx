@@ -29,7 +29,7 @@ export default function CustomerLayout() {
       links: [
         { to: '/dashboard', label: 'Overview', end: true },
         { to: '/dashboard/profile', label: 'Profile' },
-        { to: '/dashboard/documents', label: 'Documents' },
+        ...(isCompanyManager ? [] : [{ to: '/dashboard/documents', label: 'Documents' }]),
         { to: '/dashboard/notifications', label: 'Notifications', count: unread.data ?? 0 },
       ],
     },

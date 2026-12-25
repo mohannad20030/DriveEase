@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Navigate } from 'react-router-dom'
 import { getMyDocuments, uploadMyDocument } from '../../api/verificationApi'
 import EmptyState from '../../components/common/EmptyState'
 import ErrorMessage from '../../components/common/ErrorMessage'
@@ -34,6 +34,8 @@ export default function DocumentsPage() {
   const docs = useLiveFetch(getMyDocuments)
   const list = normalizeDocuments(docs.data)
 
+  if (isCompanyManager) return <Navigate to="/dashboard/company" replace />
+
   const requirements: [string, VerificationStatus | 'Missing'][] = [
     ['ID card or passport', requirementStatus(list, (d) => d.documentType === 'National ID' || d.documentType === 'Passport')],
     ['Driving license (front)', requirementStatus(list, (d) => d.documentType === 'Driving License' && d.documentSide === 'Front')],
@@ -66,14 +68,6 @@ export default function DocumentsPage() {
                 {status === 'Missing' ? <span className="badge badge-red">Missing</span> : <StatusBadge status={status} />}
               </div>
             ))}
-            {isCompanyManager && (
-              <div className="requirement">
-                <strong>Company registration documents</strong>
-                <Link to="/dashboard/company" className="icon-btn">
-                  Manage
-                </Link>
-              </div>
-            )}
           </div>
         </section>
 

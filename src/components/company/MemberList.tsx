@@ -12,28 +12,28 @@ interface MemberListProps {
 export default function MemberList({ members, busyId, onRemove, onRestore }: MemberListProps) {
   return (
     <Table
-      rowKey={(m) => m.id}
+      rowKey={(member) => member.userId}
       rows={members}
       emptyText="No members yet. Share your company name so drivers can send you a join request."
       columns={[
-        { key: 'name', header: 'Name', render: (m) => <span className="strong">{m.fullName}</span> },
-        { key: 'contact', header: 'Contact', render: (m) => <>{m.email}<span className="cell-sub">{m.phone ?? ''}</span></> },
+        { key: 'name', header: 'Name', render: (member) => <span className="strong">{member.fullName}</span> },
+        { key: 'contact', header: 'Contact', render: (member) => member.email },
         {
           key: 'verified',
           header: 'Can drive',
-          render: (m) => <StatusBadge status={m.isVerified ? 'Verified' : 'Not verified'} />,
+          render: (member) => <StatusBadge status={member.isVerified ? 'Verified' : 'Not verified'} />,
         },
-        { key: 'status', header: 'Membership', render: (m) => <StatusBadge status={m.membershipStatus} /> },
+        { key: 'status', header: 'Membership', render: (member) => <StatusBadge status={member.membershipStatus} /> },
         {
           key: 'actions',
           header: '',
-          render: (m) =>
-            m.membershipStatus === 'Active' ? (
-              <button type="button" className="icon-btn danger" disabled={busyId === m.id} onClick={() => onRemove(m)}>
+          render: (member) =>
+            member.membershipStatus === 'Active' ? (
+              <button type="button" className="icon-btn danger" disabled={busyId === member.userId} onClick={() => onRemove(member)}>
                 Remove
               </button>
             ) : (
-              <button type="button" className="icon-btn" disabled={busyId === m.id} onClick={() => onRestore(m)}>
+              <button type="button" className="icon-btn" disabled={busyId === member.userId} onClick={() => onRestore(member)}>
                 Re-add
               </button>
             ),

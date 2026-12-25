@@ -11,13 +11,11 @@ export interface Company {
 }
 
 export interface CompanyMember {
-  id: number
-  companyId: number
   userId: number
   fullName: string
-  email: string
-  phone: string | null
+  email: string | null
   membershipStatus: MembershipStatus
+  isOwner: boolean
   isVerified: boolean
 }
 
@@ -28,7 +26,6 @@ export interface CompanySearchResult {
 }
 
 export interface MyMembership {
-  id: number
   companyId: number
   companyName: string
   membershipStatus: MembershipStatus

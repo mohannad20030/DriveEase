@@ -14,19 +14,19 @@ export default function JoinRequestList({ requests, busyId, onDecide }: JoinRequ
   }
   return (
     <div className="requirements">
-      {requests.map((m) => (
-        <div key={m.id} className="requirement">
+      {requests.map((member) => (
+        <div key={member.userId} className="requirement">
           <div>
-            <strong>{m.fullName}</strong>
+            <strong>{member.fullName}</strong>
             <span className="cell-sub">
-              {m.email} · <StatusBadge status={m.isVerified ? 'Verified' : 'Not verified'} />
+              {member.email} · <StatusBadge status={member.isVerified ? 'Verified' : 'Not verified'} />
             </span>
           </div>
           <div className="table-actions">
-            <button type="button" className="icon-btn success" disabled={busyId === m.id} onClick={() => onDecide(m, true)}>
+            <button type="button" className="icon-btn success" disabled={busyId === member.userId} onClick={() => onDecide(member, true)}>
               Approve
             </button>
-            <button type="button" className="icon-btn danger" disabled={busyId === m.id} onClick={() => onDecide(m, false)}>
+            <button type="button" className="icon-btn danger" disabled={busyId === member.userId} onClick={() => onDecide(member, false)}>
               Reject
             </button>
           </div>

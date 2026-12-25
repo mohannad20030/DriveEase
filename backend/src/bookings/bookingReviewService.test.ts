@@ -29,7 +29,7 @@ vi.mock('./bookingReviewRepository.js', () => ({
   findBookings: vi.fn(),
   findItemStatus: mockFindItemStatus,
   findUnavailableCars: mockFindUnavailable,
-  isActiveMember: vi.fn(),
+  isDriverOfBooking: vi.fn(),
   lockBooking: mockLockBooking,
   markCarAsHandedOver: vi.fn(),
   markCarAsReturned: vi.fn(),

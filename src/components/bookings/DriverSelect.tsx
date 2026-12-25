@@ -7,7 +7,6 @@ interface DriverSelectProps {
   error?: string
 }
 
-/** Only verified drivers can be picked; the rest are shown greyed out so the manager knows who still needs verification. */
 export default function DriverSelect({ drivers, selected, onChange, error }: DriverSelectProps) {
   const driverList = Array.isArray(drivers) ? drivers : []
   const selectedIds = Array.isArray(selected) ? selected : []
@@ -15,30 +14,30 @@ export default function DriverSelect({ drivers, selected, onChange, error }: Dri
   return (
     <div className={`field ${error ? 'has-error' : ''}`}>
       <span className="field-label">Drivers</span>
-      {driverList.length === 0 && <p className="muted">No drivers found.</p>}
+      {driverList.length === 0 && <p className="muted">No drivers yet. People have to join your company first.</p>}
       <div className="driver-list">
-        {driverList.map((d) => {
-          const isSelected = selectedIds.includes(d.userId)
+        {driverList.map((driver) => {
+          const isSelected = selectedIds.includes(driver.userId)
           return (
             <label
-              key={d.userId}
-              className={`driver-option ${isSelected ? 'selected' : ''} ${d.isVerified ? '' : 'disabled'}`}
-              title={d.isVerified ? undefined : 'This person is not verified yet'}
+              key={driver.userId}
+              className={`driver-option ${isSelected ? 'selected' : ''} ${driver.isVerified ? '' : 'disabled'}`}
+              title={driver.isVerified ? undefined : 'This person is not verified yet'}
             >
               <input
                 type="checkbox"
                 checked={isSelected}
-                disabled={!d.isVerified}
+                disabled={!driver.isVerified}
                 onChange={() =>
                   onChange(
                     isSelected
-                      ? selectedIds.filter((id) => id !== d.userId)
-                      : [...selectedIds, d.userId],
+                      ? selectedIds.filter((id) => id !== driver.userId)
+                      : [...selectedIds, driver.userId],
                   )
                 }
               />
-              {d.fullName}
-              {!d.isVerified && <span className="muted"> · not verified</span>}
+              {driver.fullName}
+              {!driver.isVerified && <span className="muted"> · not verified</span>}
             </label>
           )
         })}

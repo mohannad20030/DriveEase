@@ -1,4 +1,4 @@
-import { isVerifiedUser } from "../verification/verifiedUserSql.js";
+import { isVerifiedCustomer } from "../verification/verifiedUserSql.js";
 
 export const PUBLIC_USER_COLUMNS = `
   users.id,
@@ -11,7 +11,7 @@ export const PUBLIC_USER_COLUMNS = `
   users.created_at AS "createdAt",
   customer_profiles.customer_type AS "customerType",
   companies.id AS "companyId",
-  ${isVerifiedUser("users.id")} AS "isVerified"`;
+  ${isVerifiedCustomer("users.id")} AS "isVerified"`;
 
 export const PUBLIC_USER_TABLES = `
   users

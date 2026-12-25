@@ -9,18 +9,12 @@ vi.mock('../db/database.js', () => ({
   },
 }))
 
-vi.mock('../verification/verificationService.js', () => ({
-  isUserVerified: vi.fn(),
-}))
-
 import {
   getCompanyMembers,
-  getEligibleDriversForUser,
   getMyMemberships,
   requestJoinCompany,
   updateCompanyMemberStatus,
 } from './memberService.js'
-import { isUserVerified } from '../verification/verificationService.js'
 
 describe('memberService — join, duplicate, approve, remove & verification state', () => {
   beforeEach(() => {
@@ -253,34 +247,6 @@ describe('memberService — join, duplicate, approve, remove & verification stat
         membershipStatus: 'Pending',
         isOwner: false,
       },
-    ])
-  })
-
-  it('lists the user and the active members once, with the same check that a booking uses', async () => {
-    const member = (userId: number, fullName: string, membershipStatus = 'Active') => ({
-      userId,
-      fullName,
-      membershipStatus,
-    })
-    vi.mocked(isUserVerified).mockImplementation(async (userId) => userId !== 43)
-    mockPoolQuery
-      .mockResolvedValueOnce({ rows: [{ fullName: 'Owner User' }] })
-      .mockResolvedValueOnce({ rows: [{ companyId: 10 }] })
-      .mockResolvedValueOnce({
-        rows: [
-          member(1, 'Owner User'),
-          member(42, 'Active Driver'),
-          member(43, 'Driver Without License'),
-          member(44, 'Pending Member', 'Pending'),
-        ],
-      })
-
-    const drivers = await getEligibleDriversForUser(1)
-
-    expect(drivers).toEqual([
-      { userId: 1, fullName: 'Owner User', isVerified: true },
-      { userId: 42, fullName: 'Active Driver', isVerified: true },
-      { userId: 43, fullName: 'Driver Without License', isVerified: false },
     ])
   })
 })

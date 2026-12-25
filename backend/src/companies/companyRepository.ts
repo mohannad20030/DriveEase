@@ -112,12 +112,6 @@ export async function canUserManageCompany(
        FROM companies c
        JOIN customer_profiles cp ON cp.id = c.customer_profile_id
        WHERE c.id = $1 AND cp.user_id = $2
-     ) OR EXISTS (
-       SELECT 1
-       FROM company_members cm
-       WHERE cm.company_id = $1
-         AND cm.user_id = $2
-         AND cm.membership_status = 'Active'
      ) AS allowed`,
     [companyId, userId],
   )

@@ -16,7 +16,7 @@ import { formatDateTime, timeAgo } from '../../utils/formatDate'
 import { formatPrice } from '../../utils/formatPrice'
 
 export default function CustomerDashboardPage() {
-  const { user } = useAuth()
+  const { user, isCompanyManager } = useAuth()
   const bookings = useLiveFetch(() => getMyBookings({ limit: 50 }))
   const invoices = useLiveFetch(getMyInvoices)
   const notifications = useLiveFetch(getNotifications)
@@ -33,7 +33,10 @@ export default function CustomerDashboardPage() {
       {!user.isVerified && (
         <div className="alert alert-warning">
           <span>
-            <strong>Your account isn’t verified yet.</strong> Upload your ID or passport and both sides of your driving license to start booking.
+            <strong>Your account isn’t verified yet.</strong>{' '}
+            {isCompanyManager
+              ? 'Upload a registration document of your company to start booking.'
+              : 'Upload your ID or passport and both sides of your driving license to start booking.'}
           </span>
           <Link to="/dashboard/documents" className="btn btn-primary btn-sm">
             Upload documents
