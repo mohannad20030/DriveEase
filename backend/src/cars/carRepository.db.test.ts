@@ -70,6 +70,7 @@ describe.skipIf(!testDatabaseUrl)('carRepository against a real database', () =>
   })
 
   afterAll(async () => {
+    await pool?.query('TRUNCATE cars RESTART IDENTITY CASCADE')
     await pool?.end()
   })
 

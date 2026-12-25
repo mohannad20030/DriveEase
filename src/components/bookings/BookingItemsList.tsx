@@ -1,3 +1,4 @@
+import { fileUrl } from '../../api/client'
 import type { ReactNode } from 'react'
 import type { Booking, BookingItem } from '../../types/booking'
 import { FALLBACK_CAR_IMAGE } from '../../utils/constants'
@@ -16,7 +17,7 @@ export default function BookingItemsList({ booking, renderActions }: BookingItem
     <div className="stack">
       {booking.items.map((i) => (
         <article key={i.id} className="booking-item">
-          <img src={i.carImage ?? FALLBACK_CAR_IMAGE} alt={i.carName} />
+          <img src={fileUrl(i.carImage) ?? FALLBACK_CAR_IMAGE} alt={i.carName} />
           <div className="stack" style={{ gap: 10 }}>
             <div className="row-between">
               <h3>{i.carName}</h3>

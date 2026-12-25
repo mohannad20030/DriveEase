@@ -8,9 +8,8 @@ export interface UserDocument {
   userId: number
   documentType: UserDocumentType
   documentSide: DocumentSide | null
-  fileUrl: string
+  hasFile: boolean
   verificationStatus: VerificationStatus
-  expiryDate: string | null
   uploadedAt: string
   reviewNotes?: string | null
 }
@@ -19,7 +18,7 @@ export interface CompanyDocument {
   id: number
   companyId: number
   documentType: string
-  fileUrl: string
+  hasFile: boolean
   verificationStatus: VerificationStatus
   uploadedAt: string
   reviewNotes?: string | null
@@ -28,12 +27,12 @@ export interface CompanyDocument {
 export interface PendingDocument {
   kind: 'user' | 'company'
   id: number
+  companyId: number | null
   ownerName: string
-  ownerEmail: string
+  ownerEmail: string | null
   documentType: string
   documentSide: DocumentSide | null
-  fileUrl: string
-  expiryDate: string | null
+  hasFile: boolean
   verificationStatus: VerificationStatus
   uploadedAt: string
 }
@@ -48,6 +47,5 @@ export interface ReviewInput {
 export interface UploadDocumentInput {
   documentType: string
   documentSide?: DocumentSide | null
-  expiryDate?: string | null
   file: File
 }

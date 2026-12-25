@@ -1,6 +1,7 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { ApiError, errorMessage, fileUrl } from '../../api/client'
-import { changePassword, updateProfile, uploadProfilePhoto } from '../../api/userApi'
+import { changeEmail, changePassword, updateProfile, uploadProfilePhoto } from '../../api/userApi'
+import DeleteAccount from '../../components/account/DeleteAccount'
 import Button from '../../components/common/Button'
 import Input from '../../components/common/Input'
 import PageTitle from '../../components/common/PageTitle'
@@ -9,13 +10,14 @@ import { initials } from '../../components/layout/Sidebar'
 import { useAuth } from '../../hooks/useAuth'
 import { useToast } from '../../hooks/useToast'
 import { formatDate } from '../../utils/formatDate'
-import { PHONE_PATTERN, passwordProblem } from '../../utils/validation'
+import { shrinkPhoto } from '../../utils/shrinkPhoto'
+import { EMAIL_PATTERN, PHONE_PATTERN, fullNameProblem, passwordProblem } from '../../utils/validation'
 
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
-const MAX_PHOTO_SIZE_MB = 5
+const MAX_PHOTO_SIZE_MB = 10
 
 export default function ProfilePage() {
-  const { user, setUser } = useAuth()
+  const { user, setUser, logout } = useAuth()
   const toast = useToast()
   const [form, setForm] = useState({ fullName: user?.fullName ?? '', phone: user?.phone ?? '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -23,6 +25,10 @@ export default function ProfilePage() {
   const [pw, setPw] = useState({ current: '', next: '', confirm: '' })
   const [pwErrors, setPwErrors] = useState<Record<string, string>>({})
   const [pwSaving, setPwSaving] = useState(false)
+  const [newEmail, setNewEmail] = useState('')
+  const [emailPassword, setEmailPassword] = useState('')
+  const [emailErrors, setEmailErrors] = useState<Record<string, string>>({})
+  const [emailSaving, setEmailSaving] = useState(false)
   const [photoUploading, setPhotoUploading] = useState(false)
   const photoInput = useRef<HTMLInputElement>(null)
 
@@ -31,7 +37,8 @@ export default function ProfilePage() {
   const saveProfile = async (e: FormEvent) => {
     e.preventDefault()
     const next: Record<string, string> = {}
-    if (form.fullName.trim().length < 3) next.fullName = 'Enter your full name.'
+    const nameProblem = fullNameProblem(form.fullName)
+    if (nameProblem) next.fullName = nameProblem
     if (form.phone && !PHONE_PATTERN.test(form.phone)) next.phone = 'Enter a valid phone number.'
     setErrors(next)
     if (Object.keys(next).length) return
@@ -63,7 +70,8 @@ export default function ProfilePage() {
 
     setPhotoUploading(true)
     try {
-      const updatedUser = await uploadProfilePhoto(photo)
+      const smallPhoto = await shrinkPhoto(photo)
+      const updatedUser = await uploadProfilePhoto(smallPhoto)
       setUser(updatedUser)
       toast.show('Profile photo updated.')
     } catch (err) {
@@ -85,13 +93,41 @@ export default function ProfilePage() {
     setPwSaving(true)
     try {
       await changePassword(pw.current, pw.next)
-      setPw({ current: '', next: '', confirm: '' })
-      toast.show('Password changed.')
+      toast.show('Password changed. Please log in with your new password.')
+      logout()
     } catch (err) {
-      if (err instanceof ApiError && err.details?.currentPassword) setPwErrors({ current: err.details.currentPassword })
-      else toast.show(errorMessage(err), 'error')
+      const details = err instanceof ApiError ? err.details : undefined
+      if (details?.currentPassword || details?.newPassword) {
+        setPwErrors({ current: details.currentPassword ?? '', next: details.newPassword ?? '' })
+      } else {
+        toast.show(errorMessage(err), 'error')
+      }
     } finally {
       setPwSaving(false)
+    }
+  }
+
+  const saveEmail = async (event: FormEvent) => {
+    event.preventDefault()
+    const problems: Record<string, string> = {}
+    if (!EMAIL_PATTERN.test(newEmail.trim())) problems.newEmail = 'Enter a valid email.'
+    if (!emailPassword) problems.currentPassword = 'Enter your current password.'
+    setEmailErrors(problems)
+    if (Object.keys(problems).length > 0) return
+
+    setEmailSaving(true)
+    try {
+      await changeEmail(newEmail.trim(), emailPassword)
+      toast.show('Email changed. Please log in with your new email.')
+      logout()
+    } catch (err) {
+      if (err instanceof ApiError && err.details) {
+        setEmailErrors(err.details)
+      } else {
+        toast.show(errorMessage(err), 'error')
+      }
+    } finally {
+      setEmailSaving(false)
     }
   }
 
@@ -131,7 +167,7 @@ export default function ProfilePage() {
         <form onSubmit={saveProfile} noValidate>
           <div className="form-grid">
             <Input label="Full name" required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} error={errors.fullName} />
-            <Input label="Email" value={user.email} disabled hint="Contact support to change your email." />
+            <Input label="Email" value={user.email} disabled hint="You can change it below." />
             <Input label="Phone" type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} error={errors.phone} />
           </div>
           <div className="form-actions">
@@ -143,7 +179,39 @@ export default function ProfilePage() {
       </section>
 
       <section className="panel">
+        <h2 className="panel-title">Change email</h2>
+        <p className="muted">You will be logged out and can log in again with your new email.</p>
+        <form onSubmit={saveEmail} noValidate style={{ marginTop: 20 }}>
+          <div className="form-grid">
+            <Input
+              label="New email"
+              type="email"
+              autoComplete="email"
+              value={newEmail}
+              onChange={(event) => setNewEmail(event.target.value)}
+              error={emailErrors.newEmail}
+            />
+            <Input
+              label="Password"
+              type="password"
+              autoComplete="current-password"
+              value={emailPassword}
+              onChange={(event) => setEmailPassword(event.target.value)}
+              error={emailErrors.currentPassword}
+              hint="Your current password, to confirm it's you"
+            />
+          </div>
+          <div className="form-actions">
+            <Button type="submit" variant="secondary" loading={emailSaving}>
+              Update email
+            </Button>
+          </div>
+        </form>
+      </section>
+
+      <section className="panel">
         <h2 className="panel-title">Change password</h2>
+        <p className="muted">You will be logged out and can log in again with your new password.</p>
         <form onSubmit={savePassword} noValidate style={{ marginTop: 20 }}>
           <div className="form-grid">
             <Input
@@ -180,6 +248,8 @@ export default function ProfilePage() {
           </div>
         </form>
       </section>
+
+      <DeleteAccount />
     </>
   )
 }

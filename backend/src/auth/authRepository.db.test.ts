@@ -10,6 +10,7 @@ import { readFile } from "node:fs/promises";
 import type { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type * as AuthRepository from "./authRepository.js";
+import type * as UserRepository from "../users/userRepository.js";
 import type * as CredentialsRepository from "./credentialsRepository.js";
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
@@ -18,6 +19,7 @@ describe.skipIf(!testDatabaseUrl)("auth SQL against a real database", () => {
   let pool: Pool;
   let repo: typeof AuthRepository;
   let credentials: typeof CredentialsRepository;
+  let users: typeof UserRepository;
 
   const count = async (table: string) =>
     Number((await pool.query(`SELECT COUNT(*) FROM ${table}`)).rows[0].count);
@@ -42,6 +44,7 @@ describe.skipIf(!testDatabaseUrl)("auth SQL against a real database", () => {
     ({ pool } = await import("../db/database.js"));
     repo = await import("./authRepository.js");
     credentials = await import("./credentialsRepository.js");
+    users = await import("../users/userRepository.js");
     await pool.query(await readFile(new URL("../db/schema.sql", import.meta.url), "utf8"));
   });
 
@@ -180,9 +183,61 @@ describe.skipIf(!testDatabaseUrl)("auth SQL against a real database", () => {
     expect((await credentials.findLoginCredentials("sara@example.com"))!.passwordHash).toBe("$argon2id$new");
   });
 
+  it("changes a password: the new hash is saved and the change is logged", async () => {
+    const { id } = await repo.createCustomerWithProfile(individual());
+
+    expect(await credentials.findPasswordHashByUserId(id)).toBe("$argon2id$fake");
+    await credentials.changePasswordHash(id, "$argon2id$changed");
+
+    expect(await credentials.findPasswordHashByUserId(id)).toBe("$argon2id$changed");
+    const log = await pool.query("SELECT action FROM activity_logs WHERE user_id = $1 ORDER BY id", [id]);
+    expect(log.rows.map((row) => row.action)).toEqual(["Registered", "PASSWORD_CHANGED"]);
+    expect(await credentials.findPasswordHashByUserId(999)).toBeNull();
+  });
+
+  it("keeps one photo per user, and gives every new photo a new address", async () => {
+    const { id } = await repo.createCustomerWithProfile(individual());
+    expect((await repo.findPublicUserById(id))!.profileImageUrl).toBeNull();
+
+    await users.saveAvatar(id, { image: Buffer.from("first"), mimeType: "image/png" });
+    const firstUrl = (await repo.findPublicUserById(id))!.profileImageUrl!;
+    await users.saveAvatar(id, { image: Buffer.from("second"), mimeType: "image/jpeg" });
+    const secondUrl = (await repo.findPublicUserById(id))!.profileImageUrl!;
+
+    expect(secondUrl).not.toBe(firstUrl);
+    expect(await users.findAvatarById(firstUrl.split("/").pop()!)).toBeNull();
+    expect(await users.findAvatarById(secondUrl.split("/").pop()!)).toEqual({
+      image: Buffer.from("second"),
+      mimeType: "image/jpeg",
+    });
+  });
+
+  it("changes an email: only the new one can log in, and old reset links stop working", async () => {
+    const { id } = await repo.createCustomerWithProfile(individual());
+    await repo.createPasswordResetToken({ userId: id, tokenHash: "b".repeat(64), ttlMinutes: 60 });
+
+    await credentials.changeEmail(id, "Sara.New@Example.com");
+
+    expect(await credentials.findLoginCredentials("sara@example.com")).toBeNull();
+    expect((await credentials.findLoginCredentials("sara.new@example.com"))!.id).toBe(id);
+    const oldLink = await repo.consumeResetTokenAndUpdatePassword({ tokenHash: "b".repeat(64), newPasswordHash: "x" });
+    expect(oldLink).toBeNull();
+  });
+
+  it("refuses to change to an email that another account uses", async () => {
+    await repo.createCustomerWithProfile(individual({ email: "taken@example.com" }));
+    const { id } = await repo.createCustomerWithProfile(individual());
+
+    await expect(credentials.changeEmail(id, "TAKEN@example.com")).rejects.toMatchObject({
+      constraint: "user_credentials_email_key",
+    });
+    expect((await repo.findPublicUserById(id))!.email).toBe("sara@example.com");
+  });
+
   it("deleting a user also deletes their credentials", async () => {
     const { id } = await repo.createCustomerWithProfile(individual());
     await pool.query("DELETE FROM activity_logs");
+    await pool.query("DELETE FROM notifications WHERE user_id = $1", [id]);
     await pool.query("DELETE FROM customer_profiles WHERE user_id = $1", [id]);
 
     await pool.query("DELETE FROM users WHERE id = $1", [id]);
@@ -204,16 +259,27 @@ describe.skipIf(!testDatabaseUrl)("auth SQL against a real database", () => {
     expect(await repo.findAuthUserById(999)).toBeNull();
   });
 
-  it("marks a user verified once an admin approves one of their documents", async () => {
+  it("marks a user verified only when the ID and both sides of the license are approved", async () => {
     const { id } = await repo.createCustomerWithProfile(individual());
     await pool.query(
-      "INSERT INTO user_documents (user_id, document_type, file_url, verification_status) VALUES ($1, 'ID', 'x.jpg', 'Pending')",
+      `INSERT INTO user_documents (user_id, document_type, document_side)
+       VALUES ($1, 'Passport', NULL), ($1, 'Driving License', 'Front'), ($1, 'Driving License', 'Back')`,
       [id]
     );
-    expect((await repo.findPublicUserById(id))!.isVerified).toBe(false);
+    const approve = (condition: string) =>
+      pool.query(`UPDATE user_documents SET verification_status = 'Approved' WHERE ${condition}`);
+    const isVerified = async () => (await repo.findPublicUserById(id))!.isVerified;
 
-    await pool.query("UPDATE user_documents SET verification_status = 'Approved'");
-    expect((await repo.findPublicUserById(id))!.isVerified).toBe(true);
+    expect(await isVerified()).toBe(false);
+
+    await approve("document_type = 'Passport'");
+    expect(await isVerified()).toBe(false);
+
+    await approve("document_side = 'Front'");
+    expect(await isVerified()).toBe(false);
+
+    await approve("document_side = 'Back'");
+    expect(await isVerified()).toBe(true);
   });
 
   it("finds an admin, who has no customer profile", async () => {

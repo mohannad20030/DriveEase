@@ -2,6 +2,8 @@ import type { PoolClient } from 'pg'
 import { pool, withTransaction } from '../db/database.js'
 import type { CarSort } from './carService.js'
 import type { CarInput } from './carValidation.js'
+import { buildWhereClause, type CarFilters } from './carFilters.js'
+import { deleteUnusedCarPhotos } from './carPhotoRepository.js'
 
 export interface CarRow {
   id: number
@@ -59,89 +61,6 @@ const FEATURES_AS_JSON = `COALESCE((
   JOIN features ON features.id = car_features.feature_id
   WHERE car_features.car_id = cars.id
 ), '[]')`
-
-const CAR_NAME = `(cars.brand || ' ' || cars.model)`
-
-export interface CarFilters {
-  search?: string
-  categoryId?: number
-  transmission?: string
-  fuelType?: string
-  minSeats?: number
-  minPrice?: number
-  maxPrice?: number
-  featureIds?: number[]
-}
-
-function escapeLikeWildcards(text: string): string {
-  return text.replace(/[\\%_]/g, (character) => `\\${character}`)
-}
-
-function buildWhereClause(
-  status: string | null,
-  filters: CarFilters,
-  searchPlates: boolean,
-): { where: string; params: unknown[] } {
-  const params: unknown[] = []
-  const conditions: string[] = []
-
-  function addCondition(value: unknown, makeCondition: (placeholder: string) => string) {
-    params.push(value)
-    const placeholder = `$${params.length}`
-    conditions.push(makeCondition(placeholder))
-  }
-
-  if (status !== null) {
-    addCondition(status, (placeholder) => `cars.car_status = ${placeholder}`)
-  }
-
-  if (filters.search) {
-    const searchPattern = `%${escapeLikeWildcards(filters.search)}%`
-    if (searchPlates) {
-      addCondition(
-        searchPattern,
-        (placeholder) => `(${CAR_NAME} ILIKE ${placeholder} OR cars.license_plate ILIKE ${placeholder})`,
-      )
-    } else {
-      addCondition(searchPattern, (placeholder) => `${CAR_NAME} ILIKE ${placeholder}`)
-    }
-  }
-
-  if (filters.categoryId !== undefined) {
-    addCondition(filters.categoryId, (placeholder) => `cars.category_id = ${placeholder}`)
-  }
-  if (filters.transmission) {
-    addCondition(filters.transmission, (placeholder) => `cars.transmission = ${placeholder}`)
-  }
-  if (filters.fuelType) {
-    addCondition(filters.fuelType, (placeholder) => `cars.fuel_type = ${placeholder}`)
-  }
-  if (filters.minSeats !== undefined) {
-    addCondition(filters.minSeats, (placeholder) => `cars.seats >= ${placeholder}`)
-  }
-  if (filters.minPrice !== undefined) {
-    addCondition(filters.minPrice, (placeholder) => `cars.daily_price >= ${placeholder}`)
-  }
-  if (filters.maxPrice !== undefined) {
-    addCondition(filters.maxPrice, (placeholder) => `cars.daily_price <= ${placeholder}`)
-  }
-
-  if (filters.featureIds && filters.featureIds.length > 0) {
-    const requiredFeatureCount = filters.featureIds.length
-    addCondition(
-      filters.featureIds,
-      (placeholder) => `(
-        SELECT COUNT(*) FROM car_features
-        WHERE car_features.car_id = cars.id AND car_features.feature_id = ANY(${placeholder}::int[])
-      ) = ${requiredFeatureCount}`,
-    )
-  }
-
-  if (conditions.length === 0) {
-    return { where: 'TRUE', params }
-  }
-  return { where: conditions.join(' AND '), params }
-}
 
 export async function findCarsByStatus(options: {
   status: string | null
@@ -312,6 +231,7 @@ export async function updateCarById(id: number, car: CarInput): Promise<boolean>
     if (result.rowCount === 0) return false
 
     await replaceImagesAndFeatures(client, id, car)
+    await deleteUnusedCarPhotos(client)
     return true
   })
 }
@@ -325,6 +245,7 @@ export async function deleteCarById(id: number): Promise<boolean> {
   return withTransaction(async (client) => {
     await client.query('DELETE FROM maintenance WHERE car_id = $1', [id])
     const result = await client.query('DELETE FROM cars WHERE id = $1', [id])
+    await deleteUnusedCarPhotos(client)
     return result.rowCount === 1
   })
 }

@@ -1,6 +1,6 @@
 import { apiRequest } from './client'
 import type { Paginated } from '../types/api'
-import type { AccountStatus, UpdateProfileInput, User } from '../types/user'
+import type { AccountStatus, CustomerDetails, UpdateProfileInput, User } from '../types/user'
 
 export interface CustomerQuery {
   page?: number
@@ -13,6 +13,10 @@ export interface CustomerQuery {
 
 export function listCustomers(query: CustomerQuery): Promise<Paginated<User>> {
   return apiRequest('/users', { query: { ...query } })
+}
+
+export function getCustomerDetails(customerId: number): Promise<CustomerDetails> {
+  return apiRequest(`/users/${customerId}`)
 }
 
 export function updateUserStatus(userId: number, accountStatus: AccountStatus): Promise<User> {
@@ -29,6 +33,14 @@ export function uploadProfilePhoto(photo: File): Promise<User> {
   return apiRequest('/users/me', { method: 'PATCH', body: form })
 }
 
+export function deleteAccount(currentPassword: string): Promise<void> {
+  return apiRequest('/users/me', { method: 'DELETE', body: { currentPassword } })
+}
+
 export function changePassword(currentPassword: string, newPassword: string): Promise<void> {
   return apiRequest('/users/me/password', { method: 'PATCH', body: { currentPassword, newPassword } })
+}
+
+export function changeEmail(newEmail: string, currentPassword: string): Promise<void> {
+  return apiRequest('/users/me/email', { method: 'PATCH', body: { newEmail, currentPassword } })
 }

@@ -1,0 +1,150 @@
+import { IS_AT_STEP } from '../bookings/bookingSql.js'
+import { pool } from '../db/database.js'
+import { isVerifiedCustomer } from '../verification/verifiedUserSql.js'
+
+export interface ReportTotals {
+  totalRevenue: number
+  activeBookings: number
+  pendingBookings: number
+  unpaidBookings: number
+  bookingsToHandOver: number
+  bookingsToReturn: number
+  pendingPayments: number
+  pendingVerifications: number
+  totalCustomers: number
+  verifiedCustomers: number
+  totalCars: number
+  carsRentedNow: number
+  carsUnderMaintenance: number
+}
+
+export interface MonthRevenue {
+  month: string
+  amount: number
+}
+
+export interface StatusCount {
+  status: string
+  count: number
+}
+
+export interface TopCar {
+  carName: string
+  bookings: number
+  revenue: number
+}
+
+export interface CategoryCount {
+  category: string
+  count: number
+}
+
+const NUMBER_OF_TOP_CARS = 5
+
+export async function findTotals(): Promise<ReportTotals> {
+  const result = await pool.query<ReportTotals>(`
+    SELECT
+      (SELECT COALESCE(SUM(amount), 0)::float FROM payments WHERE payment_status = 'Paid') AS "totalRevenue",
+      (SELECT COUNT(*)::int FROM bookings WHERE booking_status = 'Approved') AS "activeBookings",
+      (SELECT COUNT(*)::int FROM bookings WHERE booking_status = 'Pending') AS "pendingBookings",
+      (SELECT COUNT(*)::int FROM bookings WHERE ${IS_AT_STEP.payment}) AS "unpaidBookings",
+      (SELECT COUNT(*)::int FROM bookings WHERE ${IS_AT_STEP.handover}) AS "bookingsToHandOver",
+      (SELECT COUNT(*)::int FROM bookings WHERE ${IS_AT_STEP.return}) AS "bookingsToReturn",
+      (SELECT COUNT(*)::int FROM payments WHERE payment_status = 'Pending') AS "pendingPayments",
+      (
+        (SELECT COUNT(*)::int FROM user_documents WHERE verification_status = 'Pending')
+        + (SELECT COUNT(*)::int FROM company_documents WHERE verification_status = 'Pending')
+      ) AS "pendingVerifications",
+      (
+        SELECT COUNT(*)::int
+        FROM users
+        JOIN user_credentials ON user_credentials.user_id = users.id
+        WHERE users.role = 'Customer'
+      ) AS "totalCustomers",
+      (
+        SELECT COUNT(*)::int
+        FROM users
+        JOIN user_credentials ON user_credentials.user_id = users.id
+        WHERE users.role = 'Customer' AND ${isVerifiedCustomer('users.id')}
+      ) AS "verifiedCustomers",
+      (SELECT COUNT(*)::int FROM cars WHERE car_status <> 'Retired') AS "totalCars",
+      (
+        SELECT COUNT(DISTINCT cars.id)::int
+        FROM cars
+        JOIN booking_items ON booking_items.car_id = cars.id
+        WHERE cars.car_status <> 'Retired' AND booking_items.item_status = 'Active'
+      ) AS "carsRentedNow",
+      (
+        SELECT COUNT(DISTINCT cars.id)::int
+        FROM cars
+        LEFT JOIN maintenance ON maintenance.car_id = cars.id
+        WHERE cars.car_status = 'Under Maintenance'
+           OR (cars.car_status <> 'Retired' AND maintenance.maintenance_status = 'In Progress')
+      ) AS "carsUnderMaintenance"
+  `)
+  return result.rows[0]
+}
+
+export async function findRevenueOfLastSixMonths(): Promise<MonthRevenue[]> {
+  const result = await pool.query<MonthRevenue>(`
+    WITH months AS (
+      SELECT generate_series(
+        date_trunc('month', NOW() AT TIME ZONE 'Asia/Beirut') - INTERVAL '5 months',
+        date_trunc('month', NOW() AT TIME ZONE 'Asia/Beirut'),
+        INTERVAL '1 month'
+      ) AS month
+    )
+    SELECT
+      TO_CHAR(months.month, 'Mon') AS month,
+      COALESCE(SUM(payments.amount), 0)::float AS amount
+    FROM months
+    LEFT JOIN payments
+      ON date_trunc('month', payments.created_at AT TIME ZONE 'Asia/Beirut') = months.month
+      AND payments.payment_status = 'Paid'
+    GROUP BY months.month
+    ORDER BY months.month
+  `)
+  return result.rows
+}
+
+export async function countBookingsByStatus(): Promise<StatusCount[]> {
+  const result = await pool.query<StatusCount>(`
+    SELECT statuses.status, COUNT(bookings.id)::int AS count
+    FROM (
+      VALUES (1, 'Pending'), (2, 'Approved'), (3, 'Completed'), (4, 'Rejected'), (5, 'Cancelled'), (6, 'Expired')
+    ) AS statuses (position, status)
+    LEFT JOIN bookings ON bookings.booking_status = statuses.status
+    GROUP BY statuses.position, statuses.status
+    ORDER BY statuses.position
+  `)
+  return result.rows
+}
+
+export async function findTopCars(): Promise<TopCar[]> {
+  const result = await pool.query<TopCar>(
+    `SELECT
+       cars.brand || ' ' || cars.model AS "carName",
+       COUNT(*)::int AS bookings,
+       COALESCE(SUM(booking_items.item_total), 0)::float AS revenue
+     FROM booking_items
+     JOIN cars ON cars.id = booking_items.car_id
+     WHERE booking_items.item_status IN ('Approved', 'Active', 'Completed')
+     GROUP BY cars.brand, cars.model
+     ORDER BY bookings DESC, revenue DESC, "carName"
+     LIMIT $1`,
+    [NUMBER_OF_TOP_CARS],
+  )
+  return result.rows
+}
+
+export async function countCarsByCategory(): Promise<CategoryCount[]> {
+  const result = await pool.query<CategoryCount>(`
+    SELECT COALESCE(categories.name, 'No category') AS category, COUNT(*)::int AS count
+    FROM cars
+    LEFT JOIN categories ON categories.id = cars.category_id
+    WHERE cars.car_status <> 'Retired'
+    GROUP BY categories.name
+    ORDER BY count DESC, category
+  `)
+  return result.rows
+}

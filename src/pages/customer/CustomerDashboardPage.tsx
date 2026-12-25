@@ -1,3 +1,4 @@
+import { fileUrl } from '../../api/client'
 import { Link } from 'react-router-dom'
 import { getMyBookings } from '../../api/bookingApi'
 import { getMyInvoices } from '../../api/invoiceApi'
@@ -9,16 +10,16 @@ import Loader from '../../components/common/Loader'
 import PageTitle from '../../components/common/PageTitle'
 import StatusBadge from '../../components/common/StatusBadge'
 import { useAuth } from '../../hooks/useAuth'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { FALLBACK_CAR_IMAGE } from '../../utils/constants'
 import { formatDateTime, timeAgo } from '../../utils/formatDate'
 import { formatPrice } from '../../utils/formatPrice'
 
 export default function CustomerDashboardPage() {
-  const { user } = useAuth()
-  const bookings = useFetch(() => getMyBookings({ limit: 100 }))
-  const invoices = useFetch(getMyInvoices)
-  const notifications = useFetch(getNotifications)
+  const { user, isCompanyManager } = useAuth()
+  const bookings = useLiveFetch(() => getMyBookings({ limit: 50 }))
+  const invoices = useLiveFetch(getMyInvoices)
+  const notifications = useLiveFetch(getNotifications)
 
   if (!user) return null
   const all = bookings.data?.data ?? []
@@ -32,7 +33,10 @@ export default function CustomerDashboardPage() {
       {!user.isVerified && (
         <div className="alert alert-warning">
           <span>
-            <strong>Your account isn’t verified yet.</strong> Upload your ID or passport and both sides of your driving license to start booking.
+            <strong>Your account isn’t verified yet.</strong>{' '}
+            {isCompanyManager
+              ? 'Upload a registration document of your company to start booking.'
+              : 'Upload your ID or passport and both sides of your driving license to start booking.'}
           </span>
           <Link to="/dashboard/documents" className="btn btn-primary btn-sm">
             Upload documents
@@ -91,7 +95,7 @@ export default function CustomerDashboardPage() {
                     <StatusBadge status={b.bookingStatus} />
                   </div>
                   <div className="booking-car">
-                    <img src={b.items[0]?.carImage ?? FALLBACK_CAR_IMAGE} alt="" />
+                    <img src={fileUrl(b.items[0]?.carImage ?? null) ?? FALLBACK_CAR_IMAGE} alt="" />
                     <div>
                       <strong>
                         {b.items[0]?.carName}

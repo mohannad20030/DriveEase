@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { listCars } from '../../api/carApi'
+import { listAllCars } from '../../api/carApi'
 import { errorMessage } from '../../api/client'
 import { createMaintenance, deleteMaintenance, listMaintenance, updateMaintenance } from '../../api/maintenanceApi'
+import CarCalendarPanel from '../../components/cars/CarCalendarPanel'
 import Button from '../../components/common/Button'
 import ConfirmDialog from '../../components/common/ConfirmDialog'
 import ErrorMessage from '../../components/common/ErrorMessage'
@@ -15,6 +16,7 @@ import StatusBadge from '../../components/common/StatusBadge'
 import Table from '../../components/common/Table'
 import { useDebounce } from '../../hooks/useDebounce'
 import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import type { Maintenance, MaintenanceStatus } from '../../types/maintenance'
 import { MAINTENANCE_STATUSES, TABLE_PAGE_SIZE } from '../../utils/constants'
@@ -34,8 +36,9 @@ export default function AdminMaintenancePage() {
   const [status, setStatus] = useState<MaintenanceStatus | ''>('')
   const [page, setPage] = useState(1)
   const debounced = useDebounce(search)
-  const records = useFetch(() => listMaintenance({ search: debounced, status, page, limit: TABLE_PAGE_SIZE }), [debounced, status, page])
-  const cars = useFetch(() => listCars({ status: 'All', limit: 500, sort: 'name' }))
+  const records = useLiveFetch(() => listMaintenance({ search: debounced, status, page, limit: TABLE_PAGE_SIZE }), [debounced, status, page])
+  const cars = useFetch(listAllCars)
+  const [calendarVersion, setCalendarVersion] = useState(0)
   const [editing, setEditing] = useState<Maintenance | 'new' | null>(null)
   const [form, setForm] = useState(emptyForm)
   const [formError, setFormError] = useState('')
@@ -58,8 +61,13 @@ export default function AdminMaintenancePage() {
     )
   }
 
-  const save = async (e: FormEvent) => {
-    e.preventDefault()
+  const reloadPage = () => {
+    records.reload()
+    setCalendarVersion(calendarVersion + 1)
+  }
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault()
     if (!form.carId) return setFormError('Choose a car.')
     if (new Date(form.endDate) <= new Date(form.startDate)) return setFormError('The end must be after the start.')
     setSaving(true)
@@ -75,9 +83,9 @@ export default function AdminMaintenancePage() {
       else if (editing) await updateMaintenance(editing.id, input)
       toast.show('Maintenance saved.')
       setEditing(null)
-      records.reload()
-    } catch (err) {
-      setFormError(errorMessage(err))
+      reloadPage()
+    } catch (error) {
+      setFormError(errorMessage(error))
     } finally {
       setSaving(false)
     }
@@ -89,14 +97,19 @@ export default function AdminMaintenancePage() {
     try {
       await deleteMaintenance(deleting.id)
       toast.show('Maintenance deleted.')
-      records.reload()
-    } catch (err) {
-      toast.show(errorMessage(err), 'error')
+      reloadPage()
+    } catch (error) {
+      toast.show(errorMessage(error), 'error')
     } finally {
       setSaving(false)
       setDeleting(null)
     }
   }
+
+  const carOptions = (cars.data ?? []).map((car) => ({
+    value: car.id,
+    label: `${car.brand} ${car.model} · ${car.licensePlate}`,
+  }))
 
   return (
     <>
@@ -107,8 +120,8 @@ export default function AdminMaintenancePage() {
         actions={<Button size="sm" onClick={() => open('new')}>+ Schedule</Button>}
       />
       <div className="toolbar">
-        <SearchBar value={search} onChange={(v) => { setSearch(v); setPage(1) }} placeholder="Car or description…" />
-        <Select aria-label="Status" placeholder="All statuses" value={status} options={MAINTENANCE_STATUSES} onChange={(e) => { setStatus(e.target.value as MaintenanceStatus | ''); setPage(1) }} />
+        <SearchBar value={search} onChange={(text) => { setSearch(text); setPage(1) }} placeholder="Car or description…" />
+        <Select aria-label="Status" placeholder="All statuses" value={status} options={MAINTENANCE_STATUSES} onChange={(event) => { setStatus(event.target.value as MaintenanceStatus | ''); setPage(1) }} />
       </div>
       {records.error ? (
         <ErrorMessage message={records.error} onRetry={records.reload} />
@@ -117,23 +130,23 @@ export default function AdminMaintenancePage() {
           <Table
             loading={records.loading}
             rows={records.data?.data ?? null}
-            rowKey={(m) => m.id}
+            rowKey={(record) => record.id}
             emptyText="No maintenance records."
             columns={[
-              { key: 'car', header: 'Car', render: (m) => <span className="strong">{m.carName}</span> },
-              { key: 'from', header: 'From', render: (m) => formatDateTime(m.startDate) },
-              { key: 'to', header: 'To', render: (m) => formatDateTime(m.endDate) },
-              { key: 'desc', header: 'Work', render: (m) => m.description ?? '—' },
-              { key: 'status', header: 'Status', render: (m) => <StatusBadge status={m.maintenanceStatus} /> },
+              { key: 'car', header: 'Car', render: (record) => <span className="strong">{record.carName}</span> },
+              { key: 'from', header: 'From', render: (record) => formatDateTime(record.startDate) },
+              { key: 'to', header: 'To', render: (record) => formatDateTime(record.endDate) },
+              { key: 'desc', header: 'Work', render: (record) => record.description ?? '—' },
+              { key: 'status', header: 'Status', render: (record) => <StatusBadge status={record.maintenanceStatus} /> },
               {
                 key: 'actions',
                 header: '',
-                render: (m) => (
+                render: (record) => (
                   <div className="table-actions">
-                    <button type="button" className="icon-btn" onClick={() => open(m)}>
+                    <button type="button" className="icon-btn" onClick={() => open(record)}>
                       Edit
                     </button>
-                    <button type="button" className="icon-btn danger" onClick={() => setDeleting(m)}>
+                    <button type="button" className="icon-btn danger" onClick={() => setDeleting(record)}>
                       Delete
                     </button>
                   </div>
@@ -145,6 +158,8 @@ export default function AdminMaintenancePage() {
         </>
       )}
 
+      <CarCalendarPanel carOptions={carOptions} version={calendarVersion} />
+
       <Modal open={editing !== null} title={editing === 'new' ? 'Schedule maintenance' : 'Edit maintenance'} onClose={() => setEditing(null)}>
         <form onSubmit={save} className="stack" noValidate>
           <Select
@@ -152,15 +167,16 @@ export default function AdminMaintenancePage() {
             required
             placeholder="Choose a car"
             value={form.carId}
-            onChange={(e) => setForm({ ...form, carId: e.target.value })}
-            options={(cars.data?.data ?? []).map((c) => ({ value: c.id, label: `${c.brand} ${c.model} · ${c.licensePlate}` }))}
+            onChange={(event) => setForm({ ...form, carId: event.target.value })}
+            options={carOptions}
+            error={cars.error ?? undefined}
           />
           <div className="form-grid">
-            <Input label="Start" type="datetime-local" required value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
-            <Input label="End" type="datetime-local" required value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
+            <Input label="Start" type="datetime-local" required value={form.startDate} onChange={(event) => setForm({ ...form, startDate: event.target.value })} />
+            <Input label="End" type="datetime-local" required value={form.endDate} onChange={(event) => setForm({ ...form, endDate: event.target.value })} />
           </div>
-          <Select label="Status" value={form.maintenanceStatus} options={MAINTENANCE_STATUSES} onChange={(e) => setForm({ ...form, maintenanceStatus: e.target.value as MaintenanceStatus })} />
-          <Input label="Work to do" multiline value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          <Select label="Status" value={form.maintenanceStatus} options={MAINTENANCE_STATUSES} onChange={(event) => setForm({ ...form, maintenanceStatus: event.target.value as MaintenanceStatus })} />
+          <Input label="Work to do" multiline value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
           {formError && <p className="field-error">{formError}</p>}
           <div className="form-actions" style={{ marginTop: 6 }}>
             <Button type="submit" loading={saving}>

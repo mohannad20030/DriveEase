@@ -13,9 +13,12 @@ dist-ssr
 *.local
 .env
 
-# Uploaded customer documents and car images (keep the folder, not the files)
-backend/uploads/*
-!backend/uploads/.gitkeep
+# Ignore the entire private-documents folder
+backend/storage/private-documents/
+
+
+# Old local uploads (files are saved in the database now)
+backend/uploads/
 
 # Editor directories and files
 .vscode/*

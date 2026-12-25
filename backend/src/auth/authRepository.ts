@@ -1,23 +1,8 @@
 import { pool, withTransaction } from "../db/database.js";
 import type { AccountStatus, AuthUser, CustomerType, PublicUser } from "../types/auth.js";
 import { saveCredentials, updatePasswordHash } from "./credentialsRepository.js";
-
-const PUBLIC_USER_COLUMNS = `
-  users.id,
-  users.full_name AS "fullName",
-  user_credentials.email,
-  users.phone,
-  users.role,
-  users.account_status AS "accountStatus",
-  users.profile_image_url AS "profileImageUrl",
-  users.created_at AS "createdAt",
-  customer_profiles.customer_type AS "customerType",
-  companies.id AS "companyId",
-  EXISTS (
-    SELECT 1 FROM user_documents
-    WHERE user_documents.user_id = users.id
-      AND user_documents.verification_status = 'Approved'
-  ) AS "isVerified"`;
+import { PUBLIC_USER_COLUMNS, PUBLIC_USER_TABLES } from "./publicUserSql.js";
+import { notify } from "../notifications/notificationService.js";
 
 export interface CreateCustomerParams {
   fullName: string;
@@ -38,17 +23,13 @@ interface NewUserRow {
   phone: string | null;
   role: PublicUser["role"];
   accountStatus: AccountStatus;
-  profileImageUrl: string | null;
   createdAt: string;
 }
 
 export async function findPublicUserById(id: number): Promise<PublicUser | null> {
   const result = await pool.query<PublicUser>(
     `SELECT ${PUBLIC_USER_COLUMNS}
-     FROM users
-     JOIN user_credentials ON user_credentials.user_id = users.id
-     LEFT JOIN customer_profiles ON customer_profiles.user_id = users.id
-     LEFT JOIN companies ON companies.customer_profile_id = customer_profiles.id
+     FROM ${PUBLIC_USER_TABLES}
      WHERE users.id = $1`,
     [id]
   );
@@ -80,7 +61,6 @@ export async function createCustomerWithProfile(params: CreateCustomerParams): P
          phone,
          role,
          account_status AS "accountStatus",
-         profile_image_url AS "profileImageUrl",
          created_at AS "createdAt"`,
       [params.fullName, params.phone ?? null]
     );
@@ -123,9 +103,17 @@ export async function createCustomerWithProfile(params: CreateCustomerParams): P
       [newUser.id]
     );
 
+    await notify(
+      newUser.id,
+      "Welcome to DriveEase",
+      "Your customer account has been created.",
+      client,
+    );
+
     return {
       ...newUser,
       email: savedEmail,
+      profileImageUrl: null,
       customerType: params.customerType,
       companyId: companyId,
       isVerified: false,

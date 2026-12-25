@@ -7,6 +7,7 @@ import { getEligibleDrivers } from '../../api/companyApi'
 import BookingItemForm from '../../components/bookings/BookingItemForm'
 import BookingSummary from '../../components/bookings/BookingSummary'
 import EmptyState from '../../components/common/EmptyState'
+import ErrorMessage from '../../components/common/ErrorMessage'
 import PageTitle from '../../components/common/PageTitle'
 import { useAuth } from '../../hooks/useAuth'
 import { useBookingDraft } from '../../hooks/useBookingDraft'
@@ -54,6 +55,16 @@ export default function NewBookingPage() {
     if (!user || isCompanyManager) return
     items.filter((i) => i.driverUserIds.length === 0).forEach((i) => updateItem(i.key, { driverUserIds: [user.id] }))
   }, [items, user, isCompanyManager, updateItem])
+
+  useEffect(() => {
+    const allowedDrivers = drivers.data
+    if (!allowedDrivers) return
+
+    items.forEach((item) => {
+      const allowedIds = item.driverUserIds.filter((id) => allowedDrivers.some((driver) => driver.userId === id))
+      if (allowedIds.length < item.driverUserIds.length) updateItem(item.key, { driverUserIds: allowedIds })
+    })
+  }, [items, drivers.data, updateItem])
 
   // Re-check availability shortly after the dates of any car change.
   const datesKey = items.map((i) => `${i.key}|${i.carId}|${i.startDate}|${i.endDate}`).join(';')
@@ -137,6 +148,8 @@ export default function NewBookingPage() {
         </div>
       )}
 
+      {drivers.error && <ErrorMessage message={drivers.error} onRetry={drivers.reload} />}
+
       {items.length === 0 ? (
         <section className="panel">
           <EmptyState
@@ -167,11 +180,11 @@ export default function NewBookingPage() {
             ))}
             {isCompanyManager && (
               <p className="muted" style={{ marginTop: 14 }}>
-                Need another driver? Approve their join request in{' '}
+                A driver needs a normal account and has to join your company. Accept join requests in{' '}
                 <Link to="/dashboard/company/members" className="text-red">
                   Members & drivers
                 </Link>
-                . Only verified members can be assigned.
+                . Your company account cannot drive.
               </p>
             )}
           </div>

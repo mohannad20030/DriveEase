@@ -21,10 +21,15 @@ export interface ReportSummary {
   totalRevenue: number
   activeBookings: number
   pendingBookings: number
+  unpaidBookings: number
+  bookingsToHandOver: number
+  bookingsToReturn: number
+  pendingPayments: number
   pendingVerifications: number
   totalCustomers: number
   verifiedCustomers: number
   totalCars: number
+  carsRentedNow: number
   carsUnderMaintenance: number
   revenueByMonth: { month: string; amount: number }[]
   bookingsByStatus: { status: string; count: number }[]

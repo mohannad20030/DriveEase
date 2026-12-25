@@ -3,7 +3,7 @@ import ErrorMessage from '../../components/common/ErrorMessage'
 import Loader from '../../components/common/Loader'
 import PageTitle from '../../components/common/PageTitle'
 import Table from '../../components/common/Table'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { formatPrice } from '../../utils/formatPrice'
 
 function HBars({ rows }: { rows: { label: string; value: number }[] }) {
@@ -24,11 +24,12 @@ function HBars({ rows }: { rows: { label: string; value: number }[] }) {
 }
 
 export default function AdminReportsPage() {
-  const summary = useFetch(getReportSummary)
+  const summary = useLiveFetch(getReportSummary)
   if (summary.loading && !summary.data) return <Loader />
   if (summary.error || !summary.data) return <ErrorMessage message={summary.error ?? ''} onRetry={summary.reload} />
   const s = summary.data
   const maxRevenue = Math.max(1, ...s.revenueByMonth.map((m) => m.amount))
+  const fleetInUse = s.totalCars === 0 ? 0 : Math.round((s.carsRentedNow / s.totalCars) * 100)
   const totalBookings = s.bookingsByStatus.reduce((sum, b) => sum + b.count, 0)
 
   return (
@@ -52,6 +53,17 @@ export default function AdminReportsPage() {
           <span>Fleet</span>
           <strong>{s.totalCars}</strong>
           <small>{s.carsUnderMaintenance} under maintenance</small>
+        </div>
+        <div className="stat-card">
+          <span>Fleet in use</span>
+          <strong>{fleetInUse}%</strong>
+          <small>
+            {s.carsRentedNow} of {s.totalCars} cars rented now
+          </small>
+        </div>
+        <div className="stat-card">
+          <span>Documents to review</span>
+          <strong>{s.pendingVerifications}</strong>
         </div>
       </div>
 

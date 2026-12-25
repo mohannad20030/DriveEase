@@ -4,7 +4,11 @@ import { useAuth } from '../../hooks/useAuth'
 import { useBookingDraft } from '../../hooks/useBookingDraft'
 import { Logo } from './Logo'
 
-export default function Navbar() {
+interface NavbarProps {
+  unreadNotificationCount?: number | null
+}
+
+export default function Navbar({ unreadNotificationCount }: NavbarProps) {
   const { user, isAdmin, logout } = useAuth()
   const { items } = useBookingDraft()
   const [open, setOpen] = useState(false)
@@ -45,6 +49,23 @@ export default function Navbar() {
         )}
         {user ? (
           <>
+            {!isAdmin && (
+              <NavLink
+                to="/dashboard/notifications"
+                className="notification-bell"
+                aria-label={`Notifications${unreadNotificationCount ? `, ${unreadNotificationCount} unread` : ''}`}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+                </svg>
+                <span className="notification-bell-label">Notifications</span>
+                {unreadNotificationCount != null && unreadNotificationCount > 0 && (
+                  <span className="nav-count">
+                    {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
+                  </span>
+                )}
+              </NavLink>
+            )}
             <NavLink to={isAdmin ? '/admin' : '/dashboard'} end={false}>
               {isAdmin ? 'Admin' : 'Dashboard'}
             </NavLink>

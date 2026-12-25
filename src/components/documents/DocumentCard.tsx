@@ -1,19 +1,22 @@
 import type { CompanyDocument, UserDocument } from '../../types/document'
 import { formatDate } from '../../utils/formatDate'
 import StatusBadge from '../common/StatusBadge'
+import PrivateFile from './PrivateFile'
 
-type Doc = (UserDocument | CompanyDocument) & { documentSide?: string | null; expiryDate?: string | null }
-
-export function isImage(url: string): boolean {
-  return url.startsWith('data:image') || url.startsWith('blob:') || /\.(png|jpe?g|webp|avif|gif)(\?|$)/i.test(url) || url.includes('images.unsplash.com')
+type Doc = (UserDocument | CompanyDocument) & {
+  companyId?: number
+  documentSide?: string | null
 }
 
 export default function DocumentCard({ document }: { document: Doc }) {
   return (
     <article className="doc-card">
-      <a className="doc-preview" href={document.fileUrl} target="_blank" rel="noreferrer">
-        {isImage(document.fileUrl) ? <img src={document.fileUrl} alt={document.documentType} /> : 'Open file'}
-      </a>
+      <PrivateFile
+        documentId={document.id}
+        companyId={document.companyId}
+        hasFile={document.hasFile}
+        name={document.documentType}
+      />
       <div className="row-between">
         <h4>
           {document.documentType}
@@ -23,7 +26,6 @@ export default function DocumentCard({ document }: { document: Doc }) {
       </div>
       <span className="muted" style={{ fontSize: 13 }}>
         Uploaded {formatDate(document.uploadedAt)}
-        {document.expiryDate ? ` · expires ${formatDate(document.expiryDate)}` : ''}
       </span>
       {document.reviewNotes && <p className="doc-note">{document.reviewNotes}</p>}
     </article>

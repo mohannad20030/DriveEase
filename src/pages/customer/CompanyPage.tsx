@@ -16,15 +16,20 @@ import DocumentUploadForm from '../../components/documents/DocumentUploadForm'
 import { useAuth } from '../../hooks/useAuth'
 import { useDebounce } from '../../hooks/useDebounce'
 import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import type { CompanyInput } from '../../types/company'
 import { COMPANY_DOCUMENT_TYPES } from '../../utils/constants'
 
-function ManagerView() {
+interface ManagerViewProps {
+  companyId: number
+}
+
+function ManagerView({ companyId }: ManagerViewProps) {
   const toast = useToast()
   const { refreshUser } = useAuth()
   const company = useFetch(getMyCompany)
-  const documents = useFetch(getCompanyDocuments)
+  const documents = useLiveFetch(() => getCompanyDocuments(companyId), [companyId])
   const [saving, setSaving] = useState(false)
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({})
 
@@ -47,7 +52,7 @@ function ManagerView() {
       <PageTitle
         eyebrow="Company"
         title={company.data?.companyName ?? 'My company'}
-        lead="Keep your company details and official documents up to date."
+        lead="Your company is verified when we approve one of its documents. Then you can book cars."
         actions={
           <Link to="/dashboard/company/members" className="btn btn-secondary btn-sm">
             Members & drivers
@@ -75,9 +80,8 @@ function ManagerView() {
           <DocumentUploadForm
             documentTypes={COMPANY_DOCUMENT_TYPES}
             withSide={false}
-            withExpiry={false}
             onUpload={async (input) => {
-              await uploadCompanyDocument(input)
+              await uploadCompanyDocument(companyId, input)
               toast.show('Company document uploaded.')
               documents.reload()
               refreshUser()
@@ -107,7 +111,7 @@ function ManagerView() {
 
 function MemberView() {
   const toast = useToast()
-  const memberships = useFetch(getMyMemberships)
+  const memberships = useLiveFetch(getMyMemberships)
   const [search, setSearch] = useState('')
   const debounced = useDebounce(search)
   const results = useFetch(() => (debounced.trim().length >= 2 ? searchCompanies(debounced) : Promise.resolve([])), [debounced])
@@ -143,7 +147,7 @@ function MemberView() {
           ) : (
             <div className="requirements">
               {memberships.data.map((m) => (
-                <div key={m.id} className="requirement">
+                <div key={m.companyId} className="requirement">
                   <strong>{m.companyName}</strong>
                   <StatusBadge status={m.membershipStatus} />
                 </div>
@@ -191,6 +195,9 @@ function MemberView() {
 }
 
 export default function CompanyPage() {
-  const { isCompanyManager } = useAuth()
-  return isCompanyManager ? <ManagerView /> : <MemberView />
+  const { user } = useAuth()
+  const companyId = user?.companyId
+
+  if (companyId) return <ManagerView companyId={companyId} />
+  return <MemberView />
 }

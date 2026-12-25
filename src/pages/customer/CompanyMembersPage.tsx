@@ -9,24 +9,24 @@ import PageTitle from '../../components/common/PageTitle'
 import JoinRequestList from '../../components/company/JoinRequestList'
 import MemberList from '../../components/company/MemberList'
 import { useAuth } from '../../hooks/useAuth'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import type { CompanyMember, MembershipStatus } from '../../types/company'
 
 export default function CompanyMembersPage() {
   const { isCompanyManager } = useAuth()
   const toast = useToast()
-  const members = useFetch(getMembers)
+  const members = useLiveFetch(getMembers)
   const [busyId, setBusyId] = useState<number | null>(null)
   const [removing, setRemoving] = useState<CompanyMember | null>(null)
 
   if (!isCompanyManager) return <Navigate to="/dashboard/company" replace />
 
   const setStatus = async (member: CompanyMember, status: MembershipStatus, message: string) => {
-    setBusyId(member.id)
+    setBusyId(member.userId)
     try {
-      const updated = await updateMemberStatus(member.id, status)
-      members.setData(members.data?.map((m) => (m.id === updated.id ? updated : m)) ?? null)
+      await updateMemberStatus(member.userId, status)
+      members.reload()
       toast.show(message)
     } catch (err) {
       toast.show(errorMessage(err), 'error')
@@ -36,15 +36,16 @@ export default function CompanyMembersPage() {
     }
   }
 
-  const pending = members.data?.filter((m) => m.membershipStatus === 'Pending') ?? []
-  const others = members.data?.filter((m) => m.membershipStatus !== 'Pending') ?? []
+  const people = (members.data ?? []).filter((member) => !member.isOwner)
+  const requests = people.filter((member) => member.membershipStatus === 'Pending')
+  const drivers = people.filter((member) => member.membershipStatus !== 'Pending')
 
   return (
     <>
       <PageTitle
         eyebrow="Company"
         title="Members & drivers"
-        lead="Approve the people who drive for your company. Only verified members can be assigned to bookings."
+        lead="Only you can see this list. Accept people with a normal account, then choose them as drivers when you book."
       />
       {members.error ? (
         <ErrorMessage message={members.error} onRetry={members.reload} />
@@ -53,13 +54,17 @@ export default function CompanyMembersPage() {
       ) : (
         <>
           <section className="panel">
-            <h2 className="panel-title">Join requests {pending.length > 0 && <span className="nav-count">{pending.length}</span>}</h2>
+            <h2 className="panel-title">
+              Join requests {requests.length > 0 && <span className="nav-count">{requests.length}</span>}
+            </h2>
             <div style={{ marginTop: 18 }}>
               <JoinRequestList
-                requests={pending}
+                requests={requests}
                 busyId={busyId}
-                onDecide={(m, approve) =>
-                  setStatus(m, approve ? 'Active' : 'Rejected', approve ? `${m.fullName} joined your company.` : 'Request rejected.')
+                onDecide={(member, accept) =>
+                  accept
+                    ? setStatus(member, 'Active', `${member.fullName} joined your company.`)
+                    : setStatus(member, 'Rejected', 'Request rejected.')
                 }
               />
             </div>
@@ -68,10 +73,10 @@ export default function CompanyMembersPage() {
             <h2 className="panel-title">Members</h2>
             <div style={{ marginTop: 18 }}>
               <MemberList
-                members={others}
+                members={drivers}
                 busyId={busyId}
                 onRemove={setRemoving}
-                onRestore={(m) => setStatus(m, 'Active', `${m.fullName} is a member again.`)}
+                onRestore={(member) => setStatus(member, 'Active', `${member.fullName} is a member again.`)}
               />
             </div>
           </section>
@@ -83,7 +88,7 @@ export default function CompanyMembersPage() {
         message={`${removing?.fullName ?? ''} won’t be able to drive your company’s rentals anymore.`}
         confirmText="Remove"
         danger
-        loading={busyId === removing?.id}
+        loading={busyId !== null}
         onConfirm={() => removing && setStatus(removing, 'Removed', 'Member removed.')}
         onCancel={() => setRemoving(null)}
       />

@@ -1,4 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { uploadCarPhoto } from '../../api/carApi'
+import { errorMessage, fileUrl } from '../../api/client'
 import type { Car, CarInput, Category, Feature } from '../../types/car'
 import { CAR_STATUSES, FUEL_TYPES, TRANSMISSIONS } from '../../utils/constants'
 import Button from '../common/Button'
@@ -50,11 +52,34 @@ export default function CarForm({ initial, categories, features, saving, serverE
     ],
   )
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [photoUploading, setPhotoUploading] = useState(false)
+  const photoInput = useRef<HTMLInputElement>(null)
   const allErrors = { ...serverErrors, ...errors }
 
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => {
     setForm((f) => ({ ...f, [key]: e.target.value }))
     setErrors((er) => ({ ...er, [key]: '' }))
+  }
+
+  const addUploadedPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
+    const photo = event.target.files?.[0]
+    event.target.value = ''
+    if (!photo) return
+
+    setPhotoUploading(true)
+    setErrors((oldErrors) => ({ ...oldErrors, images: '' }))
+    try {
+      const imageUrl = await uploadCarPhoto(photo)
+      setImages((oldImages) => {
+        const filledImages = oldImages.filter((image) => image.imageUrl.trim())
+        const hasMainPhoto = filledImages.some((image) => image.isPrimary)
+        return [...filledImages, { imageUrl, imageType: 'Exterior', isPrimary: !hasMainPhoto }]
+      })
+    } catch (error) {
+      setErrors((oldErrors) => ({ ...oldErrors, images: errorMessage(error) }))
+    } finally {
+      setPhotoUploading(false)
+    }
   }
 
   const optionalNumber = (value: string) => (value.trim() === '' ? null : Number(value))
@@ -72,7 +97,7 @@ export default function CarForm({ initial, categories, features, saving, serverE
     if (form.monthlyPrice && !(Number(form.monthlyPrice) > 0)) next.monthlyPrice = 'Must be more than 0.'
     if (!(Number(form.seats) >= 1)) next.seats = 'At least 1.'
     if (!(Number(form.doors) >= 1)) next.doors = 'At least 1.'
-    if (!images.some((i) => i.imageUrl.trim())) next.images = 'Add at least one photo URL.'
+    if (!images.some((i) => i.imageUrl.trim())) next.images = 'Add at least one photo.'
     setErrors(next)
     return Object.keys(next).length === 0
   }
@@ -192,22 +217,39 @@ export default function CarForm({ initial, categories, features, saving, serverE
       <section className="panel">
         <div className="panel-header">
           <h2 className="panel-title">Photos</h2>
-          <Button variant="secondary" size="sm" onClick={() => setImages((rows) => [...rows, { imageUrl: '', imageType: 'Interior', isPrimary: false }])}>
-            Add photo
-          </Button>
+          <div className="table-actions">
+            <input
+              ref={photoInput}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="sr-only"
+              aria-label="Choose a car photo"
+              onChange={addUploadedPhoto}
+            />
+            <Button size="sm" loading={photoUploading} onClick={() => photoInput.current?.click()}>
+              Upload photo
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => setImages((rows) => [...rows, { imageUrl: '', imageType: 'Interior', isPrimary: false }])}>
+              Add link
+            </Button>
+          </div>
         </div>
         {allErrors.images && <p className="field-error">{allErrors.images}</p>}
         <div className="stack">
           {images.map((img, index) => (
             <div key={index} className="row" style={{ alignItems: 'flex-end' }}>
-              {img.imageUrl && <img className="thumb" src={img.imageUrl} alt="" style={{ width: 90, height: 60, objectFit: 'cover' }} />}
-              <Input
-                label={`Photo ${index + 1} URL`}
-                value={img.imageUrl}
-                onChange={(e) => updateImage(index, { imageUrl: e.target.value })}
-                placeholder="https://…"
-                className="grow"
-              />
+              {img.imageUrl && <img className="thumb" src={fileUrl(img.imageUrl) ?? ''} alt="" style={{ width: 90, height: 60, objectFit: 'cover' }} />}
+              {img.imageUrl.startsWith('/api/cars/photos/') ? (
+                <p className="muted grow" style={{ paddingBottom: 14 }}>Photo {index + 1} · uploaded</p>
+              ) : (
+                <Input
+                  label={`Photo ${index + 1} URL`}
+                  value={img.imageUrl}
+                  onChange={(e) => updateImage(index, { imageUrl: e.target.value })}
+                  placeholder="https://…"
+                  className="grow"
+                />
+              )}
               <Select
                 label="Type"
                 value={img.imageType}

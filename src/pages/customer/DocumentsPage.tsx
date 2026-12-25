@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Navigate } from 'react-router-dom'
 import { getMyDocuments, uploadMyDocument } from '../../api/verificationApi'
 import EmptyState from '../../components/common/EmptyState'
 import ErrorMessage from '../../components/common/ErrorMessage'
@@ -8,12 +8,22 @@ import StatusBadge from '../../components/common/StatusBadge'
 import DocumentCard from '../../components/documents/DocumentCard'
 import DocumentUploadForm from '../../components/documents/DocumentUploadForm'
 import { useAuth } from '../../hooks/useAuth'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import type { UserDocument, VerificationStatus } from '../../types/document'
 
-function requirementStatus(docs: UserDocument[], match: (d: UserDocument) => boolean): VerificationStatus | 'Missing' {
-  const found = docs.filter(match)
+function normalizeDocuments(data: unknown): UserDocument[] {
+  if (Array.isArray(data)) return data
+  if (data && typeof data === 'object' && 'documents' in data) {
+    const nested = (data as { documents?: unknown }).documents
+    if (Array.isArray(nested)) return nested
+  }
+  return []
+}
+
+function requirementStatus(docs: unknown, match: (d: UserDocument) => boolean): VerificationStatus | 'Missing' {
+  const items = normalizeDocuments(docs)
+  const found = items.filter(match)
   if (found.some((d) => d.verificationStatus === 'Approved')) return 'Approved'
   return found[0]?.verificationStatus ?? 'Missing'
 }
@@ -21,8 +31,10 @@ function requirementStatus(docs: UserDocument[], match: (d: UserDocument) => boo
 export default function DocumentsPage() {
   const { user, isCompanyManager, refreshUser } = useAuth()
   const toast = useToast()
-  const docs = useFetch(getMyDocuments)
-  const list = docs.data ?? []
+  const docs = useLiveFetch(getMyDocuments)
+  const list = normalizeDocuments(docs.data)
+
+  if (isCompanyManager) return <Navigate to="/dashboard/company" replace />
 
   const requirements: [string, VerificationStatus | 'Missing'][] = [
     ['ID card or passport', requirementStatus(list, (d) => d.documentType === 'National ID' || d.documentType === 'Passport')],
@@ -42,7 +54,7 @@ export default function DocumentsPage() {
         </div>
       ) : (
         <div className="alert">
-          <span>Our team usually reviews new documents within one business day. You’ll get a notification when it’s done.</span>
+          <span>You are verified when all the documents below are approved. Our team usually reviews new documents within one business day. You’ll get a notification when it’s done.</span>
         </div>
       )}
 
@@ -56,14 +68,6 @@ export default function DocumentsPage() {
                 {status === 'Missing' ? <span className="badge badge-red">Missing</span> : <StatusBadge status={status} />}
               </div>
             ))}
-            {isCompanyManager && (
-              <div className="requirement">
-                <strong>Company registration documents</strong>
-                <Link to="/dashboard/company" className="icon-btn">
-                  Manage
-                </Link>
-              </div>
-            )}
           </div>
         </section>
 

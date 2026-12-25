@@ -1,5 +1,9 @@
 import { HttpError } from '../errors/httpError.js'
-import { isCarAvailable } from '../maintenance/maintenanceRepository.js'
+import {
+  isCarAvailable,
+  getCarSchedule,
+  type BusyRange,
+} from '../maintenance/maintenanceRepository.js'
 import { isForeignKeyViolation, isUniqueViolation } from '../utils/databaseErrors.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
 import {
@@ -12,6 +16,7 @@ import {
   updateCarById,
   type CarRow,
 } from './carRepository.js'
+import { findCarPhotoById, insertCarPhoto, type CarPhoto } from './carPhotoRepository.js'
 import type { AdminListCarsQuery, CAR_SORTS, CarAvailabilityQuery, CarInput, ListCarsQuery } from './carValidation.js'
 
 export type CarSort = (typeof CAR_SORTS)[number]
@@ -226,22 +231,47 @@ export async function deleteCar(id: number): Promise<void> {
   }
 }
 
-export async function checkCarAvailability(
-  carId: number,
-  query: CarAvailabilityQuery,
-): Promise<{ carId: number; startDate: string; endDate: string; isAvailable: boolean }> {
+export interface CarAvailability {
+  available: boolean
+  reason: string | null
+}
+
+export async function checkCarAvailability(carId: number, query: CarAvailabilityQuery): Promise<CarAvailability> {
   const car = await findCarById(carId)
 
   if (!car) {
     throw new HttpError(404, 'This car does not exist.')
   }
 
-  const isAvailable = await isCarAvailable(carId, query.startDate, query.endDate)
+  const carIsFree = await isCarAvailable(carId, query.startDate, query.endDate)
 
-  return {
-    carId,
-    startDate: query.startDate,
-    endDate: query.endDate,
-    isAvailable,
+  if (!carIsFree) {
+    return { available: false, reason: 'This car is not free for these dates. Please choose other dates.' }
   }
+  return { available: true, reason: null }
+}
+
+export async function getCarScheduleService(
+  carId: number
+): Promise<BusyRange[]> {
+  const car = await findCarById(carId)
+
+  if (!car) {
+    throw new HttpError(404, 'This car does not exist.')
+  }
+
+  return getCarSchedule(carId)
+}
+
+export async function saveCarPhoto(photo: CarPhoto): Promise<string> {
+  const photoId = await insertCarPhoto(photo)
+  return `/api/cars/photos/${photoId}`
+}
+
+export async function getCarPhoto(photoId: string): Promise<CarPhoto> {
+  const photo = await findCarPhotoById(photoId)
+  if (!photo) {
+    throw new HttpError(404, 'Photo not found.')
+  }
+  return photo
 }

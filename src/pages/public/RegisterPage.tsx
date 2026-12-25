@@ -6,7 +6,7 @@ import Input from '../../components/common/Input'
 import { useAuth } from '../../hooks/useAuth'
 import type { CustomerType } from '../../types/user'
 import { CATEGORY_IMAGES } from '../../utils/constants'
-import { EMAIL_PATTERN, PHONE_PATTERN, passwordProblem } from '../../utils/validation'
+import { EMAIL_PATTERN, PHONE_PATTERN, fullNameProblem, passwordProblem } from '../../utils/validation'
 
 
 export default function RegisterPage() {
@@ -33,7 +33,8 @@ export default function RegisterPage() {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const next: Record<string, string> = {}
-    if (form.fullName.trim().length < 3) next.fullName = 'Enter your full name.'
+    const nameProblem = fullNameProblem(form.fullName)
+    if (nameProblem) next.fullName = nameProblem
     if (!EMAIL_PATTERN.test(form.email)) next.email = 'Enter a valid email.'
     if (form.phone && !PHONE_PATTERN.test(form.phone)) next.phone = 'Enter a valid phone number.'
     const pw = passwordProblem(form.password)

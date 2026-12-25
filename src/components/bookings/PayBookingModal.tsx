@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { errorMessage } from '../../api/client'
 import { payBooking } from '../../api/paymentApi'
-import type { Booking } from '../../types/booking'
 import type { PaymentMethod } from '../../types/payment'
 import { PAYMENT_METHODS } from '../../utils/constants'
 import { formatPrice } from '../../utils/formatPrice'
@@ -9,18 +8,17 @@ import Button from '../common/Button'
 import Modal from '../common/Modal'
 
 const HELP: Record<PaymentMethod, string> = {
-  Card: 'Paid instantly through our secure payment provider.',
+  Card: 'Test payment: it is marked as paid at once, and no real card is charged.',
   'Cash on pickup': 'Pay when you collect the car. Our team confirms it.',
   'Bank transfer': 'Transfer to our account. We confirm it within one business day.',
 }
 
 interface PayBookingModalProps {
-  booking: Booking | null
+  booking: { id: number; totalAmount: number } | null
   onClose: () => void
   onPaid: () => void
 }
 
-/** Card details are never typed here: with a real backend this step redirects to the payment provider. */
 export default function PayBookingModal({ booking, onClose, onPaid }: PayBookingModalProps) {
   const [method, setMethod] = useState<PaymentMethod>('Card')
   const [error, setError] = useState('')

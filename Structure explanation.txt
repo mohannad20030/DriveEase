@@ -16,7 +16,6 @@ DriveEase/react/
 └── backend/
     ├── .env.example, README.md, compose.yaml, package.json, tsconfig.json
     ├── scripts/      seedAdmin.ts, seedCars.ts
-    ├── uploads/      (where ID, licence and car images are stored)
     └── src/
         ├── app.ts, server.ts, db/ (database.ts, schema.sql), errors/httpError.ts
         ├── middleware/  auth, authorize (role check), validate, upload, errorHandler

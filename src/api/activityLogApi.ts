@@ -7,6 +7,7 @@ export interface ActivityQuery {
   limit?: number
   search?: string
   entity?: string
+  date?: string
 }
 
 export function listActivityLogs(query: ActivityQuery): Promise<Paginated<ActivityLog>> {

@@ -50,6 +50,8 @@ function buildUrl(path: string, query?: Query): string {
   return url.toString()
 }
 
+export const DATA_CHANGED = 'driveease-data-changed'
+
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, query } = options
   const headers: Record<string, string> = {}
@@ -71,6 +73,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.')
   }
 
+  if (response.ok && method !== 'GET') window.dispatchEvent(new Event(DATA_CHANGED))
   if (response.status === 204) return undefined as T
 
   const data = (await response.json().catch(() => null)) as (T & ApiErrorBody) | null
@@ -79,6 +82,17 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new ApiError(response.status, data?.error ?? `Request failed (${response.status})`, data?.details)
   }
   return data as T
+}
+
+export async function downloadFile(path: string): Promise<Blob> {
+  const response = await fetch(buildUrl(path), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  }).catch(() => {
+    throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.')
+  })
+
+  if (!response.ok) throw new ApiError(response.status, 'This file could not be opened.')
+  return response.blob()
 }
 
 export function errorMessage(error: unknown): string {

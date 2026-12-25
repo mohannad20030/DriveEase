@@ -1,5 +1,5 @@
 import type { PoolClient } from "pg";
-import { pool } from "../db/database.js";
+import { pool, withTransaction } from "../db/database.js";
 import type { AccountStatus } from "../types/auth.js";
 
 export interface LoginCredentials {
@@ -72,4 +72,50 @@ export async function updatePasswordHash(client: PoolClient, userId: number, pas
      WHERE user_id = $1`,
     [userId, passwordHash]
   );
+}
+
+export async function findPasswordHashByUserId(userId: number): Promise<string | null> {
+  const result = await pool.query<{ passwordHash: string }>(
+    `SELECT password_hash AS "passwordHash" FROM user_credentials WHERE user_id = $1`,
+    [userId]
+  );
+
+  if (result.rows.length === 0) return null;
+  return result.rows[0].passwordHash;
+}
+
+export async function changePasswordHash(userId: number, passwordHash: string): Promise<void> {
+  await withTransaction(async (client) => {
+    await updatePasswordHash(client, userId, passwordHash);
+    await cancelResetLinks(client, userId);
+    await client.query(
+      `INSERT INTO activity_logs (user_id, action, entity, entity_id)
+       VALUES ($1, 'PASSWORD_CHANGED', 'users', $1)`,
+      [userId]
+    );
+  });
+}
+
+async function cancelResetLinks(client: PoolClient, userId: number): Promise<void> {
+  await client.query(
+    `UPDATE password_reset_tokens
+     SET used_at = NOW()
+     WHERE user_id = $1 AND used_at IS NULL`,
+    [userId]
+  );
+}
+
+export async function changeEmail(userId: number, newEmail: string): Promise<void> {
+  await withTransaction(async (client) => {
+    await client.query(
+      `UPDATE user_credentials SET email = LOWER($2) WHERE user_id = $1`,
+      [userId, newEmail]
+    );
+    await cancelResetLinks(client, userId);
+    await client.query(
+      `INSERT INTO activity_logs (user_id, action, entity, entity_id)
+       VALUES ($1, 'EMAIL_CHANGED', 'users', $1)`,
+      [userId]
+    );
+  });
 }

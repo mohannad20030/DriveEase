@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getMyBookings } from '../../api/bookingApi'
-import { getMyPayments } from '../../api/paymentApi'
+import { getBookingsToPay, getMyPayments } from '../../api/paymentApi'
 import PayBookingModal from '../../components/bookings/PayBookingModal'
 import Button from '../../components/common/Button'
 import EmptyState from '../../components/common/EmptyState'
@@ -9,18 +8,18 @@ import ErrorMessage from '../../components/common/ErrorMessage'
 import PageTitle from '../../components/common/PageTitle'
 import StatusBadge from '../../components/common/StatusBadge'
 import Table from '../../components/common/Table'
-import { useFetch } from '../../hooks/useFetch'
+import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
-import type { Booking } from '../../types/booking'
+import type { BookingToPay } from '../../types/payment'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatPrice } from '../../utils/formatPrice'
 
 export default function PaymentsPage() {
   const toast = useToast()
-  const payments = useFetch(getMyPayments)
-  const approved = useFetch(() => getMyBookings({ status: 'Approved', limit: 100 }))
-  const [paying, setPaying] = useState<Booking | null>(null)
-  const toPay = approved.data?.data.filter((b) => !b.isPaid && !payments.data?.some((p) => p.bookingId === b.id && p.paymentStatus === 'Pending')) ?? []
+  const payments = useLiveFetch(getMyPayments)
+  const bookingsToPay = useLiveFetch(getBookingsToPay)
+  const [paying, setPaying] = useState<BookingToPay | null>(null)
+  const toPay = bookingsToPay.data ?? []
   const paidTotal = payments.data?.filter((p) => p.paymentStatus === 'Paid').reduce((s, p) => s + p.amount, 0) ?? 0
 
   return (
@@ -42,17 +41,19 @@ export default function PaymentsPage() {
       <section className="panel">
         <h2 className="panel-title">To pay</h2>
         <div style={{ marginTop: 18 }}>
-          {toPay.length === 0 ? (
+          {bookingsToPay.error ? (
+            <ErrorMessage message={bookingsToPay.error} onRetry={bookingsToPay.reload} />
+          ) : toPay.length === 0 ? (
             <EmptyState icon="✓" title="Nothing to pay" message="Approved bookings that need payment will appear here." />
           ) : (
             <div className="requirements">
               {toPay.map((b) => (
-                <div key={b.id} className="requirement">
+                <div key={b.bookingId} className="requirement">
                   <div>
                     <strong>
-                      Booking #{b.id} · {b.items.map((i) => i.carName).join(', ')}
+                      Booking #{b.bookingId} · {b.cars}
                     </strong>
-                    <span className="cell-sub">Starts {formatDateTime(b.items[0]?.startDate)}</span>
+                    <span className="cell-sub">Starts {formatDateTime(b.startDate)}</span>
                   </div>
                   <div className="row">
                     <strong className="car-price" style={{ margin: 0, fontSize: 24 }}>
@@ -94,13 +95,13 @@ export default function PaymentsPage() {
       </section>
 
       <PayBookingModal
-        booking={paying}
+        booking={paying && { id: paying.bookingId, totalAmount: paying.totalAmount }}
         onClose={() => setPaying(null)}
         onPaid={() => {
           setPaying(null)
           toast.show('Payment recorded. Thank you!')
           payments.reload()
-          approved.reload()
+          bookingsToPay.reload()
         }}
       />
     </>

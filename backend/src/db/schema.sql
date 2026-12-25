@@ -1,6 +1,7 @@
 Begin;
 -- pg_trgm: lets PostgreSQL search for text anywhere inside a value quickly (used by the car search)
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS btree_gist;
 
 CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
@@ -19,6 +20,14 @@ CREATE TABLE IF NOT EXISTS user_credentials (
   password_hash TEXT NOT NULL,
   password_changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT fk_user_credentials_user_id_users FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS user_avatars (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id INTEGER NOT NULL UNIQUE,
+  image BYTEA NOT NULL,
+  mime_type VARCHAR(20) NOT NULL CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp')),
+  CONSTRAINT fk_user_avatars_user_id_users FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS customer_profiles (
@@ -89,6 +98,13 @@ CREATE TABLE IF NOT EXISTS car_images (
   CONSTRAINT fk_car_images_car_id_cars FOREIGN KEY (car_id) REFERENCES cars (id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS uploaded_car_photos (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  image BYTEA NOT NULL,
+  mime_type VARCHAR(20) NOT NULL CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS features (
   id SERIAL PRIMARY KEY,
   name VARCHAR(100) NOT NULL UNIQUE,
@@ -109,7 +125,9 @@ CREATE TABLE IF NOT EXISTS user_documents (
   user_id INTEGER NOT NULL,
   document_type VARCHAR(50) NOT NULL,
   document_side VARCHAR(20) CHECK (document_side IN ('Front', 'Back')),
-  file_url TEXT NOT NULL,
+  file_url TEXT,
+  file_data BYTEA,
+  mime_type VARCHAR(30) CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')),
   verification_status VARCHAR(30) NOT NULL DEFAULT 'Pending' CHECK (verification_status IN ('Pending', 'Approved', 'Rejected', 'Resubmission Required')),
   expiry_date DATE,
   uploaded_at TIMESTAMPTZ DEFAULT NOW(),
@@ -120,7 +138,9 @@ CREATE TABLE IF NOT EXISTS company_documents (
   id SERIAL PRIMARY KEY,
   company_id INTEGER NOT NULL,
   document_type VARCHAR(100) NOT NULL,
-  file_url TEXT NOT NULL,
+  file_url TEXT,
+  file_data BYTEA,
+  mime_type VARCHAR(30) CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')),
   verification_status VARCHAR(30) NOT NULL DEFAULT 'Pending' CHECK (verification_status IN ('Pending', 'Approved', 'Rejected', 'Resubmission Required')),
   uploaded_at TIMESTAMPTZ DEFAULT NOW(),
   CONSTRAINT fk_company_documents_company_id_companies FOREIGN KEY (company_id) REFERENCES companies (id)
@@ -142,6 +162,60 @@ CREATE TABLE IF NOT EXISTS bookings (
   CONSTRAINT fk_bookings_reviewed_by_users FOREIGN KEY (reviewed_by) REFERENCES users (id)
 );
 
+CREATE TABLE IF NOT EXISTS booking_status_history (
+  id SERIAL PRIMARY KEY,
+  booking_id INTEGER NOT NULL,
+  previous_status VARCHAR(30) CHECK (previous_status IN ('Pending', 'Approved', 'Rejected', 'Cancelled', 'Expired', 'Completed')),
+  new_status VARCHAR(30) NOT NULL CHECK (new_status IN ('Pending', 'Approved', 'Rejected', 'Cancelled', 'Expired', 'Completed')),
+  changed_by INTEGER,
+  changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT fk_booking_status_history_booking_id_bookings
+    FOREIGN KEY (booking_id) REFERENCES bookings (id),
+  CONSTRAINT fk_booking_status_history_changed_by_users
+    FOREIGN KEY (changed_by) REFERENCES users (id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_booking_status_history_booking_id_changed_at
+  ON booking_status_history (booking_id, changed_at);
+
+CREATE OR REPLACE FUNCTION record_booking_status_history()
+RETURNS TRIGGER AS $$
+DECLARE
+  actor_id INTEGER;
+  actor_setting TEXT;
+BEGIN
+  -- This setting is not authentication; only trusted backend code may set it.
+  actor_setting := NULLIF(current_setting('app.booking_status_changed_by', true), '');
+  IF actor_setting ~ '^[0-9]+$' THEN
+    BEGIN
+      actor_id := actor_setting::INTEGER;
+    EXCEPTION WHEN numeric_value_out_of_range THEN
+      actor_id := NULL;
+    END;
+  END IF;
+
+  IF actor_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM users WHERE id = actor_id
+  ) THEN
+    actor_id := NULL;
+  END IF;
+
+  IF TG_OP = 'INSERT' THEN
+    INSERT INTO booking_status_history (booking_id, previous_status, new_status, changed_by)
+    VALUES (NEW.id, NULL, NEW.booking_status, actor_id);
+  ELSIF OLD.booking_status IS DISTINCT FROM NEW.booking_status THEN
+    INSERT INTO booking_status_history (booking_id, previous_status, new_status, changed_by)
+    VALUES (NEW.id, OLD.booking_status, NEW.booking_status, actor_id);
+  END IF;
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE TRIGGER booking_status_history_on_change
+AFTER INSERT OR UPDATE OF booking_status ON bookings
+FOR EACH ROW EXECUTE FUNCTION record_booking_status_history();
+
 CREATE TABLE IF NOT EXISTS booking_items (
   id SERIAL PRIMARY KEY,
   booking_id INTEGER NOT NULL,
@@ -154,6 +228,33 @@ CREATE TABLE IF NOT EXISTS booking_items (
   CONSTRAINT fk_booking_items_booking_id_bookings FOREIGN KEY (booking_id) REFERENCES bookings (id),
   CONSTRAINT fk_booking_items_car_id_cars FOREIGN KEY (car_id) REFERENCES cars (id)
 );
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'booking_items_valid_date_range'
+      AND conrelid = 'booking_items'::regclass
+  ) THEN
+    ALTER TABLE booking_items
+      ADD CONSTRAINT booking_items_valid_date_range
+      CHECK (end_date > start_date);
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'booking_items_no_overlapping_active_bookings'
+      AND conrelid = 'booking_items'::regclass
+  ) THEN
+    ALTER TABLE booking_items
+      ADD CONSTRAINT booking_items_no_overlapping_active_bookings
+      EXCLUDE USING gist (
+        car_id WITH =,
+        tstzrange(start_date, end_date, '[)') WITH &&
+      ) WHERE (item_status IN ('Pending', 'Approved', 'Active'));
+  END IF;
+END;
+$$;
 
 CREATE TABLE IF NOT EXISTS booking_drivers (
   id SERIAL PRIMARY KEY,
@@ -174,16 +275,42 @@ CREATE TABLE IF NOT EXISTS maintenance (
   CONSTRAINT fk_maintenance_car_id_cars FOREIGN KEY (car_id) REFERENCES cars (id)
 );
 
+CREATE OR REPLACE FUNCTION block_booking_during_maintenance()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.item_status IN ('Pending', 'Approved', 'Active') AND EXISTS (
+    SELECT 1
+    FROM maintenance
+    WHERE maintenance.car_id = NEW.car_id
+      AND maintenance.maintenance_status IN ('Scheduled', 'In Progress')
+      AND maintenance.start_date < NEW.end_date
+      AND maintenance.end_date > NEW.start_date
+  ) THEN
+    RAISE EXCEPTION 'This car is in maintenance during these dates.'
+      USING ERRCODE = 'exclusion_violation', CONSTRAINT = 'booking_items_not_during_maintenance';
+  END IF;
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE TRIGGER booking_items_not_during_maintenance
+BEFORE INSERT OR UPDATE OF car_id, start_date, end_date, item_status ON booking_items
+FOR EACH ROW EXECUTE FUNCTION block_booking_during_maintenance();
+
 CREATE TABLE IF NOT EXISTS booking_locations (
   id SERIAL PRIMARY KEY,
   booking_item_id INTEGER NOT NULL UNIQUE,
-  pickup_type VARCHAR(30) NOT NULL,
+  pickup_type VARCHAR(30) NOT NULL CHECK (pickup_type IN ('Office', 'Delivery')),
   pickup_address TEXT,
   delivery_address TEXT,
-  delivery_status VARCHAR(30) NOT NULL DEFAULT 'Pending' CHECK (delivery_status IN ('Pending', 'Scheduled', 'Out for Delivery', 'Delivered', 'Picked Up', 'Returned', 'Cancelled')),
+  delivery_status VARCHAR(30) NOT NULL DEFAULT 'Pending' CHECK
+  (delivery_status IN ('Pending', 'Scheduled', 'Out for Delivery', 'Delivered', 'Picked Up', 'Returned', 'Cancelled')),
   scheduled_time TIMESTAMPTZ,
-  delivery_fee DECIMAL(10,2) DEFAULT 0 CHECK (delivery_fee >= 0),
-  CONSTRAINT fk_booking_locations_booking_item_id_booking_items FOREIGN KEY (booking_item_id) REFERENCES booking_items (id)
+  delivery_fee DECIMAL(10,2) NOT NULL DEFAULT 0 CHECK (delivery_fee >= 0),
+  CONSTRAINT
+  fk_booking_locations_booking_item_id_booking_items
+  FOREIGN KEY (booking_item_id) REFERENCES booking_items (id)
 );
 
 CREATE TABLE IF NOT EXISTS payments (
@@ -212,8 +339,8 @@ CREATE TABLE IF NOT EXISTS notifications (
   user_id INTEGER NOT NULL,
   title VARCHAR(200) NOT NULL,
   message TEXT NOT NULL,
-  is_read BOOLEAN DEFAULT false,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
+  is_read BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT fk_notifications_user_id_users FOREIGN KEY (user_id) REFERENCES users (id)
 );
 
@@ -270,7 +397,8 @@ CREATE INDEX IF NOT EXISTS idx_booking_drivers_driver_user_id ON booking_drivers
 CREATE INDEX IF NOT EXISTS idx_maintenance_car_id ON maintenance (car_id);
 CREATE INDEX IF NOT EXISTS idx_payments_booking_id ON payments (booking_id);
 CREATE INDEX IF NOT EXISTS idx_invoices_booking_id ON invoices (booking_id);
-CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications (user_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_user_id_is_read
+  ON notifications (user_id, is_read);
 CREATE INDEX IF NOT EXISTS idx_verification_reviews_document_id ON verification_reviews (document_id);
 CREATE INDEX IF NOT EXISTS idx_verification_reviews_company_document_id ON verification_reviews (company_document_id);
 CREATE INDEX IF NOT EXISTS idx_verification_reviews_admin_id ON verification_reviews (admin_id);

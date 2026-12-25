@@ -8,6 +8,7 @@ import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeUser, TEST_JWT_SECRET } from "./testUtils.js";
 
+vi.mock("../activityLogs/activityLogRepository.js", () => ({ insertActivityLog: vi.fn() }));
 vi.mock("./authRepository.js", () => ({
   findPublicUserById: vi.fn(),
   findAuthUserById: vi.fn(),

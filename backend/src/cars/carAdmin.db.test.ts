@@ -9,6 +9,7 @@ import 'dotenv/config'
 import { readFile } from 'node:fs/promises'
 import type { Pool } from 'pg'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import type * as CarPhotoRepository from './carPhotoRepository.js'
 import type * as CarRepository from './carRepository.js'
 import type * as CategoryRepository from '../categories/categoryRepository.js'
 import type * as FeatureRepository from '../features/featureRepository.js'
@@ -19,6 +20,7 @@ const testDatabaseUrl = process.env.TEST_DATABASE_URL
 describe.skipIf(!testDatabaseUrl)('admin SQL against a real database', () => {
   let pool: Pool
   let cars: typeof CarRepository
+  let photos: typeof CarPhotoRepository
   let categories: typeof CategoryRepository
   let features: typeof FeatureRepository
 
@@ -60,6 +62,7 @@ describe.skipIf(!testDatabaseUrl)('admin SQL against a real database', () => {
     process.env.DATABASE_URL = testDatabaseUrl
     ;({ pool } = await import('../db/database.js'))
     cars = await import('./carRepository.js')
+    photos = await import('./carPhotoRepository.js')
     categories = await import('../categories/categoryRepository.js')
     features = await import('../features/featureRepository.js')
     await pool.query(await readFile(new URL('../db/schema.sql', import.meta.url), 'utf8'))
@@ -153,6 +156,33 @@ describe.skipIf(!testDatabaseUrl)('admin SQL against a real database', () => {
         expect(await count(`SELECT COUNT(*) FROM ${table} = $1`, [id])).toBe(0)
       }
       expect(await cars.deleteCarById(id)).toBe(false)
+    })
+
+    it('saves an uploaded photo and gives the same photo back', async () => {
+      const photo = { image: Buffer.from('a car photo'), mimeType: 'image/jpeg' }
+
+      const photoId = await photos.insertCarPhoto(photo)
+
+      expect(await photos.findCarPhotoById(photoId)).toEqual(photo)
+    })
+
+    it('deletes old uploaded photos that no car uses anymore', async () => {
+      const photo = { image: Buffer.from('a car photo'), mimeType: 'image/jpeg' }
+      const usedPhotoId = await photos.insertCarPhoto(photo)
+      const unusedPhotoId = await photos.insertCarPhoto(photo)
+      await pool.query("UPDATE uploaded_car_photos SET created_at = NOW() - INTERVAL '2 days'")
+      const newPhotoId = await photos.insertCarPhoto(photo)
+
+      const images = [{ imageUrl: `/api/cars/photos/${usedPhotoId}`, imageType: 'Exterior' as const, isPrimary: true }]
+      const carId = await cars.insertCar(car({ images }))
+      await cars.updateCarById(carId, car({ images }))
+
+      expect(await photos.findCarPhotoById(usedPhotoId)).not.toBeNull()
+      expect(await photos.findCarPhotoById(newPhotoId)).not.toBeNull()
+      expect(await photos.findCarPhotoById(unusedPhotoId)).toBeNull()
+
+      await cars.deleteCarById(carId)
+      expect(await photos.findCarPhotoById(usedPhotoId)).toBeNull()
     })
 
     it('knows when a car has bookings, and the database refuses to delete it', async () => {
