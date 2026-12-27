@@ -8,6 +8,7 @@ const PAYMENT_METHODS = ['Card', 'Cash on pickup', 'Bank transfer'] as const
 const LARGEST_ID = 2_147_483_647
 const DEFAULT_PAGE_SIZE = 10
 const BOOKING_ID_MESSAGE = 'Choose a booking.'
+const TRANSFER_REFERENCE_MESSAGE = 'Enter the transfer reference: 6 to 30 letters, numbers or dashes.'
 const ID_MESSAGE = 'Payment id must be a whole number of 1 or more.'
 const STATUS_MESSAGE = `Status must be one of: ${PAYMENT_STATUSES.join(', ')}.`
 
@@ -22,14 +23,24 @@ export const listPaymentsQuerySchema = paginationQuery(DEFAULT_PAGE_SIZE).extend
 
 export type ListPaymentsQuery = z.infer<typeof listPaymentsQuerySchema>
 
-export const createPaymentSchema = z.object({
-  bookingId: z
-    .number({ error: BOOKING_ID_MESSAGE })
-    .int(BOOKING_ID_MESSAGE)
-    .min(1, BOOKING_ID_MESSAGE)
-    .max(LARGEST_ID, BOOKING_ID_MESSAGE),
-  paymentMethod: z.enum(PAYMENT_METHODS, { error: `Choose one of: ${PAYMENT_METHODS.join(', ')}.` }),
-})
+export const createPaymentSchema = z
+  .object({
+    bookingId: z
+      .number({ error: BOOKING_ID_MESSAGE })
+      .int(BOOKING_ID_MESSAGE)
+      .min(1, BOOKING_ID_MESSAGE)
+      .max(LARGEST_ID, BOOKING_ID_MESSAGE),
+    paymentMethod: z.enum(PAYMENT_METHODS, { error: `Choose one of: ${PAYMENT_METHODS.join(', ')}.` }),
+    transferReference: z
+      .string({ error: TRANSFER_REFERENCE_MESSAGE })
+      .trim()
+      .regex(/^[A-Za-z0-9-]{6,30}$/, TRANSFER_REFERENCE_MESSAGE)
+      .optional(),
+  })
+  .refine((input) => input.paymentMethod !== 'Bank transfer' || input.transferReference !== undefined, {
+    path: ['transferReference'],
+    error: TRANSFER_REFERENCE_MESSAGE,
+  })
 
 export type CreatePaymentInput = z.infer<typeof createPaymentSchema>
 

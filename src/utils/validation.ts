@@ -1,6 +1,7 @@
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export const PHONE_PATTERN = /^[+\d][\d\s-]{6,}$/
 
+const TRANSFER_REFERENCE_PATTERN = /^[A-Za-z0-9-]{6,30}$/
 const LETTERS_AND_SPACES = /^[\p{L}\p{M} ]+$/u
 
 export function fullNameProblem(fullName: string): string | null {
@@ -13,5 +14,11 @@ export function fullNameProblem(fullName: string): string | null {
 export function passwordProblem(password: string): string | null {
   if (password.length < 8) return 'Use at least 8 characters.'
   if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return 'Use both letters and numbers.'
+  return null
+}
+
+export function transferReferenceProblem(reference: string): string | null {
+  if (reference.trim() === '') return 'Enter the transfer reference.'
+  if (!TRANSFER_REFERENCE_PATTERN.test(reference.trim())) return 'Use 6 to 30 letters, numbers or dashes.'
   return null
 }

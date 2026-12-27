@@ -24,7 +24,7 @@ describe.skipIf(!testDatabaseUrl)('paying for a booking with a real database', (
     return request(app)
       .post('/api/payments')
       .set('Authorization', `Bearer ${loginTokenFor(user)}`)
-      .send({ bookingId, paymentMethod })
+      .send({ bookingId, paymentMethod, transferReference: 'TRF-123456' })
   }
 
   async function get(path: string, user: TestUser = SARA) {
@@ -108,6 +108,28 @@ describe.skipIf(!testDatabaseUrl)('paying for a booking with a real database', (
 
     expect(await getInvoiceStatus()).toBe('Paid')
   })
+
+  it('saves the reference of a bank transfer, but not of a card payment', async () => {
+    const { body: transfer } = await pay('Bank transfer')
+    expect(transfer.transactionReference).toBe('TRF-123456')
+
+    await changeStatus(transfer.id, 'Failed')
+    const { body: cardPayment } = await pay('Card')
+    expect(cardPayment.transactionReference).toMatch(/^PAY-/)
+  })
+
+  it.each([undefined, '', 'TRF 1', '<script>alert</script>'])(
+    'refuses a bank transfer with the reference %s',
+    async (transferReference) => {
+      const res = await request(app)
+        .post('/api/payments')
+        .set('Authorization', `Bearer ${loginTokenFor(SARA)}`)
+        .send({ bookingId: APPROVED_BOOKING_ID, paymentMethod: 'Bank transfer', transferReference })
+
+      expect(res.status).toBe(400)
+      expect(await get('/api/payments/me')).toEqual([])
+    },
+  )
 
   it.each(['Pending', 'Rejected', 'Cancelled', 'Expired', 'Completed'])(
     'a %s booking cannot be paid',
