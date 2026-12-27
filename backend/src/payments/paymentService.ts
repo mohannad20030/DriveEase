@@ -36,7 +36,9 @@ export function getMyBookingsToPay(userId: number): Promise<BookingToPay[]> {
   return findBookingsToPay(userId)
 }
 
-export function payBooking(userId: number, { bookingId, paymentMethod }: CreatePaymentInput): Promise<Payment> {
+export function payBooking(userId: number, input: CreatePaymentInput): Promise<Payment> {
+  const { bookingId, paymentMethod, transferReference } = input
+
   return withTransaction(async (client) => {
     const booking = await lockBookingOfUser(client, bookingId, userId)
 
@@ -49,12 +51,13 @@ export function payBooking(userId: number, { bookingId, paymentMethod }: CreateP
     await checkBookingIsNotPaid(client, bookingId)
 
     const isPaidNow = paymentMethod === 'Card'
+    const isBankTransfer = paymentMethod === 'Bank transfer'
     const payment = await insertPayment(client, {
       bookingId,
       amount: booking.totalAmount,
       paymentMethod,
       paymentStatus: isPaidNow ? 'Paid' : 'Pending',
-      transactionReference: createTransactionReference(),
+      transactionReference: isBankTransfer && transferReference ? transferReference : createTransactionReference(),
     })
 
     if (isPaidNow) {

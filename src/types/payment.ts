@@ -22,4 +22,5 @@ export interface BookingToPay {
 export interface CreatePaymentInput {
   bookingId: number
   paymentMethod: PaymentMethod
+  transferReference?: string
 }

@@ -20,6 +20,11 @@ export const STATUSES_BY_PICKUP_TYPE: Record<PickupType, DeliveryStatus[]> = {
 export const MAINTENANCE_STATUSES: MaintenanceStatus[] = ['Scheduled', 'In Progress', 'Completed', 'Cancelled']
 export const PAYMENT_STATUSES: PaymentStatus[] = ['Pending', 'Paid', 'Failed', 'Refunded']
 export const PAYMENT_METHODS: PaymentMethod[] = ['Card', 'Cash on pickup', 'Bank transfer']
+export const BANK_ACCOUNT = {
+  bank: 'DriveEase Test Bank',
+  accountName: 'DriveEase Car Rental',
+  accountNumber: '0000 0000 0000',
+}
 export const INVOICE_STATUSES: InvoiceStatus[] = ['Unpaid', 'Paid', 'Cancelled']
 export const VERIFICATION_STATUSES: VerificationStatus[] = ['Pending', 'Approved', 'Rejected', 'Resubmission Required']
 export const REVIEW_DECISIONS: ReviewDecision[] = ['Approved', 'Rejected', 'Resubmission Required']
