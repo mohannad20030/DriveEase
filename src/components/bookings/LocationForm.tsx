@@ -11,6 +11,7 @@ interface LocationFormProps {
   name: string
 }
 
+// Lets the customer choose office pickup or delivery.
 export default function LocationForm({ pickupType, deliveryAddress, onChange, error, name }: LocationFormProps) {
   return (
     <div className="stack">

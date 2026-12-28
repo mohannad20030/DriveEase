@@ -27,6 +27,7 @@ const optionalPrice = (label: string) => {
  * Both become a list of unique numbers, e.g. [1, 3].
  */
 const FEATURE_IDS_MESSAGE = 'Feature ids must be whole numbers of 1 or more, separated by commas.'
+// Checks that the text is a whole number of 1 or more.
 const isId = (part: string) => /^[1-9]\d{0,9}$/.test(part) && Number(part) <= 2_147_483_647
 
 const featureIdsSchema = z.preprocess(
@@ -102,6 +103,7 @@ export const adminListCarsQuerySchema = listCarsQuerySchema.and(
 
 export type AdminListCarsQuery = z.infer<typeof adminListCarsQuerySchema>
 
+// Rule for a text that cannot be empty, with a maximum length.
 const requiredText = (label: string, max: number) =>
   z
     .string({ error: `${label} is required.` })
@@ -109,6 +111,7 @@ const requiredText = (label: string, max: number) =>
     .min(1, `${label} is required.`)
     .max(max, `${label} can be at most ${max} characters.`)
 
+// Rule for a text that can be empty. An empty text becomes null.
 const optionalText = (label: string, max: number) =>
   z
     .string({ error: `${label} must be text.` })
@@ -117,11 +120,13 @@ const optionalText = (label: string, max: number) =>
     .nullish()
     .transform((text) => text || null)
 
+// Rule for a whole number between min and max.
 const wholeNumber = (label: string, min: number, max: number) => {
   const message = `${label} must be a whole number from ${min} to ${max}.`
   return z.number({ error: message }).int(message).min(min, message).max(max, message)
 }
 
+// Rule for a price: a number that is not negative.
 const price = (label: string) =>
   z
     .number({ error: `${label} must be a number.` })
@@ -130,7 +135,9 @@ const price = (label: string) =>
 
 /** A photo is a link (https://...) or a photo uploaded to our database (/api/cars/photos/...). */
 const isLink = (url: string) => /^https?:\/\/\S+$/i.test(url)
+// Checks if the photo was uploaded to our database.
 const isUploadedPhoto = (url: string) => /^\/api\/cars\/photos\/[0-9a-f-]{36}$/.test(url)
+// A photo must be a link or an uploaded photo.
 const isPhotoUrl = (url: string) => isLink(url) || isUploadedPhoto(url)
 
 const carImageSchema = z.object({

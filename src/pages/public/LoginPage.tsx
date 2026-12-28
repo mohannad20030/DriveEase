@@ -6,6 +6,7 @@ import Input from '../../components/common/Input'
 import { useAuth } from '../../hooks/useAuth'
 import { CATEGORY_IMAGES } from '../../utils/constants'
 
+// The login page.
 export default function LoginPage() {
   const { login } = useAuth()
   const navigate = useNavigate()
@@ -16,6 +17,7 @@ export default function LoginPage() {
   const [errors, setErrors] = useState<{ email?: string; password?: string; form?: string }>({})
   const [loading, setLoading] = useState(false)
 
+  // Logs in, then opens the page that the user wanted, or their dashboard.
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const next: typeof errors = {}

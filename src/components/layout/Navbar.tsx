@@ -8,6 +8,7 @@ interface NavbarProps {
   unreadNotificationCount?: number | null
 }
 
+// The menu at the top of the website.
 export default function Navbar({ unreadNotificationCount }: NavbarProps) {
   const { user, isAdmin, logout } = useAuth()
   const { items } = useBookingDraft()
@@ -19,6 +20,7 @@ export default function Navbar({ unreadNotificationCount }: NavbarProps) {
     setOpen(false)
   }, [location.pathname])
 
+  // Logs the user out and opens the homepage.
   const onLogout = () => {
     logout()
     navigate('/')
@@ -35,6 +37,7 @@ export default function Navbar({ unreadNotificationCount }: NavbarProps) {
         onClick={() => setOpen((v) => !v)}
       >
         {open ? '×' : '☰'}
+        {!open && Boolean(unreadNotificationCount) && <span className="nav-count">{unreadNotificationCount! > 99 ? '99+' : unreadNotificationCount}</span>}
       </button>
       <nav className="nav-links" aria-label="Main">
         <NavLink to="/" end>

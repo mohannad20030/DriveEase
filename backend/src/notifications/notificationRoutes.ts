@@ -1,12 +1,7 @@
 import { Router } from 'express'
 import { authenticate } from '../middleware/auth.js'
 import { requireActiveCustomer } from '../middleware/authorize.js'
-import {
-  getMyNotifications,
-  getUnreadCount,
-  markAllNotificationsRead,
-  markNotificationRead,
-} from './notificationController.js'
+import { getMyNotifications, getUnreadCount, markAllNotificationsRead, markNotificationRead, } from './notificationController.js'
 
 export const notificationRoutes = Router()
 

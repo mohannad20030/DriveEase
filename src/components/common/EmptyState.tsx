@@ -7,6 +7,7 @@ interface EmptyStateProps {
   action?: ReactNode
 }
 
+// What we show when a list is empty.
 export default function EmptyState({ title, message, icon = '◆', action }: EmptyStateProps) {
   return (
     <div className="empty-state">

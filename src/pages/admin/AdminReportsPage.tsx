@@ -6,6 +6,7 @@ import Table from '../../components/common/Table'
 import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { formatPrice } from '../../utils/formatPrice'
 
+// Shows numbers as horizontal bars.
 function HBars({ rows }: { rows: { label: string; value: number }[] }) {
   const max = Math.max(1, ...rows.map((r) => r.value))
   return (
@@ -23,6 +24,7 @@ function HBars({ rows }: { rows: { label: string; value: number }[] }) {
   )
 }
 
+// The page with the reports and the charts.
 export default function AdminReportsPage() {
   const summary = useLiveFetch(getReportSummary)
   if (summary.loading && !summary.data) return <Loader />

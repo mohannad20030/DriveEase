@@ -7,13 +7,7 @@ const { mockPoolQuery, mockClientQuery } = vi.hoisted(() => ({
 
 vi.mock('../db/database.js', () => ({ pool: { query: mockPoolQuery } }))
 
-import {
-  countUnreadNotifications,
-  findNotificationsForUser,
-  insertNotification,
-  markAllNotificationsAsRead,
-  markNotificationAsRead,
-} from './notificationRepository.js'
+import { countUnreadNotifications, findNotificationsForUser, insertNotification, markAllNotificationsAsRead, markNotificationAsRead, } from './notificationRepository.js'
 
 describe('notificationRepository', () => {
   beforeEach(() => {

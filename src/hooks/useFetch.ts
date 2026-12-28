@@ -42,11 +42,14 @@ export function useFetch<T>(loader: () => Promise<T>, deps: DependencyList = [])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, version])
 
+  // Loads the data again and shows that it is loading.
   const reload = useCallback(() => setVersion((v) => v + 1), [])
 
+  // Loads the data again without showing that it is loading.
   const refresh = useCallback(() => {
     const request = requestId.current
     const id = ++refreshId.current
+    // Checks that no newer request started, so old data never replaces new data.
     const isNewest = () => request === requestId.current && id === refreshId.current
 
     return loaderRef
@@ -57,6 +60,7 @@ export function useFetch<T>(loader: () => Promise<T>, deps: DependencyList = [])
       .catch(() => undefined)
   }, [])
 
+  // Changes the data directly, without a new request.
   const replaceData = useCallback((newData: T | null) => {
     refreshId.current++
     setData(newData)

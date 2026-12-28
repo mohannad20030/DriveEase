@@ -20,6 +20,7 @@ import { fromDateTimeInput } from '../../utils/formatDate'
 
 type ItemErrors = Record<string, Record<string, string>>
 
+// Checks every car of the booking and returns the errors.
 function validate(items: DraftItem[]): ItemErrors {
   const errors: ItemErrors = {}
   items.forEach((item, index) => {
@@ -31,7 +32,7 @@ function validate(items: DraftItem[]): ItemErrors {
     if (!item.endDate || Number.isNaN(end.getTime())) e.endDate = 'Pick an end date.'
     else if (end <= start) e.endDate = 'Must be after the start.'
     if (item.pickupType === 'Delivery' && item.deliveryAddress.trim().length < 5) e.deliveryAddress = 'Enter the full delivery address.'
-    if (!item.driverUserIds.length) e.drivers = 'Choose at least one driver.'
+    if (!item.driverUserIds.length) e.drivers = 'Choose a driver.'
     const clash = items.some((other, j) => j !== index && other.carId === item.carId && rangesOverlap(other.startDate, other.endDate, item.startDate, item.endDate))
     if (clash) e.startDate = 'You added this car twice for overlapping dates.'
     if (Object.keys(e).length) errors[item.key] = e
@@ -39,6 +40,7 @@ function validate(items: DraftItem[]): ItemErrors {
   return errors
 }
 
+// The page where the customer finishes and sends a booking.
 export default function NewBookingPage() {
   const { user, isCompanyManager } = useAuth()
   const { items, updateItem, removeItem, clear } = useBookingDraft()
@@ -61,7 +63,7 @@ export default function NewBookingPage() {
     if (!allowedDrivers) return
 
     items.forEach((item) => {
-      const allowedIds = item.driverUserIds.filter((id) => allowedDrivers.some((driver) => driver.userId === id))
+      const allowedIds = item.driverUserIds.filter((id) => allowedDrivers.some((driver) => driver.userId === id)).slice(0, 1)
       if (allowedIds.length < item.driverUserIds.length) updateItem(item.key, { driverUserIds: allowedIds })
     })
   }, [items, drivers.data, updateItem])
@@ -90,6 +92,7 @@ export default function NewBookingPage() {
     return a && a !== 'checking' && !a.available
   })
 
+  // Sends the booking if everything is correct, then opens its page.
   const submit = async () => {
     setShowErrors(true)
     setServerError('')
@@ -124,7 +127,7 @@ export default function NewBookingPage() {
       <PageTitle
         eyebrow="Rentals"
         title="New booking"
-        lead="Book one car or several. Every car can have its own dates, pickup choice and drivers."
+        lead="Book one car or several. Every car can have its own dates and pickup choice."
         actions={
           <Link to="/cars" className="btn btn-secondary btn-sm">
             + Add a car
@@ -137,7 +140,7 @@ export default function NewBookingPage() {
           <span>
             <strong>Verification required.</strong> You can prepare your booking now, but you can only submit it once your documents are approved.
           </span>
-          <Link to="/dashboard/documents" className="btn btn-primary btn-sm">
+          <Link to={isCompanyManager ? '/dashboard/company' : '/dashboard/documents'} className="btn btn-primary btn-sm">
             Documents
           </Link>
         </div>
@@ -172,6 +175,8 @@ export default function NewBookingPage() {
                 item={item}
                 index={index}
                 drivers={drivers.data ?? []}
+                ownerId={user?.id}
+                selfDriverName={isCompanyManager ? undefined : user?.fullName}
                 availability={availability[item.key]}
                 errors={showErrors ? errors[item.key] ?? {} : {}}
                 onChange={(changes) => updateItem(item.key, changes)}
@@ -180,11 +185,11 @@ export default function NewBookingPage() {
             ))}
             {isCompanyManager && (
               <p className="muted" style={{ marginTop: 14 }}>
-                A driver needs a normal account and has to join your company. Accept join requests in{' '}
+                Each car has one driver: you or another person. Another driver needs a normal account and has to accept your invitation. Invite drivers in{' '}
                 <Link to="/dashboard/company/members" className="text-red">
                   Members & drivers
                 </Link>
-                . Your company account cannot drive.
+                .
               </p>
             )}
           </div>

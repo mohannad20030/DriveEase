@@ -27,6 +27,7 @@ export interface CompanyDocument {
 export interface PendingDocument {
   kind: 'user' | 'company'
   id: number
+  ownerId: number | null
   companyId: number | null
   ownerName: string
   ownerEmail: string | null
@@ -35,6 +36,14 @@ export interface PendingDocument {
   hasFile: boolean
   verificationStatus: VerificationStatus
   uploadedAt: string
+}
+
+export interface DocumentOwner {
+  key: string
+  kind: 'user' | 'company'
+  name: string
+  email: string | null
+  documents: PendingDocument[]
 }
 
 export interface ReviewInput {

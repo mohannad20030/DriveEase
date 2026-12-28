@@ -15,6 +15,7 @@ const IS_MY_BOOKING = `
     AND ($2::text IS NULL OR bookings.booking_status = $2)
 `
 
+// Expires the pending bookings that waited too long, and notifies their customers.
 export async function expireDueBookings(): Promise<{ bookingsExpired: number; itemsExpired: number }> {
   return withTransaction(async (client) => {
     const dueBookings = await client.query<{ id: number; userId: number }>(
@@ -71,6 +72,7 @@ export async function expireDueBookings(): Promise<{ bookingsExpired: number; it
   })
 }
 
+// Gets one page of bookings that the user made or drives in.
 export async function findMyBookings(
   userId: number,
   status: BookingStatus | null,
@@ -92,6 +94,7 @@ export async function findMyBookings(
   return { rows: pageResult.rows, total: countResult.rows[0].total }
 }
 
+// Cancels a booking, only if it belongs to this user and is still pending.
 export async function cancelBookingByCreator(
   userId: number,
   bookingId: number,

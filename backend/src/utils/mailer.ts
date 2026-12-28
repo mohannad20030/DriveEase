@@ -16,6 +16,7 @@ const transporter = nodemailer.createTransport({
       : undefined,
 });
 
+// Sends the email with the link to reset the password.
 export async function sendPasswordResetEmail(params: {
   to: string;
   fullName: string;
@@ -46,6 +47,7 @@ export async function sendPasswordResetEmail(params: {
   });
 }
 
+// Changes special characters like < and >, so nobody can put HTML code in the email.
 function escapeHtml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
@@ -53,4 +55,4 @@ function escapeHtml(value: string): string {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
-}
+}

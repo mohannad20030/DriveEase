@@ -2,17 +2,7 @@ import { Router } from 'express'
 import { authenticate, optionalAuthenticate } from '../middleware/auth.js'
 import { authorize } from '../middleware/authorize.js'
 import { carPhotoUpload } from '../middleware/upload.js'
-import {
-  getCar,
-  getCarAvailability,
-  getCarSchedule,
-  listCars,
-  postCar,
-  putCar,
-  removeCar,
-  sendCarPhoto,
-  uploadCarImage,
-} from './carController.js'
+import { getCar, getCarAvailability, getCarSchedule, listCars, postCar, putCar, removeCar, sendCarPhoto, uploadCarImage, } from './carController.js'
 
 export const carRoutes = Router()
 

@@ -10,6 +10,7 @@ interface BaseProps {
 type InputProps = BaseProps & InputHTMLAttributes<HTMLInputElement> & { multiline?: false }
 type TextareaProps = BaseProps & TextareaHTMLAttributes<HTMLTextAreaElement> & { multiline: true }
 
+// A text field with its label, hint and error. Required fields get a red star.
 export default function Input(props: InputProps | TextareaProps) {
   const generatedId = useId()
   const id = props.id ?? generatedId

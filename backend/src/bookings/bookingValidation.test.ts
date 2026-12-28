@@ -63,13 +63,13 @@ describe('bookingValidation', () => {
     expect(result.success).toBe(true)
   })
 
-  it('rejects a driver assigned more than once to the same booking item', () => {
+  it.each([[[7, 7]], [[7, 8]], [[]]])('accepts only one driver for each car, not %j', (driverUserIds) => {
     const result = createBookingSchema.safeParse({
       items: [
         {
           ...validItem,
           pickupType: 'Office',
-          driverUserIds: [7, 7],
+          driverUserIds,
         },
       ],
     })

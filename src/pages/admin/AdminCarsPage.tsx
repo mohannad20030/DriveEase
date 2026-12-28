@@ -20,6 +20,7 @@ import type { Car, CarStatus } from '../../types/car'
 import { CAR_STATUSES, TABLE_PAGE_SIZE } from '../../utils/constants'
 import { formatPrice } from '../../utils/formatPrice'
 
+// The page with all the cars, for the admin.
 export default function AdminCarsPage() {
   const toast = useToast()
   const [search, setSearch] = useState('')
@@ -35,6 +36,7 @@ export default function AdminCarsPage() {
   const [deleting, setDeleting] = useState<Car | null>(null)
   const [busy, setBusy] = useState(false)
 
+  // Deletes the chosen car.
   const remove = async () => {
     if (!deleting) return
     setBusy(true)

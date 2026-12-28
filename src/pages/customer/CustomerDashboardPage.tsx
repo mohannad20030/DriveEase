@@ -15,6 +15,7 @@ import { FALLBACK_CAR_IMAGE } from '../../utils/constants'
 import { formatDateTime, timeAgo } from '../../utils/formatDate'
 import { formatPrice } from '../../utils/formatPrice'
 
+// The first page of the customer, with the next bookings, unpaid invoices and notifications.
 export default function CustomerDashboardPage() {
   const { user, isCompanyManager } = useAuth()
   const bookings = useLiveFetch(() => getMyBookings({ limit: 50 }))
@@ -24,6 +25,7 @@ export default function CustomerDashboardPage() {
   if (!user) return null
   const all = bookings.data?.data ?? []
   const upcoming = all.filter((b) => b.bookingStatus === 'Pending' || b.bookingStatus === 'Approved').slice(0, 3)
+  const unreadCount = notifications.data?.filter((notification) => !notification.isRead).length ?? 0
   const unpaid = invoices.data?.filter((i) => i.invoiceStatus === 'Unpaid') ?? []
 
   return (
@@ -38,7 +40,7 @@ export default function CustomerDashboardPage() {
               ? 'Upload a registration document of your company to start booking.'
               : 'Upload your ID or passport and both sides of your driving license to start booking.'}
           </span>
-          <Link to="/dashboard/documents" className="btn btn-primary btn-sm">
+          <Link to={isCompanyManager ? '/dashboard/company' : '/dashboard/documents'} className="btn btn-primary btn-sm">
             Upload documents
           </Link>
         </div>
@@ -115,7 +117,9 @@ export default function CustomerDashboardPage() {
 
         <section className="panel">
           <div className="panel-header">
-            <h2 className="panel-title">Latest updates</h2>
+            <h2 className="panel-title">
+              Latest updates {unreadCount > 0 && <span className="nav-count">{unreadCount}</span>}
+            </h2>
             <Link to="/dashboard/notifications" className="section-link">
               All
             </Link>

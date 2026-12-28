@@ -19,6 +19,7 @@ interface CarFormProps {
 
 type ImageRow = CarInput['images'][number]
 
+// Prepares the form: empty for a new car, or filled with the values of the car.
 function toForm(car?: Car) {
   return {
     categoryId: car?.categoryId ? String(car.categoryId) : '',
@@ -43,6 +44,7 @@ function toForm(car?: Car) {
   }
 }
 
+// The form where the admin adds or edits a car.
 export default function CarForm({ initial, categories, features, saving, serverErrors = {}, onSubmit, onCancel }: CarFormProps) {
   const [form, setForm] = useState(() => toForm(initial))
   const [featureIds, setFeatureIds] = useState<number[]>(initial?.features.map((f) => f.id) ?? [])
@@ -56,11 +58,13 @@ export default function CarForm({ initial, categories, features, saving, serverE
   const photoInput = useRef<HTMLInputElement>(null)
   const allErrors = { ...serverErrors, ...errors }
 
+  // Saves what the admin types in one field, and removes its error.
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => {
     setForm((f) => ({ ...f, [key]: e.target.value }))
     setErrors((er) => ({ ...er, [key]: '' }))
   }
 
+  // Uploads a photo and adds it to the list. The first one becomes the main photo.
   const addUploadedPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
     const photo = event.target.files?.[0]
     event.target.value = ''
@@ -82,8 +86,10 @@ export default function CarForm({ initial, categories, features, saving, serverE
     }
   }
 
+  // Changes text to a number. Empty text becomes null.
   const optionalNumber = (value: string) => (value.trim() === '' ? null : Number(value))
 
+  // Checks the form and shows the errors. Returns true if everything is correct.
   const validate = () => {
     const next: Record<string, string> = {}
     const year = Number(form.year)
@@ -102,6 +108,7 @@ export default function CarForm({ initial, categories, features, saving, serverE
     return Object.keys(next).length === 0
   }
 
+  // Checks the form, then sends the car to the page that saves it.
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!validate()) return
@@ -132,6 +139,7 @@ export default function CarForm({ initial, categories, features, saving, serverE
     })
   }
 
+  // Changes one photo. Only one photo can be the main one.
   const updateImage = (index: number, changes: Partial<ImageRow>) =>
     setImages((rows) =>
       rows.map((row, i) => {

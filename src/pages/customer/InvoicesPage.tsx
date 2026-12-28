@@ -15,6 +15,7 @@ import { calculateRentalPrice } from '../../utils/calculateRentalPrice'
 import { formatDate, formatDateTime } from '../../utils/formatDate'
 import { formatPrice } from '../../utils/formatPrice'
 
+// Shows one invoice with the cars of its booking.
 function InvoiceView({ invoice }: { invoice: Invoice }) {
   const booking = useFetch(() => getBooking(invoice.bookingId), [invoice.bookingId])
   if (booking.loading) return <Loader />
@@ -72,6 +73,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
   )
 }
 
+// The page with the invoices of the customer.
 export default function InvoicesPage() {
   const invoices = useLiveFetch(getMyInvoices)
   const [open, setOpen] = useState<Invoice | null>(null)

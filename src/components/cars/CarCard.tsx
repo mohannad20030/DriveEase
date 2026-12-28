@@ -7,11 +7,13 @@ import { useBookingDraft } from '../../hooks/useBookingDraft'
 import { useAuth } from '../../hooks/useAuth'
 import { useToast } from '../../hooks/useToast'
 
+// Gets the main photo of a car, or a default photo if it has none.
 export function primaryImage(car: Car): string {
   const mainImage = car.images.find((image) => image.isPrimary) ?? car.images[0]
   return fileUrl(mainImage?.imageUrl ?? null) ?? FALLBACK_CAR_IMAGE
 }
 
+// Shows one car in the list, with its photo and price.
 export default function CarCard({ car }: { car: Car }) {
   const { addCar, hasCar } = useBookingDraft()
   const { isAdmin } = useAuth()

@@ -16,6 +16,7 @@ import { EMAIL_PATTERN, PHONE_PATTERN, fullNameProblem, passwordProblem } from '
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 const MAX_PHOTO_SIZE_MB = 10
 
+// The page where the user changes their details, photo, email and password.
 export default function ProfilePage() {
   const { user, setUser, logout } = useAuth()
   const toast = useToast()
@@ -34,6 +35,7 @@ export default function ProfilePage() {
 
   if (!user) return null
 
+  // Checks and saves the name and the phone.
   const saveProfile = async (e: FormEvent) => {
     e.preventDefault()
     const next: Record<string, string> = {}
@@ -54,6 +56,7 @@ export default function ProfilePage() {
     }
   }
 
+  // Checks the photo, makes it smaller, then uploads it.
   const changePhoto = async (event: ChangeEvent<HTMLInputElement>) => {
     const photo = event.target.files?.[0]
     event.target.value = ''
@@ -81,6 +84,7 @@ export default function ProfilePage() {
     }
   }
 
+  // Checks and saves the new password, then logs the user out.
   const savePassword = async (e: FormEvent) => {
     e.preventDefault()
     const next: Record<string, string> = {}
@@ -107,6 +111,7 @@ export default function ProfilePage() {
     }
   }
 
+  // Checks and saves the new email, then logs the user out.
   const saveEmail = async (event: FormEvent) => {
     event.preventDefault()
     const problems: Record<string, string> = {}
@@ -149,7 +154,7 @@ export default function ProfilePage() {
               aria-label="Choose a profile photo"
               onChange={changePhoto}
             />
-            <Button type="button" variant="secondary" size="sm" loading={photoUploading} onClick={() => photoInput.current?.click()}>
+            <Button type="button" size="sm" loading={photoUploading} onClick={() => photoInput.current?.click()}>
               Change photo
             </Button>
           </div>
@@ -202,7 +207,7 @@ export default function ProfilePage() {
             />
           </div>
           <div className="form-actions">
-            <Button type="submit" variant="secondary" loading={emailSaving}>
+            <Button type="submit" loading={emailSaving}>
               Update email
             </Button>
           </div>
@@ -242,7 +247,7 @@ export default function ProfilePage() {
             />
           </div>
           <div className="form-actions">
-            <Button type="submit" variant="secondary" loading={pwSaving}>
+            <Button type="submit" loading={pwSaving}>
               Update password
             </Button>
           </div>

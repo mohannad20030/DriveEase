@@ -41,6 +41,7 @@ export interface CategoryCount {
 
 const NUMBER_OF_TOP_CARS = 5
 
+// Gets the main numbers: revenue, bookings, payments, customers and cars.
 export async function findTotals(): Promise<ReportTotals> {
   const result = await pool.query<ReportTotals>(`
     SELECT
@@ -52,8 +53,24 @@ export async function findTotals(): Promise<ReportTotals> {
       (SELECT COUNT(*)::int FROM bookings WHERE ${IS_AT_STEP.return}) AS "bookingsToReturn",
       (SELECT COUNT(*)::int FROM payments WHERE payment_status = 'Pending') AS "pendingPayments",
       (
-        (SELECT COUNT(*)::int FROM user_documents WHERE verification_status = 'Pending')
-        + (SELECT COUNT(*)::int FROM company_documents WHERE verification_status = 'Pending')
+        (
+          SELECT COUNT(*)::int
+          FROM (
+            SELECT DISTINCT ON (user_id, document_type, document_side) verification_status
+            FROM user_documents
+            ORDER BY user_id, document_type, document_side, (verification_status = 'Approved') DESC, uploaded_at DESC, id DESC
+          ) AS current_documents
+          WHERE verification_status = 'Pending'
+        )
+        + (
+          SELECT COUNT(*)::int
+          FROM (
+            SELECT DISTINCT ON (company_id, document_type) verification_status
+            FROM company_documents
+            ORDER BY company_id, document_type, (verification_status = 'Approved') DESC, uploaded_at DESC, id DESC
+          ) AS current_documents
+          WHERE verification_status = 'Pending'
+        )
       ) AS "pendingVerifications",
       (
         SELECT COUNT(*)::int
@@ -85,6 +102,7 @@ export async function findTotals(): Promise<ReportTotals> {
   return result.rows[0]
 }
 
+// Adds up the paid payments of each month, for the last 6 months.
 export async function findRevenueOfLastSixMonths(): Promise<MonthRevenue[]> {
   const result = await pool.query<MonthRevenue>(`
     WITH months AS (
@@ -107,6 +125,7 @@ export async function findRevenueOfLastSixMonths(): Promise<MonthRevenue[]> {
   return result.rows
 }
 
+// Counts the bookings of each status.
 export async function countBookingsByStatus(): Promise<StatusCount[]> {
   const result = await pool.query<StatusCount>(`
     SELECT statuses.status, COUNT(bookings.id)::int AS count
@@ -120,6 +139,7 @@ export async function countBookingsByStatus(): Promise<StatusCount[]> {
   return result.rows
 }
 
+// Gets the 5 cars that were booked the most.
 export async function findTopCars(): Promise<TopCar[]> {
   const result = await pool.query<TopCar>(
     `SELECT
@@ -137,6 +157,7 @@ export async function findTopCars(): Promise<TopCar[]> {
   return result.rows
 }
 
+// Counts the cars in each category.
 export async function countCarsByCategory(): Promise<CategoryCount[]> {
   const result = await pool.query<CategoryCount>(`
     SELECT COALESCE(categories.name, 'No category') AS category, COUNT(*)::int AS count

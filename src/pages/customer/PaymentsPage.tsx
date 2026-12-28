@@ -14,6 +14,7 @@ import type { BookingToPay } from '../../types/payment'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatPrice } from '../../utils/formatPrice'
 
+// The page with the bookings to pay and the payment history.
 export default function PaymentsPage() {
   const toast = useToast()
   const payments = useLiveFetch(getMyPayments)

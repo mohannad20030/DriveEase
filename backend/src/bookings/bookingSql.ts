@@ -127,6 +127,7 @@ const PENDING_PAYMENT = `(
   LIMIT 1
 )`
 
+// SQL that checks if the booking has a car with this status.
 const hasCar = (itemStatus: ItemStatus) => `EXISTS (
   SELECT 1 FROM booking_items
   WHERE booking_items.booking_id = bookings.id AND booking_items.item_status = '${itemStatus}'

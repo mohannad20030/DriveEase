@@ -5,6 +5,7 @@ interface Props {
   schedule: BusyRange[]
 }
 
+// Shows one month, with the days when the car is busy.
 export default function AvailabilityCalendar({ schedule }: Props) {
   const [currentMonth, setCurrentMonth] = useState(() => new Date())
 
@@ -14,6 +15,7 @@ export default function AvailabilityCalendar({ schedule }: Props) {
   const firstDay = new Date(year, month, 1).getDay()
   const daysInMonth = new Date(year, month + 1, 0).getDate()
 
+  // Finds the booking or maintenance on this day, if there is one.
   const isBusy = (day: number) => {
     const date = new Date(year, month, day)
 

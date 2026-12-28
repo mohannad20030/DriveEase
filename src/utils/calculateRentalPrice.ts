@@ -58,6 +58,7 @@ export function calculateRentalPrice(
   }
 }
 
+// Checks if two periods have days in common.
 export function rangesOverlap(aStart: string, aEnd: string, bStart: string, bEnd: string): boolean {
   return new Date(aStart) < new Date(bEnd) && new Date(bStart) < new Date(aEnd)
 }

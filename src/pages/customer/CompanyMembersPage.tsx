@@ -1,18 +1,19 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { errorMessage } from '../../api/client'
-import { getMembers, updateMemberStatus } from '../../api/companyApi'
+import { getMembers, inviteDriver, removeMember } from '../../api/companyApi'
 import ConfirmDialog from '../../components/common/ConfirmDialog'
 import ErrorMessage from '../../components/common/ErrorMessage'
 import Loader from '../../components/common/Loader'
 import PageTitle from '../../components/common/PageTitle'
-import JoinRequestList from '../../components/company/JoinRequestList'
+import InviteDriverForm from '../../components/company/InviteDriverForm'
 import MemberList from '../../components/company/MemberList'
 import { useAuth } from '../../hooks/useAuth'
 import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
-import type { CompanyMember, MembershipStatus } from '../../types/company'
+import type { CompanyMember } from '../../types/company'
 
+// The page where a company manages its members and drivers.
 export default function CompanyMembersPage() {
   const { isCompanyManager } = useAuth()
   const toast = useToast()
@@ -22,12 +23,34 @@ export default function CompanyMembersPage() {
 
   if (!isCompanyManager) return <Navigate to="/dashboard/company" replace />
 
-  const setStatus = async (member: CompanyMember, status: MembershipStatus, message: string) => {
+  // Sends an invitation to this email.
+  const invite = async (email: string) => {
+    const driver = await inviteDriver(email)
+    toast.show(`Invitation sent to ${driver.fullName}.`)
+    members.reload()
+  }
+
+  // Invites a person again who left or declined.
+  const inviteAgain = async (member: CompanyMember) => {
+    if (!member.email) return
     setBusyId(member.userId)
     try {
-      await updateMemberStatus(member.userId, status)
+      await invite(member.email)
+    } catch (err) {
+      toast.show(errorMessage(err), 'error')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  // Removes the chosen member, or cancels their invitation.
+  const remove = async () => {
+    if (!removing) return
+    setBusyId(removing.userId)
+    try {
+      await removeMember(removing.userId)
       members.reload()
-      toast.show(message)
+      toast.show(isInvitation ? 'Invitation cancelled.' : 'Member removed.')
     } catch (err) {
       toast.show(errorMessage(err), 'error')
     } finally {
@@ -37,15 +60,14 @@ export default function CompanyMembersPage() {
   }
 
   const people = (members.data ?? []).filter((member) => !member.isOwner)
-  const requests = people.filter((member) => member.membershipStatus === 'Pending')
-  const drivers = people.filter((member) => member.membershipStatus !== 'Pending')
+  const isInvitation = removing?.membershipStatus === 'Pending'
 
   return (
     <>
       <PageTitle
         eyebrow="Company"
         title="Members & drivers"
-        lead="Only you can see this list. Accept people with a normal account, then choose them as drivers when you book."
+        lead="Only you can see this list. Invite people by email. When they accept, you can choose them as drivers."
       />
       {members.error ? (
         <ErrorMessage message={members.error} onRetry={members.reload} />
@@ -54,29 +76,19 @@ export default function CompanyMembersPage() {
       ) : (
         <>
           <section className="panel">
-            <h2 className="panel-title">
-              Join requests {requests.length > 0 && <span className="nav-count">{requests.length}</span>}
-            </h2>
+            <h2 className="panel-title">Invite a driver</h2>
             <div style={{ marginTop: 18 }}>
-              <JoinRequestList
-                requests={requests}
-                busyId={busyId}
-                onDecide={(member, accept) =>
-                  accept
-                    ? setStatus(member, 'Active', `${member.fullName} joined your company.`)
-                    : setStatus(member, 'Rejected', 'Request rejected.')
-                }
-              />
+              <InviteDriverForm onInvite={invite} />
             </div>
           </section>
           <section className="panel">
             <h2 className="panel-title">Members</h2>
             <div style={{ marginTop: 18 }}>
               <MemberList
-                members={drivers}
+                members={people}
                 busyId={busyId}
                 onRemove={setRemoving}
-                onRestore={(member) => setStatus(member, 'Active', `${member.fullName} is a member again.`)}
+                onInviteAgain={inviteAgain}
               />
             </div>
           </section>
@@ -84,12 +96,16 @@ export default function CompanyMembersPage() {
       )}
       <ConfirmDialog
         open={Boolean(removing)}
-        title="Remove member?"
-        message={`${removing?.fullName ?? ''} won’t be able to drive your company’s rentals anymore.`}
-        confirmText="Remove"
+        title={isInvitation ? 'Cancel the invitation?' : 'Remove member?'}
+        message={
+          isInvitation
+            ? `${removing?.fullName ?? ''} won’t be able to accept it anymore.`
+            : `${removing?.fullName ?? ''} won’t be able to drive your company’s rentals anymore.`
+        }
+        confirmText={isInvitation ? 'Cancel invitation' : 'Remove'}
         danger
         loading={busyId !== null}
-        onConfirm={() => removing && setStatus(removing, 'Removed', 'Member removed.')}
+        onConfirm={remove}
         onCancel={() => setRemoving(null)}
       />
     </>

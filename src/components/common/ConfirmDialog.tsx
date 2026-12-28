@@ -13,6 +13,7 @@ interface ConfirmDialogProps {
   onCancel: () => void
 }
 
+// A window that asks "Are you sure?".
 export default function ConfirmDialog({
   open,
   title,

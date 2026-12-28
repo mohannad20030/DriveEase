@@ -1,15 +1,12 @@
 import { HttpError } from '../errors/httpError.js'
-import {
-  cancelBookingByCreator,
-  expireDueBookings,
-  findMyBookings,
-} from './bookingRepository.js'
+import { cancelBookingByCreator, expireDueBookings, findMyBookings, } from './bookingRepository.js'
 import { findBookingById } from './bookingReviewRepository.js'
 import type { BookingDetails } from './bookingSql.js'
 import { insertBooking } from './createBookingRepository.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
 import type { CreateBookingInput, ListMyBookingsQuery } from './bookingValidation.js'
 
+// Checks that the same car is not chosen twice for the same dates, then saves the booking.
 export async function createBooking(
   userId: number,
   input: CreateBookingInput,
@@ -36,6 +33,7 @@ export async function createBooking(
   return insertBooking(userId, input)
 }
 
+// Gets one page of bookings of this user.
 export async function listMyBookings(
   userId: number,
   query: ListMyBookingsQuery,
@@ -45,6 +43,7 @@ export async function listMyBookings(
   return toPaginated(rows, total, page, limit)
 }
 
+// Cancels a pending booking, or sends a clear error if it is not possible.
 export async function cancelBooking(userId: number, bookingId: number): Promise<BookingDetails> {
   const result = await cancelBookingByCreator(userId, bookingId)
   if (result === 'not-found') {
@@ -61,6 +60,7 @@ export async function cancelBooking(userId: number, bookingId: number): Promise<
   return booking
 }
 
+// Expires the bookings that nobody reviewed in time.
 export async function expireOverdueBookings(): Promise<{ bookingsExpired: number; itemsExpired: number }> {
   return expireDueBookings()
 }

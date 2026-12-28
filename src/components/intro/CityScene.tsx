@@ -27,6 +27,7 @@ const CAR_LIGHTS = [
   { y: 838, color: 'white', delay: 1 },
 ]
 
+// Chooses which windows of a building have light.
 function getWindows(width: number, height: number) {
   const windows = []
   for (let y = 22; y < height - 20; y += 26) {
@@ -38,6 +39,7 @@ function getWindows(width: number, height: number) {
   return windows
 }
 
+// Draws the city and the street of the intro.
 export default function CityScene() {
   return (
     <svg className="intro-city" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">

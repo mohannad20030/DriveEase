@@ -4,6 +4,7 @@ import { answerCustomer } from './assistantService.js'
 import { askAssistantSchema } from './assistantValidation.js'
 import { AssistantUnavailableError } from './openRouter.js'
 
+// Checks the question, asks the assistant and sends the answer. Sends 503 if the AI is not available.
 export async function postQuestion(req: Request, res: Response) {
   const { messages } = validate(askAssistantSchema, req.body)
 

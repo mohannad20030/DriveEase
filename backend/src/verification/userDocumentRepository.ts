@@ -18,13 +18,39 @@ export interface UserDocumentRow {
   reviewNotes?: string | null
 }
 
-export async function createUserDocument(input: {
+interface NewUserDocument {
   userId: number
   documentType: string
   documentSide?: 'Front' | 'Back'
   file: DocumentFile
-}): Promise<UserDocumentRow> {
-  const { rows } = await pool.query<UserDocumentRow>(
+}
+
+// Checks if this document is already approved or waiting. The user is locked, so nobody can upload it twice at
+// the same moment.
+export async function findOpenUserDocumentStatus(
+  client: PoolClient,
+  { userId, documentType, documentSide }: NewUserDocument,
+): Promise<VerificationStatus | null> {
+  await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [userId])
+  const { rows } = await client.query<{ status: VerificationStatus; hasFile: boolean }>(
+    `SELECT verification_status AS status, file_data IS NOT NULL AS "hasFile"
+     FROM user_documents
+     WHERE user_id = $1
+       AND document_type = $2
+       AND document_side IS NOT DISTINCT FROM $3
+     ORDER BY (verification_status = 'Approved') DESC, uploaded_at DESC, id DESC
+     LIMIT 1`,
+    [userId, documentType, documentSide ?? null],
+  )
+  const current = rows[0]
+  const isWaiting = current?.status === 'Pending' && current.hasFile
+  return current?.status === 'Approved' || isWaiting ? current.status : null
+}
+
+// Saves a user document in the database.
+export async function createUserDocument(input: NewUserDocument, client?: PoolClient): Promise<UserDocumentRow> {
+  const database = client ?? pool
+  const { rows } = await database.query<UserDocumentRow>(
     `INSERT INTO user_documents (
        user_id,
        document_type,
@@ -57,6 +83,7 @@ export async function createUserDocument(input: {
   return created
 }
 
+// Gets the documents of a user, with the last note of the admin.
 export async function findUserDocumentsByUserId(
   userId: number,
   client?: PoolClient,
@@ -87,6 +114,7 @@ export async function findUserDocumentsByUserId(
   return rows
 }
 
+// Gets the file of a user document, or null.
 export async function findUserDocumentFile(
   documentId: number,
 ): Promise<(DocumentFile & { userId: number }) | null> {
@@ -100,6 +128,7 @@ export async function findUserDocumentFile(
   return rows[0] ?? null
 }
 
+// Locks the document, changes its status, and also returns the old status.
 export async function lockAndUpdateUserDocumentStatus(
   client: PoolClient,
   input: {

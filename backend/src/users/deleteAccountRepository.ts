@@ -11,6 +11,7 @@ const MY_COMPANIES = `
 const MY_DOCUMENTS = `SELECT id FROM user_documents WHERE user_id = $1`;
 const MY_COMPANY_DOCUMENTS = `SELECT id FROM company_documents WHERE company_id IN (${MY_COMPANIES})`;
 
+// Deletes an account in one transaction. Returns false if the user still has an open booking.
 export async function deleteCustomerAccount(userId: number): Promise<boolean> {
   return withTransaction(async (client) => {
     await client.query("SELECT id FROM users WHERE id = $1 FOR UPDATE", [userId]);
@@ -24,6 +25,7 @@ export async function deleteCustomerAccount(userId: number): Promise<boolean> {
   });
 }
 
+// Checks if the user still has a pending or approved booking, also as a driver or a company.
 async function hasOpenBooking(client: PoolClient, userId: number): Promise<boolean> {
   const result = await client.query(
     `SELECT 1
@@ -45,6 +47,7 @@ async function hasOpenBooking(client: PoolClient, userId: number): Promise<boole
   return result.rows.length > 0;
 }
 
+// Deletes the documents, photo, notifications, email and password of the user.
 async function deletePrivateData(client: PoolClient, userId: number): Promise<void> {
   await client.query(
     `DELETE FROM verification_reviews
@@ -59,6 +62,7 @@ async function deletePrivateData(client: PoolClient, userId: number): Promise<vo
   await client.query("DELETE FROM user_credentials WHERE user_id = $1", [userId]);
 }
 
+// Removes the user from their companies and hides the details of the company they own.
 async function closeCompanies(client: PoolClient, userId: number): Promise<void> {
   await client.query(
     `UPDATE company_members SET membership_status = 'Removed'
@@ -73,6 +77,7 @@ async function closeCompanies(client: PoolClient, userId: number): Promise<void>
   );
 }
 
+// Replaces the name with "Deleted user". The row stays, because old bookings still need it.
 async function hidePerson(client: PoolClient, userId: number): Promise<void> {
   await client.query(
     `UPDATE users

@@ -6,6 +6,7 @@ export interface UpdateUserMeParams {
   phone?: string | null;
 }
 
+// Updates the name and the phone, only if they were sent.
 export async function updateUserMe(params: UpdateUserMeParams): Promise<boolean> {
   const phoneWasSent = params.phone !== undefined;
 
@@ -31,6 +32,7 @@ export interface Avatar {
   mimeType: string;
 }
 
+// Saves the profile photo in the database. A new photo replaces the old one.
 export async function saveAvatar(userId: number, avatar: Avatar): Promise<void> {
   await pool.query(
     `INSERT INTO user_avatars (user_id, image, mime_type)
@@ -41,6 +43,7 @@ export async function saveAvatar(userId: number, avatar: Avatar): Promise<void> 
   );
 }
 
+// Gets a profile photo, or null if it does not exist.
 export async function findAvatarById(avatarId: string): Promise<Avatar | null> {
   const result = await pool.query<Avatar>(
     `SELECT image, mime_type AS "mimeType" FROM user_avatars WHERE id = $1`,

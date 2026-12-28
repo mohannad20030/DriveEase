@@ -1,11 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { HttpError } from '../errors/httpError.js'
-import {
-  ACTION_TO_STATUS,
-  isApproved,
-  type ReviewAction,
-  type VerificationStatus,
-} from './verificationPolicy.js'
+import { ACTION_TO_STATUS, isApproved, type ReviewAction, type VerificationStatus, } from './verificationPolicy.js'
 
 // Mock pg pool before importing verificationService
 const mockClientQuery = vi.fn()
@@ -20,12 +15,7 @@ vi.mock('../db/database.js', () => ({
   },
 }))
 
-import {
-  getAdminDocumentQueue,
-  isCompanyVerifiedForBooking,
-  isUserVerified,
-  reviewDocumentAsAdmin,
-} from './verificationService.js'
+import { getAdminDocumentQueue, isCompanyVerifiedForBooking, isUserVerified, reviewDocumentAsAdmin, } from './verificationService.js'
 
 describe('verificationPolicy — review decisions & isApproved', () => {
   it('maps review actions to capitalized PostgreSQL decisions', () => {

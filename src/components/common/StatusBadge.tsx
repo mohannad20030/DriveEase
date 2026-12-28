@@ -12,6 +12,8 @@ const COLORS: Record<string, 'green' | 'amber' | 'red' | 'blue' | 'gray'> = {
   'In Progress': 'amber',
   'Out for Delivery': 'blue',
   Unpaid: 'amber',
+  Invited: 'amber',
+  Declined: 'gray',
   'Resubmission Required': 'amber',
   'Under Maintenance': 'amber',
   Rejected: 'red',
@@ -27,6 +29,7 @@ const COLORS: Record<string, 'green' | 'amber' | 'red' | 'blue' | 'gray'> = {
   'Not verified': 'red',
 }
 
+// Shows a status with its color, for example Paid in green.
 export default function StatusBadge({ status }: { status: string }) {
   return <span className={`badge badge-${COLORS[status] ?? 'gray'}`}>{status}</span>
 }

@@ -1,26 +1,10 @@
 import { pool } from '../db/database.js'
 import { HttpError } from '../errors/httpError.js'
-import {
-  canUserManageCompany,
-  findCompanyByCustomerProfileId,
-  findCompanyById,
-  findCustomerProfileByUserId,
-  insertCompany,
-  searchCompaniesByName,
-  updateCompanyById,
-  type CompanyRecord,
-  type CompanySearchSummary,
-} from './companyRepository.js'
-import {
-  listBookingsByCompanyId,
-  listInvoicesByCompanyId,
-  listPaymentsByCompanyId,
-  type CompanyBookingRow,
-  type CompanyInvoiceRow,
-  type CompanyPaymentRow,
-} from './companyRecordsRepository.js'
+import { canUserManageCompany, findCompanyByCustomerProfileId, findCompanyById, findCustomerProfileByUserId, insertCompany, updateCompanyById, type CompanyRecord, } from './companyRepository.js'
+import { listBookingsByCompanyId, listInvoicesByCompanyId, listPaymentsByCompanyId, type CompanyBookingRow, type CompanyInvoiceRow, type CompanyPaymentRow, } from './companyRecordsRepository.js'
 import type { CreateCompanyInput, UpdateCompanyInput } from './companyValidation.js'
 
+// Checks if the database refused a repeated value.
 function isPgUniqueViolation(error: unknown): error is { code: string; constraint?: string } {
   return (
     typeof error === 'object' &&
@@ -30,6 +14,7 @@ function isPgUniqueViolation(error: unknown): error is { code: string; constrain
   )
 }
 
+// Changes the "repeated value" error of the database into a clear 409 message.
 function mapUniqueViolation(error: unknown): never {
   if (isPgUniqueViolation(error)) {
     if (error.constraint?.includes('registration_number')) {
@@ -44,6 +29,7 @@ function mapUniqueViolation(error: unknown): never {
   throw error
 }
 
+// Gets the company that the user owns, or the one where they are an active member.
 export async function getCompanyForUser(userId: number): Promise<CompanyRecord | null> {
   const profile = await findCustomerProfileByUserId(userId)
   if (profile) {
@@ -74,6 +60,7 @@ export async function getCompanyForUser(userId: number): Promise<CompanyRecord |
   return rows[0] ?? null
 }
 
+// Creates a company. Only company accounts can do it, and only once.
 export async function createCompanyForUser(
   userId: number,
   input: CreateCompanyInput,
@@ -105,6 +92,7 @@ export async function createCompanyForUser(
   }
 }
 
+// Updates the company of this user, only if they are its owner.
 export async function updateMyCompanyForUser(
   userId: number,
   input: UpdateCompanyInput,
@@ -130,6 +118,7 @@ export async function updateMyCompanyForUser(
   }
 }
 
+// Updates the company with this id, only if this user is its owner.
 export async function updateCompanyForUser(
   companyId: number,
   userId: number,
@@ -161,15 +150,7 @@ export async function updateCompanyForUser(
   }
 }
 
-export async function searchCompaniesForUser(search: string): Promise<CompanySearchSummary[]> {
-  const trimmed = search.trim()
-  if (!trimmed) {
-    return []
-  }
-
-  return searchCompaniesByName(trimmed, 20, pool)
-}
-
+// Only the admin and the owner can see the records of a company. Everyone else gets 403.
 async function assertCompanyBillingAccess(
   companyId: number,
   userId: number,
@@ -190,6 +171,7 @@ async function assertCompanyBillingAccess(
   }
 }
 
+// Checks the access, then gets the bookings of the company.
 export async function getCompanyBookingsForUser(
   companyId: number,
   userId: number,
@@ -199,6 +181,7 @@ export async function getCompanyBookingsForUser(
   return listBookingsByCompanyId(companyId)
 }
 
+// Checks the access, then gets the payments of the company.
 export async function getCompanyPaymentsForUser(
   companyId: number,
   userId: number,
@@ -208,6 +191,7 @@ export async function getCompanyPaymentsForUser(
   return listPaymentsByCompanyId(companyId)
 }
 
+// Checks the access, then gets the invoices of the company.
 export async function getCompanyInvoicesForUser(
   companyId: number,
   userId: number,

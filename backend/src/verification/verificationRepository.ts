@@ -16,8 +16,9 @@ export interface PendingDocumentQueueItem {
   hasFile: boolean
 }
 
+// Gets the user and company documents with this status, the oldest first. No status means every document.
 export async function listPendingDocuments(
-  status: VerificationStatus = 'Pending',
+  status: VerificationStatus | null = 'Pending',
 ): Promise<PendingDocumentQueueItem[]> {
   const { rows } = await pool.query<PendingDocumentQueueItem>(
     `SELECT
@@ -48,7 +49,7 @@ export async function listPendingDocuments(
        FROM user_documents ud
        JOIN users u ON u.id = ud.user_id
        LEFT JOIN user_credentials uc ON uc.user_id = u.id
-       WHERE ud.verification_status = $1
+       WHERE ($1::text IS NULL OR ud.verification_status = $1)
 
        UNION ALL
 
@@ -68,7 +69,7 @@ export async function listPendingDocuments(
        JOIN companies c ON c.id = cd.company_id
        JOIN customer_profiles cp ON cp.id = c.customer_profile_id
        LEFT JOIN user_credentials uc ON uc.user_id = cp.user_id
-       WHERE cd.verification_status = $1
+       WHERE ($1::text IS NULL OR cd.verification_status = $1)
      ) queue
      ORDER BY uploaded_at ASC, id ASC`,
     [status],
@@ -77,6 +78,7 @@ export async function listPendingDocuments(
   return rows
 }
 
+// Saves the decision of the admin, with the note.
 export async function insertVerificationReview(
   client: PoolClient,
   input: {

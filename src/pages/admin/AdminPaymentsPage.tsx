@@ -18,6 +18,7 @@ import { PAYMENT_STATUSES, TABLE_PAGE_SIZE } from '../../utils/constants'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatPrice } from '../../utils/formatPrice'
 
+// The page with all the payments.
 export default function AdminPaymentsPage() {
   const toast = useToast()
   const [search, setSearch] = useState('')
@@ -28,6 +29,7 @@ export default function AdminPaymentsPage() {
   const [change, setChange] = useState<{ payment: Payment; status: PaymentStatus } | null>(null)
   const [saving, setSaving] = useState(false)
 
+  // Saves the new status of the payment.
   const apply = async () => {
     if (!change) return
     setSaving(true)

@@ -14,18 +14,21 @@ export interface MessageResponse {
   message: string
 }
 
+// Logs in and saves the token in the browser.
 export async function login(input: LoginInput): Promise<AuthResponse> {
   const result = await apiRequest<AuthResponse>('/auth/login', { method: 'POST', body: input })
   setToken(result.token)
   return result
 }
 
+// Creates an account and saves the token in the browser.
 export async function register(input: RegisterInput): Promise<AuthResponse> {
   const result = await apiRequest<AuthResponse>('/auth/register', { method: 'POST', body: input })
   setToken(result.token)
   return result
 }
 
+// Asks for an email with a reset link.
 export async function forgotPassword(input: ForgotPasswordInput): Promise<MessageResponse> {
   const email = input.email.trim().toLowerCase()
 
@@ -36,6 +39,7 @@ export async function forgotPassword(input: ForgotPasswordInput): Promise<Messag
   })
 }
 
+// Sends the new password with the token from the reset link.
 export async function resetPassword(input: ResetPasswordInput): Promise<MessageResponse> {
 
   return apiRequest<MessageResponse>('/auth/reset-password', {
@@ -47,10 +51,12 @@ export async function resetPassword(input: ResetPasswordInput): Promise<MessageR
   })
 }
 
+// Gets the logged-in user.
 export function getMe(): Promise<User> {
   return apiRequest<User>('/auth/me')
 }
 
+// Deletes the token from the browser.
 export function logout(): void {
   setToken(null)
 }

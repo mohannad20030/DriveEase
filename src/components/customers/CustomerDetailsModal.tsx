@@ -15,6 +15,7 @@ interface CustomerDetailsModalProps {
   onClose: () => void
 }
 
+// The window where the admin sees one customer.
 export default function CustomerDetailsModal({ customerId, onClose }: CustomerDetailsModalProps) {
   const details = useFetch(async () => {
     if (customerId === null) return null
@@ -33,6 +34,7 @@ export default function CustomerDetailsModal({ customerId, onClose }: CustomerDe
   )
 }
 
+// Shows the details, the documents and the bookings of the customer.
 function CustomerInfo({ customer }: { customer: CustomerDetails }) {
   const allDocuments = [...customer.documents, ...customer.companyDocuments]
 

@@ -18,12 +18,14 @@ import { addDays, fromDateTimeInput, toDateTimeInput } from '../../utils/formatD
 import { formatPrice } from '../../utils/formatPrice'
 import AvailabilityCalendar from '../../components/cars/AvailabilityCalendar'
 
+// The first dates that we show: 3 days, starting tomorrow at 10:00.
 function defaultDates() {
   const start = addDays(new Date(), 1)
   start.setHours(10, 0, 0, 0)
   return { start: toDateTimeInput(start), end: toDateTimeInput(addDays(start, 3)) }
 }
 
+// The page of one car, with its photos, price and calendar.
 export default function CarDetailsPage() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
@@ -48,6 +50,7 @@ export default function CarDetailsPage() {
   const price = calculateRentalPrice(c, dates.start, dates.end)
   const rentable = c.carStatus === 'Active' || c.carStatus === 'Under Maintenance'
 
+  // Asks the backend if the car is free for these dates.
   const check = async () => {
     setChecking(true)
     try {
@@ -59,6 +62,7 @@ export default function CarDetailsPage() {
     }
   }
 
+  // Adds the car to the booking, and can open the booking page.
   const add = (goToBooking: boolean) => {
     addCar(c, { startDate: dates.start, endDate: dates.end })
     toast.show(`${c.brand} ${c.model} added to your booking.`)

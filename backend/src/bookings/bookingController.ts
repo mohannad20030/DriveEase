@@ -4,6 +4,7 @@ import { bookingIdParamsSchema, createBookingSchema, listMyBookingsQuerySchema }
 import { cancelBooking, createBooking, listMyBookings } from './bookingService.js'
 import { HttpError } from '../errors/httpError.js'
 
+// Checks the input and creates a booking. Sends 201 (created).
 export const postBooking: RequestHandler = async (req, res) => {
   if (!req.user) {
     throw new HttpError(401, 'Please log in to continue.')
@@ -15,6 +16,7 @@ export const postBooking: RequestHandler = async (req, res) => {
   return res.status(201).json({ id: bookingId })
 }
 
+// Sends the bookings of the logged-in customer, page by page.
 export const getMyBookings: RequestHandler = async (req, res) => {
   if (!req.user) {
     throw new HttpError(401, 'Please log in to continue.')
@@ -25,6 +27,7 @@ export const getMyBookings: RequestHandler = async (req, res) => {
   return res.json(bookings)
 }
 
+// Cancels a booking of the logged-in customer.
 export const cancelMyBooking: RequestHandler = async (req, res) => {
   if (!req.user) {
     throw new HttpError(401, 'Please log in to continue.')

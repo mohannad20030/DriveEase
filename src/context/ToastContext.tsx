@@ -14,9 +14,11 @@ export interface ToastValue {
 
 export const ToastContext = createContext<ToastValue | null>(null)
 
+// Shows small messages on the screen, like "Profile saved.".
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
 
+  // Shows a message, and removes it after 4 seconds.
   const show = useCallback((message: string, kind: ToastKind = 'success') => {
     const id = Date.now() + Math.random()
     setToasts((current) => [...current, { id, kind, message }])

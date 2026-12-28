@@ -36,6 +36,14 @@ export const reviewBookingSchema = z
 
 export type ReviewBookingInput = z.infer<typeof reviewBookingSchema>
 
+export const cancelUnpaidBookingSchema = z.object({
+  reason: z
+    .string({ error: 'Tell the customer why you are cancelling this booking.' })
+    .trim()
+    .min(1, 'Tell the customer why you are cancelling this booking.')
+    .max(1000, 'The reason can be at most 1000 characters.'),
+})
+
 export const changeItemStatusSchema = z.object({
   itemStatus: z.enum(['Active', 'Completed'], { error: 'Choose Active or Completed.' }),
 })

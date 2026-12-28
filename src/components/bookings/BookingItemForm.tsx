@@ -14,13 +14,16 @@ interface BookingItemFormProps {
   item: DraftItem
   index: number
   drivers: EligibleDriver[]
+  ownerId?: number
+  selfDriverName?: string
   availability?: Availability | 'checking'
   errors: Record<string, string>
   onChange: (changes: Partial<DraftItem>) => void
   onRemove: () => void
 }
 
-export default function BookingItemForm({ item, index, drivers, availability, errors, onChange, onRemove }: BookingItemFormProps) {
+// The form of one car in the booking: dates, pickup or delivery, and the driver. Only a company can choose the driver.
+export default function BookingItemForm({ item, index, drivers, ownerId, selfDriverName, availability, errors, onChange, onRemove }: BookingItemFormProps) {
   const price = calculateRentalPrice(item, item.startDate, item.endDate, item.pickupType === 'Delivery')
   const minStart = toDateTimeInput(new Date())
 
@@ -74,7 +77,14 @@ export default function BookingItemForm({ item, index, drivers, availability, er
           error={errors.deliveryAddress}
         />
 
-        <DriverSelect drivers={drivers} selected={item.driverUserIds} onChange={(ids) => onChange({ driverUserIds: ids })} error={errors.drivers} />
+        {selfDriverName ? (
+          <div className="field">
+            <span className="field-label">Driver</span>
+            <p className="self-driver">{selfDriverName} (you drive this car yourself)</p>
+          </div>
+        ) : (
+          <DriverSelect drivers={drivers} ownerId={ownerId} selected={item.driverUserIds} onChange={(ids) => onChange({ driverUserIds: ids })} error={errors.drivers} />
+        )}
 
         <div className="row-between">
           <span className="muted">

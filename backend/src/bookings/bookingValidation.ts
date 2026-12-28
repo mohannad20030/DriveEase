@@ -5,6 +5,7 @@ import { BOOKING_STATUSES } from './bookingReviewValidation.js'
 const POSTGRES_MAX_INT = 2_147_483_647
 const FIVE_MINUTES = 5 * 60 * 1000
 
+// Rule for an id: a whole number of 1 or more.
 const positiveId = (label: string) =>
   z.number({ error: `${label} must be a whole number of 1 or more.` })
     .int(`${label} must be a whole number of 1 or more.`)
@@ -22,8 +23,8 @@ const bookingItemSchema = z
     deliveryAddress: z.string().trim().max(500, 'Delivery address is too long.').optional(),
     driverUserIds: z
       .array(positiveId('Driver id'))
-      .min(1, 'Assign at least one driver.')
-      .max(20, 'A booking item can have at most 20 drivers.'),
+      .min(1, 'Choose a driver.')
+      .max(1, 'Choose only one driver for each car.'),
   })
   .refine((item) => new Date(item.startDate).getTime() >= Date.now() - FIVE_MINUTES, {
     message: 'The start date cannot be in the past.',
@@ -42,10 +43,6 @@ const bookingItemSchema = z
       path: ['deliveryAddress'],
     },
   )
-  .refine((item) => new Set(item.driverUserIds).size === item.driverUserIds.length, {
-    message: 'A driver cannot be assigned more than once.',
-    path: ['driverUserIds'],
-  })
 
 export const createBookingSchema = z.object({
   items: z

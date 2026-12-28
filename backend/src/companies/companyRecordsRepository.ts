@@ -32,6 +32,7 @@ export interface CompanyInvoiceRow {
   invoiceStatus: string
 }
 
+// Gets all the bookings of a company, the newest first.
 export async function listBookingsByCompanyId(
   companyId: number,
   client: PoolClient | typeof pool = pool,
@@ -52,6 +53,7 @@ export async function listBookingsByCompanyId(
   return rows
 }
 
+// Gets all the payments of a company, the newest first.
 export async function listPaymentsByCompanyId(
   companyId: number,
   client: PoolClient | typeof pool = pool,
@@ -74,6 +76,7 @@ export async function listPaymentsByCompanyId(
   return rows
 }
 
+// Gets all the invoices of a company, the newest first.
 export async function listInvoicesByCompanyId(
   companyId: number,
   client: PoolClient | typeof pool = pool,

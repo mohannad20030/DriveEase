@@ -8,6 +8,7 @@ type Doc = (UserDocument | CompanyDocument) & {
   documentSide?: string | null
 }
 
+// Shows one document with its status.
 export default function DocumentCard({ document }: { document: Doc }) {
   return (
     <article className="doc-card">

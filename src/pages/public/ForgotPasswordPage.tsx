@@ -7,6 +7,7 @@ import Input from '../../components/common/Input'
 import { CATEGORY_IMAGES } from '../../utils/constants'
 import { EMAIL_PATTERN } from '../../utils/validation'
 
+// The page where the user asks for a reset link.
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
   const [emailError, setEmailError] = useState('')
@@ -14,11 +15,13 @@ export function ForgotPasswordPage() {
   const [sentMessage, setSentMessage] = useState('')
   const [loading, setLoading] = useState(false)
 
+  // Saves the email, and removes the old error.
   const changeEmail = (value: string) => {
     setEmail(value)
     setEmailError('')
   }
 
+  // Checks the email, then asks for the reset link.
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     setFormError('')

@@ -1,12 +1,24 @@
 import { z } from 'zod'
 
-export const uploadUserDocumentSchema = z.object({
-  documentType: z.string().trim().min(1, 'Document type is required.').max(50),
-  documentSide: z.enum(['Front', 'Back']).optional(),
-})
+const USER_DOCUMENT_TYPES = ['National ID', 'Passport', 'Driving License'] as const
+const COMPANY_DOCUMENT_TYPES = ['Commercial Registration', 'Tax Certificate', 'Authorization Letter', 'Other'] as const
+
+export const uploadUserDocumentSchema = z
+  .object({
+    documentType: z.enum(USER_DOCUMENT_TYPES, { error: `Choose one of: ${USER_DOCUMENT_TYPES.join(', ')}.` }),
+    documentSide: z.enum(['Front', 'Back']).optional(),
+  })
+  .refine((input) => input.documentType === 'Passport' || input.documentSide !== undefined, {
+    path: ['documentSide'],
+    error: 'Choose the front or the back.',
+  })
+  .refine((input) => input.documentType !== 'Passport' || input.documentSide === undefined, {
+    path: ['documentSide'],
+    error: 'A passport has only one side.',
+  })
 
 export const uploadCompanyDocumentSchema = z.object({
-  documentType: z.string().trim().min(1, 'Document type is required.').max(100),
+  documentType: z.enum(COMPANY_DOCUMENT_TYPES, { error: `Choose one of: ${COMPANY_DOCUMENT_TYPES.join(', ')}.` }),
 })
 
 export const reviewDocumentSchema = z

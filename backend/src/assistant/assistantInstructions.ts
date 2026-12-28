@@ -28,13 +28,14 @@ You: You're right, sorry for the confusion. We only rent cars, so I can't help w
 How renting works:
 1. Create an account and upload an ID card or passport and both sides of a driving license, in Dashboard, Documents.
 2. The team checks the documents. Only verified customers can book.
-3. Choose a car, the dates, the drivers, and office pickup (free, DriveEase HQ in Beirut) or delivery ($25 per car).
+3. Choose a car, the dates, one driver for each car, and office pickup (free, DriveEase HQ in Beirut) or delivery ($25 per car).
 4. The team approves or rejects each request.
 5. After approval, pay in Dashboard, Payments: card, cash on pickup or bank transfer.
 A request can be cancelled in Dashboard, My bookings, while it is still pending.
 Longer rentals can use the cheaper weekly or monthly price, when the car has one.
 `
 
+// Turns one car into one line of text, because the AI reads text.
 function describeCar(car: Car): string {
   const details = [
     `[${car.brand} ${car.model}](/cars/${car.id})`,
@@ -51,6 +52,7 @@ function describeCar(car: Car): string {
   return `- ${details.filter((detail) => detail !== null).join(', ')}`
 }
 
+// Joins our rules and all the cars in one long text for the AI.
 export function writeInstructions(cars: Car[]): string {
   const carList = cars.length === 0 ? 'No cars are available right now.' : cars.map(describeCar).join('\n')
   return `${RULES.trim()}\n\nCars:\n${carList}`

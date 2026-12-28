@@ -8,11 +8,13 @@ interface ModalProps {
   wide?: boolean
 }
 
+// A window on top of the page.
 export default function Modal({ open, title, onClose, children, wide = false }: ModalProps) {
   const titleId = useId()
 
   useEffect(() => {
     if (!open) return
+    // Closes the window with the Escape key.
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'

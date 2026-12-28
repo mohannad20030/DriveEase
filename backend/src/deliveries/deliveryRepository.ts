@@ -80,6 +80,7 @@ const MATCHES_FILTERS = `
 
 const FINISHED_LAST = `("itemStatus" = 'Completed' OR "deliveryStatus" = 'Cancelled')`
 
+// Gets one page of pickups and deliveries that match the filters. The finished ones come last.
 export async function findDeliveries(
   filters: DeliveryFilters,
   limit: number,
@@ -103,6 +104,7 @@ export async function findDeliveries(
   return { rows: pageResult.rows, total: countResult.rows[0].total }
 }
 
+// Gets one pickup or delivery of an approved booking, or null if it does not exist.
 export async function findDeliveryById(client: PoolClient, deliveryId: number): Promise<Delivery | null> {
   const result = await client.query<Delivery>(`${APPROVED_DELIVERIES} AND booking_locations.id = $1`, [deliveryId])
 
@@ -110,6 +112,7 @@ export async function findDeliveryById(client: PoolClient, deliveryId: number): 
   return result.rows[0]
 }
 
+// Saves the new status, time and fee.
 export async function updateDelivery(
   client: PoolClient,
   deliveryId: number,
@@ -123,6 +126,7 @@ export async function updateDelivery(
   )
 }
 
+// Checks if the booking has a paid invoice or a paid payment.
 export async function bookingIsPaid(client: PoolClient, bookingId: number): Promise<boolean> {
   const result = await client.query<{ isPaid: boolean }>(
     `SELECT
@@ -134,6 +138,7 @@ export async function bookingIsPaid(client: PoolClient, bookingId: number): Prom
   return result.rows[0].isPaid
 }
 
+// Adds the fee difference to the car, the booking, the unpaid invoice and the waiting payment.
 export async function addToBookingTotals(client: PoolClient, delivery: Delivery, amount: number): Promise<void> {
   await client.query('UPDATE booking_items SET item_total = item_total + $2 WHERE id = $1', [
     delivery.bookingItemId,

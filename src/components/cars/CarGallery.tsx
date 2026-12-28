@@ -3,6 +3,7 @@ import { fileUrl } from '../../api/client'
 import type { Car } from '../../types/car'
 import { FALLBACK_CAR_IMAGE } from '../../utils/constants'
 
+// Shows the photos of a car, the main one first.
 export default function CarGallery({ car }: { car: Car }) {
   const images = car.images.length ? [...car.images].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary)) : []
   const [index, setIndex] = useState(0)

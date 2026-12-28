@@ -9,6 +9,7 @@ import { CATEGORY_IMAGES } from '../../utils/constants'
 import { EMAIL_PATTERN, PHONE_PATTERN, fullNameProblem, passwordProblem } from '../../utils/validation'
 
 
+// The page where a new customer creates an account.
 export default function RegisterPage() {
   const { register } = useAuth()
   const navigate = useNavigate()
@@ -25,11 +26,13 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(false)
 
+  // Saves what the user types in one field, and removes its error.
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => {
     setForm((f) => ({ ...f, [key]: e.target.value }))
     setErrors((er) => ({ ...er, [key]: '' }))
   }
 
+  // Checks the form and creates the account, then opens the documents page.
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const next: Record<string, string> = {}
@@ -55,7 +58,7 @@ export default function RegisterPage() {
         companyName: type === 'Company' ? form.companyName : undefined,
         registrationNumber: type === 'Company' ? form.registrationNumber : undefined,
       })
-      navigate('/dashboard/documents', { replace: true })
+      navigate(type === 'Company' ? '/dashboard/company' : '/dashboard/documents', { replace: true })
     } catch (err) {
       setErrors(err instanceof ApiError && err.details ? { ...err.details, form: err.message } : { form: errorMessage(err) })
     } finally {
