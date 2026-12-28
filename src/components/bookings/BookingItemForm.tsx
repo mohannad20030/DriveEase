@@ -22,7 +22,7 @@ interface BookingItemFormProps {
   onRemove: () => void
 }
 
-// The form of one car in the booking: dates, pickup or delivery, and drivers. Only a company can choose the drivers.
+// The form of one car in the booking: dates, pickup or delivery, and the driver. Only a company can choose the driver.
 export default function BookingItemForm({ item, index, drivers, ownerId, selfDriverName, availability, errors, onChange, onRemove }: BookingItemFormProps) {
   const price = calculateRentalPrice(item, item.startDate, item.endDate, item.pickupType === 'Delivery')
   const minStart = toDateTimeInput(new Date())

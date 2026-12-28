@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import Button from './Button'
 import Input from './Input'
 import Modal from './Modal'
@@ -9,12 +9,13 @@ interface TypeConfirmDialogProps {
   title: string
   message: string
   loading: boolean
+  children?: ReactNode
   onConfirm: () => void
   onCancel: () => void
 }
 
 // A window for important actions. The button works only after typing "confirm".
-export default function TypeConfirmDialog({ title, message, loading, onConfirm, onCancel }: TypeConfirmDialogProps) {
+export default function TypeConfirmDialog({ title, message, loading, children, onConfirm, onCancel }: TypeConfirmDialogProps) {
   const [text, setText] = useState('')
   const isTyped = text.trim().toLowerCase() === WORD_TO_TYPE
 
@@ -28,9 +29,10 @@ export default function TypeConfirmDialog({ title, message, loading, onConfirm, 
     <Modal open title={title} onClose={onCancel}>
       <form onSubmit={submit} className="stack" noValidate>
         <p className="muted">{message}</p>
+        {children}
         <Input
           label={`Type "${WORD_TO_TYPE}" to continue`}
-          autoFocus
+          autoFocus={!children}
           autoComplete="off"
           value={text}
           onChange={(event) => setText(event.target.value)}
@@ -40,7 +42,7 @@ export default function TypeConfirmDialog({ title, message, loading, onConfirm, 
             Confirm
           </Button>
           <Button variant="secondary" onClick={onCancel} disabled={loading}>
-            Cancel
+            Go back
           </Button>
         </div>
       </form>

@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Link } from 'react-router-dom'
 import type { EligibleDriver } from '../../api/companyApi'
 
@@ -9,20 +10,15 @@ interface DriverSelectProps {
   error?: string
 }
 
-// Lets a company choose the drivers of a car: the owner, the members, or both.
+// Lets a company choose the driver of a car: the owner or one of the members.
 export default function DriverSelect({ drivers, ownerId, selected, onChange, error }: DriverSelectProps) {
+  const groupName = useId()
   const driverList = Array.isArray(drivers) ? drivers : []
   const owner = driverList.find((driver) => driver.userId === ownerId)
   const members = driverList.filter((driver) => driver.userId !== ownerId)
   const selectedIds = Array.isArray(selected) ? selected : []
 
-  // Adds the driver to the car, or removes them if they were already chosen.
-  const toggleDriver = (driverId: number) => {
-    const isSelected = selectedIds.includes(driverId)
-    onChange(isSelected ? selectedIds.filter((id) => id !== driverId) : [...selectedIds, driverId])
-  }
-
-  // Shows one person with a checkbox. A person who is not verified cannot be chosen.
+  // Shows one person with a radio button, so only one can be chosen. A person who is not verified cannot be chosen.
   const renderOption = (driver: EligibleDriver, label: string) => {
     const isSelected = selectedIds.includes(driver.userId)
     return (
@@ -31,7 +27,7 @@ export default function DriverSelect({ drivers, ownerId, selected, onChange, err
         className={`driver-option ${isSelected ? 'selected' : ''} ${driver.isVerified ? '' : 'disabled'}`}
         title={driver.isVerified ? undefined : 'This person is not verified yet'}
       >
-        <input type="checkbox" checked={isSelected} disabled={!driver.isVerified} onChange={() => toggleDriver(driver.userId)} />
+        <input type="radio" name={groupName} checked={isSelected} disabled={!driver.isVerified} onChange={() => onChange([driver.userId])} />
         {label}
         {!driver.isVerified && <span className="muted"> · not verified</span>}
       </label>
@@ -40,7 +36,7 @@ export default function DriverSelect({ drivers, ownerId, selected, onChange, err
 
   return (
     <div className={`field ${error ? 'has-error' : ''}`}>
-      <span className="field-label">Drivers</span>
+      <span className="field-label">Driver</span>
       <div className="driver-list">
         {owner && renderOption(owner, `I will drive (${owner.fullName})`)}
         {members.map((member) => renderOption(member, member.fullName))}

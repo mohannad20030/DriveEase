@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { listAllBookings } from '../../api/bookingApi'
 import { getReportSummary } from '../../api/reportApi'
+import CancelBookingDialog from '../../components/bookings/CancelBookingDialog'
 import ErrorMessage from '../../components/common/ErrorMessage'
 import PageTitle from '../../components/common/PageTitle'
 import Pagination from '../../components/common/Pagination'
@@ -10,7 +11,7 @@ import StatusBadge from '../../components/common/StatusBadge'
 import Table from '../../components/common/Table'
 import { useDebounce } from '../../hooks/useDebounce'
 import { useLiveFetch } from '../../hooks/useLiveFetch'
-import type { BookingStep } from '../../types/booking'
+import type { Booking, BookingStep } from '../../types/booking'
 import { getNextStep } from '../../utils/bookingSteps'
 import { TABLE_PAGE_SIZE } from '../../utils/constants'
 import { formatDateTime } from '../../utils/formatDate'
@@ -22,6 +23,7 @@ export default function AdminBookingsPage() {
   const step = (searchParams.get('step') ?? '') as BookingStep | ''
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
+  const [bookingToCancel, setBookingToCancel] = useState<Booking | null>(null)
   const debounced = useDebounce(search)
   const summary = useLiveFetch(getReportSummary)
   const bookings = useLiveFetch(
@@ -109,9 +111,16 @@ export default function AdminBookingsPage() {
                 key: 'open',
                 header: '',
                 render: (b) => (
-                  <Link to={`/admin/bookings/${b.id}`} className="icon-btn">
-                    Open
-                  </Link>
+                  <div className="row" style={{ gap: 6 }}>
+                    <Link to={`/admin/bookings/${b.id}`} className="icon-btn">
+                      Open
+                    </Link>
+                    {b.bookingStatus === 'Approved' && !b.isPaid && (
+                      <button type="button" className="icon-btn danger" onClick={() => setBookingToCancel(b)}>
+                        Cancel booking
+                      </button>
+                    )}
+                  </div>
                 ),
               },
             ]}
@@ -120,6 +129,16 @@ export default function AdminBookingsPage() {
             <Pagination page={bookings.data.page} totalPages={bookings.data.totalPages} total={bookings.data.total} onChange={setPage} />
           )}
         </>
+      )}
+      {bookingToCancel && (
+        <CancelBookingDialog
+          booking={bookingToCancel}
+          onCancelled={() => {
+            bookings.reload()
+            summary.reload()
+          }}
+          onClose={() => setBookingToCancel(null)}
+        />
       )}
     </>
   )

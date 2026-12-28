@@ -2,8 +2,8 @@ import type { Request, Response } from 'express'
 import { logActivity } from '../activityLogs/activityLogService.js'
 import { HttpError } from '../errors/httpError.js'
 import { validate } from '../middleware/validate.js'
-import { changeItemStatus, getBookingForUser, listBookings, reviewBooking } from './bookingReviewService.js'
-import { changeItemStatusSchema, itemIdParamsSchema, listBookingsQuerySchema, reviewBookingSchema, } from './bookingReviewValidation.js'
+import { cancelUnpaidBooking, changeItemStatus, getBookingForUser, listBookings, reviewBooking } from './bookingReviewService.js'
+import { cancelUnpaidBookingSchema, changeItemStatusSchema, itemIdParamsSchema, listBookingsQuerySchema, reviewBookingSchema, } from './bookingReviewValidation.js'
 import { bookingIdParamsSchema } from './bookingValidation.js'
 
 // Returns the logged-in user, or sends 401 if nobody is logged in.
@@ -36,6 +36,17 @@ export async function patchBookingReview(req: Request, res: Response) {
 
   const booking = await reviewBooking(id, admin.id, review)
   await logActivity(admin.id, `BOOKING_${review.decision.toUpperCase()}`, 'bookings', id)
+  return res.json(booking)
+}
+
+// The admin cancels a booking that was not paid. This is also saved in the activity logs.
+export async function patchUnpaidBookingCancel(req: Request, res: Response) {
+  const { id } = validate(bookingIdParamsSchema, req.params)
+  const { reason } = validate(cancelUnpaidBookingSchema, req.body)
+  const admin = getLoggedInUser(req)
+
+  const booking = await cancelUnpaidBooking(id, admin.id, reason)
+  await logActivity(admin.id, 'BOOKING_CANCELLED', 'bookings', id)
   return res.json(booking)
 }
 

@@ -127,6 +127,43 @@ export async function saveReview(
   )
 }
 
+// Checks if the customer already received a car of this booking.
+export async function bookingHasHandedOverCar(client: PoolClient, bookingId: number): Promise<boolean> {
+  const result = await client.query(
+    `SELECT 1 FROM booking_items WHERE booking_id = $1 AND item_status IN ('Active', 'Completed')`,
+    [bookingId],
+  )
+  return result.rows.length > 0
+}
+
+// Cancels the booking with its cars, pickups, waiting payment and unpaid invoice.
+export async function cancelApprovedBooking(client: PoolClient, bookingId: number, reason: string): Promise<void> {
+  await client.query(`UPDATE bookings SET booking_status = 'Cancelled', admin_notes = $2 WHERE id = $1`, [
+    bookingId,
+    reason,
+  ])
+  await client.query(
+    `UPDATE booking_items SET item_status = 'Cancelled'
+     WHERE booking_id = $1 AND item_status = 'Approved'`,
+    [bookingId],
+  )
+  await client.query(
+    `UPDATE booking_locations SET delivery_status = 'Cancelled'
+     WHERE booking_item_id IN (SELECT id FROM booking_items WHERE booking_id = $1)`,
+    [bookingId],
+  )
+  await client.query(
+    `UPDATE payments SET payment_status = 'Failed'
+     WHERE booking_id = $1 AND payment_status = 'Pending'`,
+    [bookingId],
+  )
+  await client.query(
+    `UPDATE invoices SET invoice_status = 'Cancelled'
+     WHERE booking_id = $1 AND invoice_status = 'Unpaid'`,
+    [bookingId],
+  )
+}
+
 // Finds which booking a booked car belongs to.
 export async function findBookingIdOfItem(client: PoolClient, itemId: number): Promise<number | null> {
   const result = await client.query<{ bookingId: number }>(

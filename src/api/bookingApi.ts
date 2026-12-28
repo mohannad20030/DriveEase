@@ -40,6 +40,11 @@ export function reviewBooking(id: number, input: ReviewBookingInput): Promise<Bo
   return apiRequest(`/bookings/${id}/review`, { method: 'PATCH', body: input })
 }
 
+// The admin cancels an approved booking that is not paid.
+export function cancelUnpaidBooking(id: number, reason: string): Promise<Booking> {
+  return apiRequest(`/bookings/${id}/admin-cancel`, { method: 'PATCH', body: { reason } })
+}
+
 /** Admin moves a car through the rental: Approved → Active (handed over) → Completed (returned). */
 export function updateItemStatus(itemId: number, itemStatus: ItemStatus): Promise<Booking> {
   return apiRequest(`/bookings/items/${itemId}/status`, { method: 'PATCH', body: { itemStatus } })

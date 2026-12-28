@@ -51,8 +51,11 @@ export function changeInvoiceStatus(invoiceId: number, newStatus: InvoiceStatus)
       throw new HttpError(404, 'Invoice not found.')
     }
 
-    await lockBookingStatus(client, invoice.bookingId)
+    const bookingStatus = await lockBookingStatus(client, invoice.bookingId)
 
+    if (newStatus !== 'Cancelled' && bookingStatus === 'Cancelled') {
+      throw new HttpError(409, 'This booking was cancelled, so its invoice cannot be opened again.')
+    }
     if (newStatus !== 'Cancelled' && (await bookingHasAnotherInvoice(client, invoice))) {
       throw new HttpError(409, 'This booking already has another invoice.')
     }

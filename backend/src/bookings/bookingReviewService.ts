@@ -6,7 +6,7 @@ import { generateInvoice } from '../invoices/invoiceService.js'
 import { bookingIsPaid } from '../deliveries/deliveryRepository.js'
 import type { AuthUser } from '../types/auth.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
-import { completeBookingWhenAllCarsAreBack, findBookingById, findBookingIdOfItem, findBookings, findCustomerAndCar, findItemStatus, findUnavailableCars, isDriverOfBooking, lockBooking, markCarAsHandedOver, markCarAsReturned, rememberWhoChangesTheStatus, saveReview, updateItemStatus, } from './bookingReviewRepository.js'
+import { bookingHasHandedOverCar, cancelApprovedBooking, completeBookingWhenAllCarsAreBack, findBookingById, findBookingIdOfItem, findBookings, findCustomerAndCar, findItemStatus, findUnavailableCars, isDriverOfBooking, lockBooking, markCarAsHandedOver, markCarAsReturned, rememberWhoChangesTheStatus, saveReview, updateItemStatus, } from './bookingReviewRepository.js'
 import type { BookingDetails } from './bookingSql.js'
 import type { ListBookingsQuery, NewItemStatus, ReviewBookingInput } from './bookingReviewValidation.js'
 
@@ -58,6 +58,32 @@ export async function reviewBooking(
     if (decision === 'Approved') {
       await generateInvoice(client, bookingId)
     }
+  })
+
+  return getBooking(bookingId)
+}
+
+// Cancels an approved booking that is not paid, and tells the customer why. The cars are free again.
+export async function cancelUnpaidBooking(bookingId: number, adminId: number, reason: string): Promise<BookingDetails> {
+  await changeBooking(async (client) => {
+    const booking = await lockBooking(client, bookingId)
+
+    if (!booking) {
+      throw new HttpError(404, 'Booking not found.')
+    }
+    if (booking.bookingStatus !== 'Approved') {
+      throw new HttpError(409, 'Only a booking that is waiting for payment can be cancelled.')
+    }
+    if (await bookingIsPaid(client, bookingId)) {
+      throw new HttpError(409, 'This booking is already paid, so it cannot be cancelled here.')
+    }
+    if (await bookingHasHandedOverCar(client, bookingId)) {
+      throw new HttpError(409, 'A car of this booking was already handed over, so it cannot be cancelled.')
+    }
+
+    await rememberWhoChangesTheStatus(client, adminId)
+    await cancelApprovedBooking(client, bookingId, reason)
+    await notify(booking.userId, 'Booking cancelled', `Your booking #${bookingId} has been cancelled. Reason: ${reason}`, client)
   })
 
   return getBooking(bookingId)

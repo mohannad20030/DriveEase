@@ -69,7 +69,7 @@ export function payBooking(userId: number, input: CreatePaymentInput): Promise<P
 export function changePaymentStatus(paymentId: number, newStatus: PaymentStatus): Promise<Payment> {
   return withTransaction(async (client) => {
     const { bookingId } = await getPayment(client, paymentId)
-    await lockBookingStatus(client, bookingId)
+    const bookingStatus = await lockBookingStatus(client, bookingId)
 
     const payment = await getPayment(client, paymentId)
     const oldStatus = payment.paymentStatus
@@ -80,6 +80,9 @@ export function changePaymentStatus(paymentId: number, newStatus: PaymentStatus)
     }
 
     const willBeOpen = newStatus === 'Pending' || newStatus === 'Paid'
+    if (willBeOpen && bookingStatus === 'Cancelled') {
+      throw new HttpError(409, 'This booking was cancelled, so it cannot be paid.')
+    }
     if (willBeOpen && (await findOpenPaymentStatus(client, bookingId, paymentId))) {
       throw new HttpError(409, 'This booking already has another payment.')
     }

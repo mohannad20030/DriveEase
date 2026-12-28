@@ -23,8 +23,8 @@ const bookingItemSchema = z
     deliveryAddress: z.string().trim().max(500, 'Delivery address is too long.').optional(),
     driverUserIds: z
       .array(positiveId('Driver id'))
-      .min(1, 'Assign at least one driver.')
-      .max(20, 'A booking item can have at most 20 drivers.'),
+      .min(1, 'Choose a driver.')
+      .max(1, 'Choose only one driver for each car.'),
   })
   .refine((item) => new Date(item.startDate).getTime() >= Date.now() - FIVE_MINUTES, {
     message: 'The start date cannot be in the past.',
@@ -43,10 +43,6 @@ const bookingItemSchema = z
       path: ['deliveryAddress'],
     },
   )
-  .refine((item) => new Set(item.driverUserIds).size === item.driverUserIds.length, {
-    message: 'A driver cannot be assigned more than once.',
-    path: ['driverUserIds'],
-  })
 
 export const createBookingSchema = z.object({
   items: z
