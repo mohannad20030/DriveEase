@@ -224,6 +224,10 @@
   margin-left: 0;
 }
 
+.sidebar .sidebar-toggle .nav-count {
+  margin-left: 8px;
+}
+
 .sidebar-toggle {
   display: none;
 }
@@ -1421,6 +1425,49 @@ a.stat-card:hover {
 .document-file:hover {
   border-color: var(--red);
   background: #e8000d26;
+}
+
+.celebration {
+  align-items: center;
+  text-align: center;
+}
+
+.celebration p {
+  color: #fff;
+  font-size: 18px;
+}
+
+.celebration-icon {
+  font-size: 64px;
+  line-height: 1;
+}
+
+.confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.confetti span {
+  position: absolute;
+  top: -20px;
+  width: 9px;
+  height: 16px;
+  animation: confetti-fall 3.5s linear 2 both;
+}
+
+@keyframes confetti-fall {
+  to {
+    transform: translateY(105vh) rotate(720deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confetti {
+    display: none;
+  }
 }
 
 .self-driver {

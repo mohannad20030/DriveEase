@@ -58,7 +58,7 @@ export default function RegisterPage() {
         companyName: type === 'Company' ? form.companyName : undefined,
         registrationNumber: type === 'Company' ? form.registrationNumber : undefined,
       })
-      navigate('/dashboard/documents', { replace: true })
+      navigate(type === 'Company' ? '/dashboard/company' : '/dashboard/documents', { replace: true })
     } catch (err) {
       setErrors(err instanceof ApiError && err.details ? { ...err.details, form: err.message } : { form: errorMessage(err) })
     } finally {

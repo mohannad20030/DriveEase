@@ -2,6 +2,7 @@ import { HttpError } from '../errors/httpError.js'
 import type { AccountStatus, PublicUser } from '../types/auth.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
 import { findCompanyDocumentsByCompanyId, type CompanyDocumentRow } from '../verification/companyDocumentRepository.js'
+import { keepCurrentDocuments } from '../verification/verificationPolicy.js'
 import { findUserDocumentsByUserId, type UserDocumentRow } from '../verification/userDocumentRepository.js'
 import { findBookingsOfCustomer, findCustomerById, findCustomers, updateCustomerStatus, type CustomerBooking, } from './customerRepository.js'
 import type { ListCustomersQuery } from './customerValidation.js'
@@ -34,8 +35,10 @@ async function getCustomer(id: number): Promise<PublicUser> {
 export async function getCustomerDetails(id: number): Promise<CustomerDetails> {
   const customer = await getCustomer(id)
 
-  const documents = await findUserDocumentsByUserId(id)
-  const companyDocuments = customer.companyId ? await findCompanyDocumentsByCompanyId(customer.companyId) : []
+  const documents = keepCurrentDocuments(await findUserDocumentsByUserId(id))
+  const companyDocuments = customer.companyId
+    ? keepCurrentDocuments(await findCompanyDocumentsByCompanyId(customer.companyId))
+    : []
   const bookings = await findBookingsOfCustomer(id)
 
   return { ...customer, documents, companyDocuments, bookings }

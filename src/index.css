@@ -631,6 +631,7 @@ h4 {
 }
 
 .nav-toggle {
+  position: relative;
   display: none;
   width: 44px;
   height: 44px;
@@ -639,6 +640,13 @@ h4 {
   background: #ffffff0d;
   color: #fff;
   font-size: 20px;
+}
+
+.nav-toggle .nav-count {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  margin: 0;
 }
 
 /* ===== Buttons ===== */

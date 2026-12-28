@@ -140,7 +140,7 @@ export default function NewBookingPage() {
           <span>
             <strong>Verification required.</strong> You can prepare your booking now, but you can only submit it once your documents are approved.
           </span>
-          <Link to="/dashboard/documents" className="btn btn-primary btn-sm">
+          <Link to={isCompanyManager ? '/dashboard/company' : '/dashboard/documents'} className="btn btn-primary btn-sm">
             Documents
           </Link>
         </div>
@@ -175,6 +175,7 @@ export default function NewBookingPage() {
                 item={item}
                 index={index}
                 drivers={drivers.data ?? []}
+                ownerId={user?.id}
                 selfDriverName={isCompanyManager ? undefined : user?.fullName}
                 availability={availability[item.key]}
                 errors={showErrors ? errors[item.key] ?? {} : {}}
@@ -184,11 +185,11 @@ export default function NewBookingPage() {
             ))}
             {isCompanyManager && (
               <p className="muted" style={{ marginTop: 14 }}>
-                A driver needs a normal account and has to accept your invitation. Invite drivers in{' '}
+                You can drive yourself or choose other drivers. Another driver needs a normal account and has to accept your invitation. Invite drivers in{' '}
                 <Link to="/dashboard/company/members" className="text-red">
                   Members & drivers
                 </Link>
-                . Your company account cannot drive.
+                .
               </p>
             )}
           </div>

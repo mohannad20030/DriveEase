@@ -32,18 +32,19 @@ export async function findOpenUserDocumentStatus(
   { userId, documentType, documentSide }: NewUserDocument,
 ): Promise<VerificationStatus | null> {
   await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [userId])
-  const { rows } = await client.query<{ status: VerificationStatus }>(
-    `SELECT verification_status AS status
+  const { rows } = await client.query<{ status: VerificationStatus; hasFile: boolean }>(
+    `SELECT verification_status AS status, file_data IS NOT NULL AS "hasFile"
      FROM user_documents
      WHERE user_id = $1
        AND document_type = $2
        AND document_side IS NOT DISTINCT FROM $3
-       AND (verification_status = 'Approved' OR (verification_status = 'Pending' AND file_data IS NOT NULL))
-     ORDER BY verification_status
+     ORDER BY (verification_status = 'Approved') DESC, uploaded_at DESC, id DESC
      LIMIT 1`,
     [userId, documentType, documentSide ?? null],
   )
-  return rows[0]?.status ?? null
+  const current = rows[0]
+  const isWaiting = current?.status === 'Pending' && current.hasFile
+  return current?.status === 'Approved' || isWaiting ? current.status : null
 }
 
 // Saves a user document in the database.

@@ -22,6 +22,14 @@ describe.skipIf(!testDatabaseUrl)('uploading the same document again', () => {
     return upload.attach('file', PDF, { filename: 'file.pdf', contentType: 'application/pdf' })
   }
 
+  async function getDocuments(url: string, user: Parameters<typeof loginTokenFor>[0]): Promise<string[]> {
+    const res = await request(app).get(url).set('Authorization', `Bearer ${loginTokenFor(user)}`)
+    return res.body.documents.map(
+      (document: { documentType: string; verificationStatus: string }) =>
+        `${document.documentType}: ${document.verificationStatus}`,
+    )
+  }
+
   beforeAll(async () => {
     const databaseName = new URL(testDatabaseUrl!).pathname.slice(1)
     if (!databaseName.endsWith('_test')) {
@@ -91,18 +99,36 @@ describe.skipIf(!testDatabaseUrl)('uploading the same document again', () => {
     expect((await upload({ documentType: 'Something' }, url)).status).toBe(400)
   })
 
-  it('gives the admin every document with the status "All"', async () => {
+  it('shows only the new file after a resubmission, to the admin and to the customer', async () => {
     await upload({ documentType: 'Passport' })
-    await pool.query("UPDATE user_documents SET verification_status = 'Rejected'")
+    await pool.query("UPDATE user_documents SET verification_status = 'Resubmission Required'")
     await upload({ documentType: 'Passport' })
+    await upload({ documentType: 'Driving License', documentSide: 'Front' })
 
-    const res = await request(app)
-      .get('/api/documents/admin/documents/pending?status=All')
-      .set('Authorization', `Bearer ${loginTokenFor(ADMIN)}`)
+    const forAdmin = await getDocuments('/api/documents/admin/documents/pending?status=All', ADMIN)
+    const forSara = await getDocuments('/api/documents/me', SARA)
 
-    expect(res.body.documents.map((document: { verificationStatus: string }) => document.verificationStatus)).toEqual([
-      'Rejected',
-      'Pending',
-    ])
+    expect(forAdmin).toEqual(['Passport: Pending', 'Driving License: Pending'])
+    expect(forSara.sort()).toEqual(['Driving License: Pending', 'Passport: Pending'])
+  })
+
+  it('keeps showing the resubmission until the new file arrives', async () => {
+    await upload({ documentType: 'Passport' })
+    await pool.query("UPDATE user_documents SET verification_status = 'Resubmission Required'")
+
+    expect(await getDocuments('/api/documents/me', SARA)).toEqual(['Passport: Resubmission Required'])
+  })
+
+  it('ignores an old waiting file, so the customer can answer a resubmission', async () => {
+    await pool.query(`
+      INSERT INTO user_documents (user_id, document_type, file_data, mime_type, verification_status, uploaded_at) VALUES
+        (1, 'Passport', 'x', 'application/pdf', 'Pending', NOW() - INTERVAL '2 days'),
+        (1, 'Passport', 'x', 'application/pdf', 'Resubmission Required', NOW() - INTERVAL '1 day')
+    `)
+    const report = await request(app).get('/api/reports/summary').set('Authorization', `Bearer ${loginTokenFor(ADMIN)}`)
+
+    expect(report.body.pendingVerifications).toBe(0)
+    expect(await getDocuments('/api/documents/me', SARA)).toEqual(['Passport: Resubmission Required'])
+    expect((await upload({ documentType: 'Passport' })).status).toBe(201)
   })
 })

@@ -37,6 +37,7 @@ export default function Navbar({ unreadNotificationCount }: NavbarProps) {
         onClick={() => setOpen((v) => !v)}
       >
         {open ? '×' : '☰'}
+        {!open && Boolean(unreadNotificationCount) && <span className="nav-count">{unreadNotificationCount! > 99 ? '99+' : unreadNotificationCount}</span>}
       </button>
       <nav className="nav-links" aria-label="Main">
         <NavLink to="/" end>

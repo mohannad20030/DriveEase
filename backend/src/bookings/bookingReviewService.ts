@@ -6,9 +6,12 @@ import { generateInvoice } from '../invoices/invoiceService.js'
 import { bookingIsPaid } from '../deliveries/deliveryRepository.js'
 import type { AuthUser } from '../types/auth.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
-import { completeBookingWhenAllCarsAreBack, findBookingById, findBookingIdOfItem, findBookings, findItemStatus, findUnavailableCars, isDriverOfBooking, lockBooking, markCarAsHandedOver, markCarAsReturned, rememberWhoChangesTheStatus, saveReview, updateItemStatus, } from './bookingReviewRepository.js'
+import { completeBookingWhenAllCarsAreBack, findBookingById, findBookingIdOfItem, findBookings, findCustomerAndCar, findItemStatus, findUnavailableCars, isDriverOfBooking, lockBooking, markCarAsHandedOver, markCarAsReturned, rememberWhoChangesTheStatus, saveReview, updateItemStatus, } from './bookingReviewRepository.js'
 import type { BookingDetails } from './bookingSql.js'
 import type { ListBookingsQuery, NewItemStatus, ReviewBookingInput } from './bookingReviewValidation.js'
+
+// The website looks for this title to show the celebration.
+const HANDOVER_TITLE = 'Enjoy your car!'
 
 const CAR_IS_TAKEN_ERROR = '23P01'
 
@@ -89,6 +92,8 @@ export async function changeItemStatus(
     await updateItemStatus(client, itemId, newStatus)
     if (newStatus === 'Active') {
       await markCarAsHandedOver(client, itemId)
+      const { customerId, carName } = await findCustomerAndCar(client, itemId)
+      await notify(customerId, HANDOVER_TITLE, `Congratulations! You received the ${carName}. Drive safely!`, client)
     } else {
       await markCarAsReturned(client, itemId)
     }

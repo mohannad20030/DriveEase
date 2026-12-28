@@ -208,16 +208,16 @@ describe('bookingRepository', () => {
     expect(hasBookingInsert()).toBe(true)
   })
 
-  it('does not let the company account drive', async () => {
+  it('does not accept a driver from outside the company', async () => {
     mockCustomerProfile.customer_type = 'Company'
     mockCustomerProfile.company_id = 42
     mockCompanyDrivers.value = [OMAR]
 
     await expect(
       insertBooking(5, {
-        items: [{ ...baseItem, driverUserIds: [5], pickupType: 'Office' }],
+        items: [{ ...baseItem, driverUserIds: [9], pickupType: 'Office' }],
       }),
-    ).rejects.toMatchObject({ status: 403, message: 'Drivers must be members of your company with a normal account.' })
+    ).rejects.toMatchObject({ status: 403, message: 'You can only choose yourself or a member of your company as the driver.' })
 
     expect(hasBookingInsert()).toBe(false)
   })

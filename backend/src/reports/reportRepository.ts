@@ -53,8 +53,24 @@ export async function findTotals(): Promise<ReportTotals> {
       (SELECT COUNT(*)::int FROM bookings WHERE ${IS_AT_STEP.return}) AS "bookingsToReturn",
       (SELECT COUNT(*)::int FROM payments WHERE payment_status = 'Pending') AS "pendingPayments",
       (
-        (SELECT COUNT(*)::int FROM user_documents WHERE verification_status = 'Pending')
-        + (SELECT COUNT(*)::int FROM company_documents WHERE verification_status = 'Pending')
+        (
+          SELECT COUNT(*)::int
+          FROM (
+            SELECT DISTINCT ON (user_id, document_type, document_side) verification_status
+            FROM user_documents
+            ORDER BY user_id, document_type, document_side, (verification_status = 'Approved') DESC, uploaded_at DESC, id DESC
+          ) AS current_documents
+          WHERE verification_status = 'Pending'
+        )
+        + (
+          SELECT COUNT(*)::int
+          FROM (
+            SELECT DISTINCT ON (company_id, document_type) verification_status
+            FROM company_documents
+            ORDER BY company_id, document_type, (verification_status = 'Approved') DESC, uploaded_at DESC, id DESC
+          ) AS current_documents
+          WHERE verification_status = 'Pending'
+        )
       ) AS "pendingVerifications",
       (
         SELECT COUNT(*)::int

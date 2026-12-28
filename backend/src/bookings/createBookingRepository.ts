@@ -64,8 +64,8 @@ async function checkCustomerCanBook(client: PoolClient, userId: number): Promise
   return companyId
 }
 
-// Checks the drivers: one person can only drive alone, and a company can only choose its own verified
-// members.
+// Checks the drivers: one person can only drive alone, and a company can only choose its owner or its
+// members, with approved documents.
 async function checkDrivers(
   client: PoolClient,
   userId: number,
@@ -88,7 +88,7 @@ async function checkDrivers(
     const driver = companyDrivers.find((companyDriver) => companyDriver.userId === driverId)
 
     if (!driver) {
-      throw new HttpError(403, 'Drivers must be members of your company with a normal account.')
+      throw new HttpError(403, 'You can only choose yourself or a member of your company as the driver.')
     }
     if (!driver.isVerified) {
       throw new HttpError(403, `${driver.fullName} needs an approved ID and both sides of the driving license approved.`)

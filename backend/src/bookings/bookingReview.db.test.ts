@@ -279,6 +279,21 @@ describe.skipIf(!testDatabaseUrl)('reviewing bookings with a real database', () 
       expect((await changeItem(KIA_ITEM_ID, 'Active')).status).toBe(200)
     })
 
+    it('congratulates the customer once for each car, and only at the handover', async () => {
+      await review('Approved')
+      await pay()
+      await changeItem(KIA_ITEM_ID, 'Active')
+      await changeItem(KIA_ITEM_ID, 'Active')
+      await changeItem(KIA_ITEM_ID, 'Completed')
+
+      const { rows } = await pool.query(
+        `SELECT bookings.user_id = notifications.user_id AS "isForCustomer", message
+         FROM notifications, bookings
+         WHERE bookings.id = 1 AND title = 'Enjoy your car!'`,
+      )
+      expect(rows).toEqual([{ isForCustomer: true, message: expect.stringMatching(/^Congratulations! You received the Kia/) }])
+    })
+
     it('updates the delivery at the same time', async () => {
       await review('Approved')
       await pay()
