@@ -4,6 +4,7 @@ import { useFetch, type FetchState } from './useFetch'
 
 const FIVE_SECONDS = 5_000
 
+// Like useFetch, but it also refreshes every 5 seconds and after every change.
 export function useLiveFetch<T>(loader: () => Promise<T>, deps: DependencyList = []): FetchState<T> {
   const result = useFetch(loader, deps)
   const { refresh } = result
@@ -11,6 +12,7 @@ export function useLiveFetch<T>(loader: () => Promise<T>, deps: DependencyList =
   useEffect(() => {
     let isRefreshing = false
 
+    // Refreshes only if the page is open on the screen and no other refresh is running.
     const refreshIfVisible = async () => {
       if (document.hidden || isRefreshing) return
       isRefreshing = true

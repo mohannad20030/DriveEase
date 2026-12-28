@@ -60,6 +60,7 @@ export function LogoMark({ size = 52 }: { size?: number }) {
   )
 }
 
+// The logo with the name. A click opens the homepage.
 export function Logo({ to = '/', tagline = false }: { to?: string; tagline?: boolean }) {
   return (
     <Link to={to} className="logo" aria-label="DriveEase home">

@@ -10,6 +10,7 @@ interface PhotoArea {
   height: number
 }
 
+// Draws the photo again in a smaller size, as a JPG.
 async function drawAsJpeg(image: ImageBitmap, area: PhotoArea, width: number, height: number): Promise<File> {
   const canvas = document.createElement('canvas')
   canvas.width = width
@@ -30,6 +31,7 @@ async function drawAsJpeg(image: ImageBitmap, area: PhotoArea, width: number, he
   return new File([jpeg], 'photo.jpg', { type: 'image/jpeg' })
 }
 
+// Cuts a square from the middle of a photo, for the profile.
 export async function shrinkPhoto(photo: File): Promise<File> {
   const image = await createImageBitmap(photo)
   const shortestSide = Math.min(image.width, image.height)
@@ -43,6 +45,7 @@ export async function shrinkPhoto(photo: File): Promise<File> {
   return drawAsJpeg(image, squareInTheMiddle, AVATAR_SIZE, AVATAR_SIZE)
 }
 
+// Makes a photo smaller without cutting it.
 async function shrinkWholePhoto(photo: File, longestSideAllowed: number): Promise<File> {
   const image = await createImageBitmap(photo)
   const longestSide = Math.max(image.width, image.height)
@@ -52,6 +55,7 @@ async function shrinkWholePhoto(photo: File, longestSideAllowed: number): Promis
   return drawAsJpeg(image, wholePhoto, Math.round(image.width * scale), Math.round(image.height * scale))
 }
 
+// Makes the photo of a document smaller. A PDF stays the same.
 export async function shrinkDocument(file: File): Promise<File> {
   const isPdf = file.type === 'application/pdf'
   if (isPdf) return file
@@ -59,6 +63,7 @@ export async function shrinkDocument(file: File): Promise<File> {
   return shrinkWholePhoto(file, LONGEST_DOCUMENT_SIDE)
 }
 
+// Makes the photo of a car smaller.
 export function shrinkCarPhoto(photo: File): Promise<File> {
   return shrinkWholePhoto(photo, LONGEST_CAR_PHOTO_SIDE)
 }

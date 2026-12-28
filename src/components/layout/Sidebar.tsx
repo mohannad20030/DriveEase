@@ -21,6 +21,7 @@ interface SidebarProps {
   groups: SidebarGroup[]
 }
 
+// Gets the first letters of a name, for example SH for Sara Haddad.
 export function initials(name: string): string {
   return name
     .split(' ')
@@ -30,6 +31,7 @@ export function initials(name: string): string {
     .join('')
 }
 
+// The side menu of the admin and customer pages.
 export default function Sidebar({ user, subtitle, groups }: SidebarProps) {
   const [open, setOpen] = useState(false)
   const location = useLocation()

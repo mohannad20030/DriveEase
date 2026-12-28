@@ -12,6 +12,7 @@ import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import type { UserDocument, VerificationStatus } from '../../types/document'
 
+// Makes sure that we always work with a list of documents.
 function normalizeDocuments(data: unknown): UserDocument[] {
   if (Array.isArray(data)) return data
   if (data && typeof data === 'object' && 'documents' in data) {
@@ -21,6 +22,7 @@ function normalizeDocuments(data: unknown): UserDocument[] {
   return []
 }
 
+// Finds the status of a required document, or Missing if it was not uploaded.
 function requirementStatus(docs: unknown, match: (d: UserDocument) => boolean): VerificationStatus | 'Missing' {
   const items = normalizeDocuments(docs)
   const found = items.filter(match)
@@ -28,6 +30,7 @@ function requirementStatus(docs: unknown, match: (d: UserDocument) => boolean): 
   return found[0]?.verificationStatus ?? 'Missing'
 }
 
+// The page where the customer uploads their documents.
 export default function DocumentsPage() {
   const { user, isCompanyManager, refreshUser } = useAuth()
   const toast = useToast()

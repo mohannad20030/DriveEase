@@ -13,6 +13,7 @@ export interface CompanyDocumentRow {
   reviewNotes?: string | null
 }
 
+// Checks if this user is the owner of the company or an admin.
 export async function isCompanyManager(
   companyId: number,
   userId: number,
@@ -33,6 +34,7 @@ export async function isCompanyManager(
   return Boolean(rows[0]?.allowed)
 }
 
+// Gets the user id of the company owner, to send them a notification.
 export async function findCompanyOwnerUserId(
   client: PoolClient,
   companyId: number,
@@ -47,6 +49,7 @@ export async function findCompanyOwnerUserId(
   return rows[0]?.userId ?? null
 }
 
+// Saves a company document in the database.
 export async function createCompanyDocument(input: {
   companyId: number
   documentType: string
@@ -77,6 +80,7 @@ export async function createCompanyDocument(input: {
   return created
 }
 
+// Gets the documents of a company, with the last note of the admin.
 export async function findCompanyDocumentsByCompanyId(
   companyId: number,
   client?: PoolClient,
@@ -106,6 +110,7 @@ export async function findCompanyDocumentsByCompanyId(
   return rows
 }
 
+// Gets the file of a company document, or null.
 export async function findCompanyDocumentFile(
   companyId: number,
   documentId: number,
@@ -120,6 +125,7 @@ export async function findCompanyDocumentFile(
   return rows[0] ?? null
 }
 
+// Locks the document, changes its status, and also returns the old status.
 export async function lockAndUpdateCompanyDocumentStatus(
   client: PoolClient,
   input: {

@@ -22,6 +22,7 @@ export default function DocumentUploadForm({ documentTypes, withSide = true, onU
 
   const needsSide = withSide && (documentType === 'Driving License' || documentType === 'National ID')
 
+  // Checks the file, then uploads it.
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!file) return setError('Choose a file to upload.')

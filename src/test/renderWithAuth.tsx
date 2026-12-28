@@ -11,6 +11,7 @@ function CurrentPath() {
   return <p data-testid="current-path">{location.pathname}</p>
 }
 
+// Makes a fake login for the tests.
 export function fakeAuth(overrides: Partial<AuthContextValue> = {}): AuthContextValue {
   return {
     user: null,
@@ -26,6 +27,7 @@ export function fakeAuth(overrides: Partial<AuthContextValue> = {}): AuthContext
   }
 }
 
+// Shows a page in a test, with a fake login.
 export function renderPage(
   page: ReactNode,
   { path, auth, state }: { path: string; auth: AuthContextValue; state?: unknown },

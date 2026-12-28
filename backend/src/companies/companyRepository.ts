@@ -25,6 +25,7 @@ export interface CustomerProfileSummary {
   customerType: 'Individual' | 'Company'
 }
 
+// Gets the customer profile of a user, or null.
 export async function findCustomerProfileByUserId(
   userId: number,
   client: PoolClient | typeof pool = pool,
@@ -38,6 +39,7 @@ export async function findCustomerProfileByUserId(
   return rows[0] ?? null
 }
 
+// Gets the company that belongs to this customer profile, or null.
 export async function findCompanyByCustomerProfileId(
   customerProfileId: number,
   client: PoolClient | typeof pool = pool,
@@ -57,6 +59,7 @@ export async function findCompanyByCustomerProfileId(
   return rows[0] ?? null
 }
 
+// Gets one company, or null if it does not exist.
 export async function findCompanyById(
   companyId: number,
   client: PoolClient | typeof pool = pool,
@@ -76,6 +79,7 @@ export async function findCompanyById(
   return rows[0] ?? null
 }
 
+// Finds companies by their name or registration number, 20 at most.
 export async function searchCompaniesByName(
   query: string,
   limit = 20,
@@ -101,6 +105,7 @@ export async function searchCompaniesByName(
   return rows
 }
 
+// Checks if this user is the owner of the company.
 export async function canUserManageCompany(
   companyId: number,
   userId: number,
@@ -118,6 +123,7 @@ export async function canUserManageCompany(
   return rows[0]?.allowed ?? false
 }
 
+// Saves a new company and adds its owner as an active member.
 export async function insertCompany(
   customerProfileId: number,
   userId: number,
@@ -164,6 +170,7 @@ export async function insertCompany(
   return company
 }
 
+// Updates only the fields that were sent.
 export async function updateCompanyById(
   companyId: number,
   input: UpdateCompanyInput,

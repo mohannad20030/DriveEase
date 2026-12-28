@@ -16,6 +16,7 @@ export interface PendingDocumentQueueItem {
   hasFile: boolean
 }
 
+// Gets the user and company documents with this status, the oldest first.
 export async function listPendingDocuments(
   status: VerificationStatus = 'Pending',
 ): Promise<PendingDocumentQueueItem[]> {
@@ -77,6 +78,7 @@ export async function listPendingDocuments(
   return rows
 }
 
+// Saves the decision of the admin, with the note.
 export async function insertVerificationReview(
   client: PoolClient,
   input: {

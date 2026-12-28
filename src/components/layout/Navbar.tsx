@@ -8,6 +8,7 @@ interface NavbarProps {
   unreadNotificationCount?: number | null
 }
 
+// The menu at the top of the website.
 export default function Navbar({ unreadNotificationCount }: NavbarProps) {
   const { user, isAdmin, logout } = useAuth()
   const { items } = useBookingDraft()
@@ -19,6 +20,7 @@ export default function Navbar({ unreadNotificationCount }: NavbarProps) {
     setOpen(false)
   }, [location.pathname])
 
+  // Logs the user out and opens the homepage.
   const onLogout = () => {
     logout()
     navigate('/')

@@ -5,6 +5,7 @@ import { forgotPassword, getMe, login, logout, register, resetPassword } from ".
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
 
+// Allows only some attempts every 15 minutes, to stop people from guessing passwords.
 function limitAttempts(maxAttempts: number) {
   return rateLimit({
     windowMs: FIFTEEN_MINUTES,

@@ -4,6 +4,7 @@ import type { ChatMessage } from '../../api/assistantApi'
 const CAR_LINK = /(\[[^\]]+\]\(\/cars\/\d+\))/
 const PARTS_OF_CAR_LINK = /^\[([^\]]+)\]\((\/cars\/\d+)\)$/
 
+// Changes the car links in the answer into real links.
 function showTextWithLinks(text: string) {
   const withoutBold = text.replaceAll('**', '')
 
@@ -20,6 +21,7 @@ function showTextWithLinks(text: string) {
   })
 }
 
+// Shows one message of the chat.
 export default function AssistantMessage({ message }: { message: ChatMessage }) {
   return (
     <p className={`assistant-message from-${message.role}`} dir="auto">

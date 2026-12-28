@@ -5,6 +5,7 @@ interface SearchBarProps {
   label?: string
 }
 
+// The search box.
 export default function SearchBar({ value, onChange, placeholder = 'Search…', label = 'Search' }: SearchBarProps) {
   return (
     <div className="search-bar">

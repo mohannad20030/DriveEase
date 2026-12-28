@@ -14,6 +14,7 @@ const NEXT_STEP: Record<Exclude<Step, 'done'>, { step: Step; waitMs: number }> =
   doors: { step: 'done', waitMs: 1300 },
 }
 
+// Shows the intro only on the homepage, once per visit, and not if the user turned animations off.
 function shouldShowIntro(pathname: string) {
   const isHomePage = pathname === '/'
   const alreadySeen = sessionStorage.getItem(INTRO_SEEN_KEY) !== null
@@ -21,6 +22,7 @@ function shouldShowIntro(pathname: string) {
   return isHomePage && !alreadySeen && !prefersNoAnimation
 }
 
+// The intro: the city, then the logo, then the doors that open.
 export default function Intro() {
   const { pathname } = useLocation()
   const [step, setStep] = useState<Step>(() => (shouldShowIntro(pathname) ? 'city' : 'done'))

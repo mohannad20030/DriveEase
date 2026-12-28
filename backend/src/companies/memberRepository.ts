@@ -19,6 +19,7 @@ export interface CompanyMemberRow {
   isVerified: boolean
 }
 
+// Gets the owner of a company, or null if the company does not exist.
 export async function findCompanyOwner(
   companyId: number,
   client: PoolClient | typeof pool = pool,
@@ -40,6 +41,7 @@ export interface CompanyDriver {
   isVerified: boolean
 }
 
+// Gets the id of the company that this user owns, or null.
 export async function findOwnedCompanyId(userId: number): Promise<number | null> {
   const result = await pool.query<{ companyId: number }>(
     `SELECT companies.id AS "companyId"
@@ -51,6 +53,7 @@ export async function findOwnedCompanyId(userId: number): Promise<number | null>
   return result.rows[0]?.companyId ?? null
 }
 
+// Gets the active members of the company who can drive, and if their documents are approved.
 export async function findCompanyDrivers(companyId: number, client?: PoolClient): Promise<CompanyDriver[]> {
   const database = client ?? pool
   const result = await database.query<CompanyDriver>(
@@ -70,6 +73,7 @@ export async function findCompanyDrivers(companyId: number, client?: PoolClient)
   return result.rows
 }
 
+// Saves a join request as Pending. Someone who is already active stays active.
 export async function upsertJoinRequest(
   companyId: number,
   userId: number,
@@ -95,6 +99,7 @@ export async function upsertJoinRequest(
   return rows[0]
 }
 
+// Changes the status of a member. Returns null if they are not in the company.
 export async function setMemberStatus(
   companyId: number,
   targetUserId: number,
@@ -117,6 +122,7 @@ export async function setMemberStatus(
   return rows[0] ?? null
 }
 
+// Gets all the members with the status of their documents, the owner first.
 export async function listCompanyMembersWithDocs(
   companyId: number,
   client: PoolClient | typeof pool = pool,

@@ -19,6 +19,7 @@ interface BookingItemWithPrice extends BookingItemInput {
   itemTotal: number
 }
 
+// Checks everything, then saves the booking with its cars and drivers in one transaction.
 export async function insertBooking(userId: number, input: CreateBookingInput): Promise<number> {
   return withTransaction(async (client) => {
     const companyId = await checkCustomerCanBook(client, userId)
@@ -38,6 +39,7 @@ export async function insertBooking(userId: number, input: CreateBookingInput): 
   })
 }
 
+// Checks that the documents are approved, and returns the company id if it is a company.
 async function checkCustomerCanBook(client: PoolClient, userId: number): Promise<number | null> {
   const result = await client.query<{ customer_type: 'Individual' | 'Company'; company_id: number | null }>(
     `SELECT customer_profiles.customer_type, companies.id AS company_id
@@ -62,6 +64,8 @@ async function checkCustomerCanBook(client: PoolClient, userId: number): Promise
   return companyId
 }
 
+// Checks the drivers: one person can only drive alone, and a company can only choose its own verified
+// members.
 async function checkDrivers(
   client: PoolClient,
   userId: number,
@@ -92,6 +96,7 @@ async function checkDrivers(
   }
 }
 
+// Locks the cars, so nobody else can book them now, and gets their prices.
 async function lockCars(client: PoolClient, items: BookingItemInput[]): Promise<Map<number, CarPrice>> {
   const carIds = [...new Set(items.map((item) => item.carId))]
   const carIdsInOrder = carIds.sort((first, second) => first - second)
@@ -115,6 +120,7 @@ async function lockCars(client: PoolClient, items: BookingItemInput[]): Promise<
   return cars
 }
 
+// Stops with 409 if one of the cars is not free.
 async function checkCarsAreFree(client: PoolClient, items: BookingItemInput[]): Promise<void> {
   for (const item of items) {
     if (!(await isCarFree(client, item))) {
@@ -123,6 +129,7 @@ async function checkCarsAreFree(client: PoolClient, items: BookingItemInput[]): 
   }
 }
 
+// Checks that no booking and no maintenance overlaps with these dates.
 async function isCarFree(client: PoolClient, item: BookingItemInput): Promise<boolean> {
   const result = await client.query<{ is_available: boolean }>(
     `SELECT
@@ -146,6 +153,7 @@ async function isCarFree(client: PoolClient, item: BookingItemInput): Promise<bo
   return result.rows[0].is_available
 }
 
+// Adds the delivery fee and the total price to a chosen car.
 function addPrice(item: BookingItemInput, car: CarPrice): BookingItemWithPrice {
   const deliveryFee = item.pickupType === 'Delivery' ? DELIVERY_FEE : 0
 
@@ -157,6 +165,7 @@ function addPrice(item: BookingItemInput, car: CarPrice): BookingItemWithPrice {
   }
 }
 
+// Saves the booking. The admin has 24 hours to review it.
 async function saveBooking(
   client: PoolClient,
   userId: number,
@@ -174,6 +183,7 @@ async function saveBooking(
   return result.rows[0].id
 }
 
+// Saves one car of the booking, with its pickup or delivery and its drivers.
 async function saveBookingItem(client: PoolClient, bookingId: number, item: BookingItemWithPrice): Promise<void> {
   const result = await client.query<{ id: number }>(
     `INSERT INTO booking_items (booking_id, car_id, start_date, end_date, daily_price_snapshot, item_total)

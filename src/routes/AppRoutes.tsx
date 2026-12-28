@@ -53,10 +53,12 @@ const AdminDeliveriesPage = lazy(() => import('../pages/admin/AdminDeliveriesPag
 const AdminReportsPage = lazy(() => import('../pages/admin/AdminReportsPage'))
 const AdminActivityLogsPage = lazy(() => import('../pages/admin/AdminActivityLogsPage'))
 
+// Shows a loader while the page is loading.
 function Page({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Loader page />}>{children}</Suspense>
 }
 
+// Connects every address of the website to its page.
 export default function AppRoutes() {
   return (
     <Routes>

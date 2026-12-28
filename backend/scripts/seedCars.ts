@@ -31,6 +31,7 @@ interface SeedCar {
 }
 
 const APEX = 'https://apexmotors-pro.vercel.app/assets/'
+// Makes the link of a photo from Unsplash.
 const UNSPLASH = (photo: string) => `https://images.unsplash.com/${photo}?auto=format&fit=crop&w=1200&q=80`
 
 const CATEGORIES = [
@@ -67,8 +68,10 @@ const CARS: SeedCar[] = [
   { brand: 'Porsche', model: 'Panamera Turbo', year: 2018, category: 'Luxury', licensePlate: 'B-501616', color: 'Black', dailyPrice: 50, transmission: 'Automatic', fuelType: 'Petrol', engineCapacity: '4.0L', horsepower: 550, seats: 4, doors: 5, image: UNSPLASH('photo-1503376780353-7e6692767b70'), features: 'basic' },
 ]
 
+// Checks if this is a fast car.
 const isPerformance = (category: string) => category === 'Sports' || category === 'Supercar'
 
+// Saves the categories and returns their ids.
 async function seedCategories(client: PoolClient): Promise<Map<string, number>> {
   const ids = new Map<string, number>()
   for (const category of CATEGORIES) {
@@ -84,6 +87,7 @@ async function seedCategories(client: PoolClient): Promise<Map<string, number>> 
   return ids
 }
 
+// Saves the features and returns their ids.
 async function seedFeatures(client: PoolClient): Promise<Map<string, number>> {
   const ids = new Map<string, number>()
   for (const name of ALL_FEATURES) {
@@ -100,6 +104,7 @@ async function seedFeatures(client: PoolClient): Promise<Map<string, number>> {
   return ids
 }
 
+// Saves one car with its photo and features. If the license plate exists, the car is updated.
 async function seedCar(client: PoolClient, car: SeedCar, categoryIds: Map<string, number>, featureIds: Map<string, number>): Promise<void> {
   const categoryId = categoryIds.get(car.category)
   if (!categoryId) throw new Error(`Unknown category "${car.category}" for ${car.brand} ${car.model}.`)
@@ -177,6 +182,7 @@ async function seedCar(client: PoolClient, car: SeedCar, categoryIds: Map<string
   }
 }
 
+// Saves all the categories, features and cars in one transaction, then writes a summary in the terminal.
 async function main(): Promise<void> {
   const client = await pool.connect()
   try {

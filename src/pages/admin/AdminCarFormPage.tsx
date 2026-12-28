@@ -12,6 +12,7 @@ import { useFetch } from '../../hooks/useFetch'
 import { useToast } from '../../hooks/useToast'
 import type { CarInput } from '../../types/car'
 
+// The page where the admin adds or edits a car.
 export default function AdminCarFormPage() {
   const params = useParams()
   const id = params.id ? Number(params.id) : null
@@ -26,6 +27,7 @@ export default function AdminCarFormPage() {
   if (car.loading || categories.loading || features.loading) return <Loader />
   if (car.error) return <ErrorMessage message={car.error} onRetry={car.reload} />
 
+  // Saves the car, then goes back to the list of cars.
   const submit = async (input: CarInput) => {
     setSaving(true)
     setServerErrors({})

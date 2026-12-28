@@ -6,6 +6,7 @@ import AssistantMessage from './AssistantMessage'
 
 const EXAMPLE_QUESTIONS = ['What is your cheapest car?', 'I need a car for 5 people', 'How do I rent a car?']
 
+// The AI chat. It is hidden on the admin pages.
 export default function AssistantChat() {
   const { pathname } = useLocation()
   const [isOpen, setIsOpen] = useState(false)
@@ -21,6 +22,7 @@ export default function AssistantChat() {
 
   if (pathname.startsWith('/admin')) return null
 
+  // Sends the question to the AI and shows the answer. If it fails, the question goes back in the box.
   const ask = async (text: string) => {
     const newQuestion = text.trim()
     if (!newQuestion || isThinking) return
@@ -43,6 +45,7 @@ export default function AssistantChat() {
     }
   }
 
+  // Sends the question that the customer typed.
   const submit = (event: FormEvent) => {
     event.preventDefault()
     ask(question)

@@ -10,6 +10,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode
 }
 
+// The button that we use everywhere. It can show that it is loading.
 export default function Button({
   variant = 'primary',
   size = 'md',

@@ -9,6 +9,7 @@ interface MemberListProps {
   onRestore: (member: CompanyMember) => void
 }
 
+// Shows the members of the company.
 export default function MemberList({ members, busyId, onRemove, onRestore }: MemberListProps) {
   return (
     <Table

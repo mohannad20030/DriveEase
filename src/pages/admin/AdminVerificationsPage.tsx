@@ -15,6 +15,7 @@ import type { PendingDocument } from '../../types/document'
 import { TABLE_PAGE_SIZE, VERIFICATION_STATUSES } from '../../utils/constants'
 import { formatDateTime } from '../../utils/formatDate'
 
+// The page where the admin reviews the documents.
 export default function AdminVerificationsPage() {
   const toast = useToast()
   const [search, setSearch] = useState('')

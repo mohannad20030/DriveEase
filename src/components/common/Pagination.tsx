@@ -5,6 +5,7 @@ interface PaginationProps {
   onChange: (page: number) => void
 }
 
+// Chooses which page numbers to show. With many pages, it shows "…" between them.
 function pageNumbers(page: number, totalPages: number): (number | '…')[] {
   if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1)
   const pages: (number | '…')[] = [1]
@@ -17,6 +18,7 @@ function pageNumbers(page: number, totalPages: number): (number | '…')[] {
   return pages
 }
 
+// The buttons to go from one page to another.
 export default function Pagination({ page, totalPages, total, onChange }: PaginationProps) {
   if (totalPages <= 1) return null
   return (

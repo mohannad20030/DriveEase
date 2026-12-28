@@ -8,6 +8,7 @@ interface JoinRequestListProps {
   onDecide: (member: CompanyMember, approve: boolean) => void
 }
 
+// Shows the people who asked to join the company.
 export default function JoinRequestList({ requests, busyId, onDecide }: JoinRequestListProps) {
   if (!requests.length) {
     return <EmptyState icon="✓" title="No pending requests" message="When someone asks to join your company, you’ll see them here." />

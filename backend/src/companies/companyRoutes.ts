@@ -1,15 +1,6 @@
 import { Router } from 'express'
 import { authenticate } from '../middleware/auth.js'
-import {
-  handleCreateCompany,
-  handleGetCompanyBookings,
-  handleGetCompanyInvoices,
-  handleGetCompanyPayments,
-  handleGetMyCompany,
-  handleSearchCompanies,
-  handleUpdateCompany,
-  handleUpdateMyCompany,
-} from './companyController.js'
+import { handleCreateCompany, handleGetCompanyBookings, handleGetCompanyInvoices, handleGetCompanyPayments, handleGetMyCompany, handleSearchCompanies, handleUpdateCompany, handleUpdateMyCompany, } from './companyController.js'
 
 const companyRoutes = Router()
 

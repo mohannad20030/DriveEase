@@ -1,14 +1,6 @@
 import { Router } from 'express'
 import { authenticate } from '../middleware/auth.js'
-import {
-  handleGetEligibleDrivers,
-  handleGetMyMemberships,
-  handleJoinCompany,
-  handleListCompanyMembers,
-  handleListMyCompanyMembers,
-  handleUpdateMemberStatus,
-  handleUpdateMyCompanyMemberStatus,
-} from './memberController.js'
+import { handleGetEligibleDrivers, handleGetMyMemberships, handleJoinCompany, handleListCompanyMembers, handleListMyCompanyMembers, handleUpdateMemberStatus, handleUpdateMyCompanyMemberStatus, } from './memberController.js'
 
 const memberRoutes = Router()
 

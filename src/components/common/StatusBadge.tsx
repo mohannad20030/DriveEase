@@ -27,6 +27,7 @@ const COLORS: Record<string, 'green' | 'amber' | 'red' | 'blue' | 'gray'> = {
   'Not verified': 'red',
 }
 
+// Shows a status with its color, for example Paid in green.
 export default function StatusBadge({ status }: { status: string }) {
   return <span className={`badge badge-${COLORS[status] ?? 'gray'}`}>{status}</span>
 }

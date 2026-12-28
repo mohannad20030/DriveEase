@@ -13,13 +13,7 @@ vi.mock('../db/database.js', () => ({
   },
 }))
 
-import {
-  createCompanyForUser,
-  getCompanyForUser,
-  searchCompaniesForUser,
-  updateCompanyForUser,
-  updateMyCompanyForUser,
-} from './companyService.js'
+import { createCompanyForUser, getCompanyForUser, searchCompaniesForUser, updateCompanyForUser, updateMyCompanyForUser, } from './companyService.js'
 
 describe('companyService — registration, uniqueness & ownership', () => {
   beforeEach(() => {

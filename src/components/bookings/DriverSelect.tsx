@@ -7,6 +7,7 @@ interface DriverSelectProps {
   error?: string
 }
 
+// Lets the customer choose the drivers of a car.
 export default function DriverSelect({ drivers, selected, onChange, error }: DriverSelectProps) {
   const driverList = Array.isArray(drivers) ? drivers : []
   const selectedIds = Array.isArray(selected) ? selected : []

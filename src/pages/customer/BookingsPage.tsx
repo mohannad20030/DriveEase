@@ -16,6 +16,7 @@ import { BOOKING_STATUSES, FALLBACK_CAR_IMAGE } from '../../utils/constants'
 import { formatDate, formatDateTime } from '../../utils/formatDate'
 import { formatPrice } from '../../utils/formatPrice'
 
+// The page with the bookings of the customer.
 export default function BookingsPage() {
   const [status, setStatus] = useState<BookingStatus | ''>('')
   const [page, setPage] = useState(1)

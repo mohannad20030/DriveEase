@@ -10,11 +10,13 @@ import { useDebounce } from '../../hooks/useDebounce'
 import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { formatDateTime } from '../../utils/formatDate'
 
+// Makes an action easy to read, for example CAR_ADDED becomes "Car added".
 function formatAction(action: string): string {
   const words = action.replaceAll('_', ' ').toLowerCase()
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
+// The page where the admin sees who did what.
 export default function AdminActivityLogsPage() {
   const [search, setSearch] = useState('')
   const [entity, setEntity] = useState('')

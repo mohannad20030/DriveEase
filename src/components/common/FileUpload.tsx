@@ -8,6 +8,7 @@ interface FileUploadProps {
   error?: string
 }
 
+// Lets the user choose a file, or drop it in the box.
 export default function FileUpload({
   label,
   file,

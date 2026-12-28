@@ -17,10 +17,12 @@ export interface AuthContextValue {
 
 export const AuthContext = createContext<AuthContextValue | null>(null)
 
+// Remembers who is logged in, and shares it with the whole website.
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(() => Boolean(getToken()))
 
+  // Gets the user again from the backend. If it fails, the user is logged out.
   const refreshUser = useCallback(async () => {
     if (!getToken()) {
       setUser(null)
@@ -39,18 +41,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refreshUser().finally(() => setLoading(false))
   }, [refreshUser])
 
+  // Logs in and remembers the user.
   const login = useCallback(async (input: LoginInput) => {
     const result = await authApi.login(input)
     setUser(result.user)
     return result.user
   }, [])
 
+  // Creates an account and remembers the user.
   const register = useCallback(async (input: RegisterInput) => {
     const result = await authApi.register(input)
     setUser(result.user)
     return result.user
   }, [])
 
+  // Logs out and forgets the user.
   const logout = useCallback(() => {
     authApi.logout()
     setUser(null)

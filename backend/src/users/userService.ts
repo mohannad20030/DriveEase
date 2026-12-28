@@ -8,6 +8,7 @@ import { hashPassword, verifyPassword } from "../utils/password.js";
 import { findAvatarById, saveAvatar, updateUserMe, type Avatar } from "./userRepository.js";
 import type { ChangeEmailInput, ChangePasswordInput, UpdateMeInput } from "./userValidation.js";
 
+// Saves the new details and the new photo, then returns the updated user.
 export async function updateCurrentUserProfile(
   userId: number,
   input: UpdateMeInput,
@@ -34,6 +35,7 @@ export async function updateCurrentUserProfile(
   return user;
 }
 
+// Gets a profile photo, or sends 404 if it does not exist.
 export async function getAvatar(avatarId: string): Promise<Avatar> {
   const avatar = await findAvatarById(avatarId);
   if (!avatar) {
@@ -44,6 +46,7 @@ export async function getAvatar(avatarId: string): Promise<Avatar> {
 
 const WRONG_CURRENT_PASSWORD_MESSAGE = "Your current password is incorrect.";
 
+// Checks the current password, and sends 400 if it is wrong.
 async function checkCurrentPassword(userId: number, currentPassword: string): Promise<void> {
   const savedPasswordHash = await findPasswordHashByUserId(userId);
   if (!savedPasswordHash) {
@@ -58,6 +61,7 @@ async function checkCurrentPassword(userId: number, currentPassword: string): Pr
   }
 }
 
+// Checks the current password, then saves the hash of the new one.
 export async function changeMyPassword(userId: number, input: ChangePasswordInput): Promise<void> {
   await checkCurrentPassword(userId, input.currentPassword);
 
@@ -65,6 +69,7 @@ export async function changeMyPassword(userId: number, input: ChangePasswordInpu
   await changePasswordHash(userId, newPasswordHash);
 }
 
+// Checks the password, then changes the email. Sends 409 if another account uses it.
 export async function changeMyEmail(userId: number, input: ChangeEmailInput): Promise<void> {
   await checkCurrentPassword(userId, input.currentPassword);
 
@@ -87,6 +92,7 @@ export async function changeMyEmail(userId: number, input: ChangeEmailInput): Pr
   }
 }
 
+// Checks the password, then deletes the account. Not possible for admins or with an open booking.
 export async function deleteMyAccount(user: AuthUser, currentPassword: string): Promise<void> {
   if (user.role !== "Customer") {
     throw new HttpError(403, "Admin accounts cannot be deleted here.");

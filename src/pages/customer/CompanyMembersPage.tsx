@@ -13,6 +13,7 @@ import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import type { CompanyMember, MembershipStatus } from '../../types/company'
 
+// The page where a company manages its members and drivers.
 export default function CompanyMembersPage() {
   const { isCompanyManager } = useAuth()
   const toast = useToast()
@@ -22,6 +23,7 @@ export default function CompanyMembersPage() {
 
   if (!isCompanyManager) return <Navigate to="/dashboard/company" replace />
 
+  // Accepts, rejects, removes or restores a member.
   const setStatus = async (member: CompanyMember, status: MembershipStatus, message: string) => {
     setBusyId(member.userId)
     try {

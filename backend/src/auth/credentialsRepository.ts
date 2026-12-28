@@ -15,6 +15,7 @@ export interface PasswordResetTarget {
   accountStatus: AccountStatus;
 }
 
+// Finds the password hash and the account status by email.
 export async function findLoginCredentials(email: string): Promise<LoginCredentials | null> {
   const result = await pool.query<LoginCredentials>(
     `SELECT
@@ -32,6 +33,7 @@ export async function findLoginCredentials(email: string): Promise<LoginCredenti
   return result.rows[0];
 }
 
+// Finds the user who wants to reset their password, by email.
 export async function findPasswordResetTarget(email: string): Promise<PasswordResetTarget | null> {
   const result = await pool.query<PasswordResetTarget>(
     `SELECT
@@ -50,6 +52,7 @@ export async function findPasswordResetTarget(email: string): Promise<PasswordRe
   return result.rows[0];
 }
 
+// Saves the email and the password hash of a new user.
 export async function saveCredentials(
   client: PoolClient,
   userId: number,
@@ -65,6 +68,7 @@ export async function saveCredentials(
   return result.rows[0].email;
 }
 
+// Saves the new password hash.
 export async function updatePasswordHash(client: PoolClient, userId: number, passwordHash: string): Promise<void> {
   await client.query(
     `UPDATE user_credentials
@@ -74,6 +78,7 @@ export async function updatePasswordHash(client: PoolClient, userId: number, pas
   );
 }
 
+// Gets the saved password hash of a user.
 export async function findPasswordHashByUserId(userId: number): Promise<string | null> {
   const result = await pool.query<{ passwordHash: string }>(
     `SELECT password_hash AS "passwordHash" FROM user_credentials WHERE user_id = $1`,
@@ -84,6 +89,7 @@ export async function findPasswordHashByUserId(userId: number): Promise<string |
   return result.rows[0].passwordHash;
 }
 
+// Changes the password, cancels the old reset links and saves it in the activity logs.
 export async function changePasswordHash(userId: number, passwordHash: string): Promise<void> {
   await withTransaction(async (client) => {
     await updatePasswordHash(client, userId, passwordHash);
@@ -96,6 +102,7 @@ export async function changePasswordHash(userId: number, passwordHash: string): 
   });
 }
 
+// Cancels the reset links that were not used yet.
 async function cancelResetLinks(client: PoolClient, userId: number): Promise<void> {
   await client.query(
     `UPDATE password_reset_tokens
@@ -105,6 +112,7 @@ async function cancelResetLinks(client: PoolClient, userId: number): Promise<voi
   );
 }
 
+// Changes the email, cancels the old reset links and saves it in the activity logs.
 export async function changeEmail(userId: number, newEmail: string): Promise<void> {
   await withTransaction(async (client) => {
     await client.query(

@@ -10,6 +10,7 @@ export interface ActivityQuery {
   date?: string
 }
 
+// Gets one page of activities for the admin.
 export function listActivityLogs(query: ActivityQuery): Promise<Paginated<ActivityLog>> {
   return apiRequest('/activity-logs', { query: { ...query } })
 }

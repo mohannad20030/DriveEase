@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 
+// What we show when the address does not exist.
 export default function NotFoundPage() {
   return (
     <section className="not-found">

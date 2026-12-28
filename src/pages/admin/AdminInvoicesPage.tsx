@@ -17,6 +17,7 @@ import { INVOICE_STATUSES, TABLE_PAGE_SIZE } from '../../utils/constants'
 import { formatDate } from '../../utils/formatDate'
 import { formatPrice } from '../../utils/formatPrice'
 
+// The page with all the invoices.
 export default function AdminInvoicesPage() {
   const toast = useToast()
   const [search, setSearch] = useState('')
@@ -26,6 +27,7 @@ export default function AdminInvoicesPage() {
   const invoices = useLiveFetch(() => listAllInvoices({ search: debounced, status, page, limit: TABLE_PAGE_SIZE }), [debounced, status, page])
   const [busyId, setBusyId] = useState<number | null>(null)
 
+  // Changes the status of an invoice.
   const change = async (id: number, next: InvoiceStatus) => {
     setBusyId(id)
     try {

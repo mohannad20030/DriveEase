@@ -25,6 +25,7 @@ interface ManagerViewProps {
   companyId: number
 }
 
+// What the owner of a company sees: its details and its documents.
 function ManagerView({ companyId }: ManagerViewProps) {
   const toast = useToast()
   const { refreshUser } = useAuth()
@@ -33,6 +34,7 @@ function ManagerView({ companyId }: ManagerViewProps) {
   const [saving, setSaving] = useState(false)
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({})
 
+  // Saves the details of the company.
   const save = async (input: CompanyInput) => {
     setSaving(true)
     setServerErrors({})
@@ -109,6 +111,7 @@ function ManagerView({ companyId }: ManagerViewProps) {
   )
 }
 
+// What a normal customer sees: their companies, and a search to join one.
 function MemberView() {
   const toast = useToast()
   const memberships = useLiveFetch(getMyMemberships)
@@ -117,6 +120,7 @@ function MemberView() {
   const results = useFetch(() => (debounced.trim().length >= 2 ? searchCompanies(debounced) : Promise.resolve([])), [debounced])
   const [joining, setJoining] = useState<number | null>(null)
 
+  // Sends a request to join a company.
   const join = async (companyId: number) => {
     setJoining(companyId)
     try {
@@ -194,6 +198,7 @@ function MemberView() {
   )
 }
 
+// Shows the page of the owner or of the member, depending on the user.
 export default function CompanyPage() {
   const { user } = useAuth()
   const companyId = user?.companyId

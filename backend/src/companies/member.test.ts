@@ -9,12 +9,7 @@ vi.mock('../db/database.js', () => ({
   },
 }))
 
-import {
-  getCompanyMembers,
-  getMyMemberships,
-  requestJoinCompany,
-  updateCompanyMemberStatus,
-} from './memberService.js'
+import { getCompanyMembers, getMyMemberships, requestJoinCompany, updateCompanyMemberStatus, } from './memberService.js'
 
 describe('memberService — join, duplicate, approve, remove & verification state', () => {
   beforeEach(() => {

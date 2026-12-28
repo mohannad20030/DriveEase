@@ -16,6 +16,7 @@ interface TableProps<T> {
   emptyText?: string
 }
 
+// The table that we use on the admin and customer pages.
 export default function Table<T>({ columns, rows, loading, rowKey, emptyText = 'Nothing to show yet.' }: TableProps<T>) {
   if (loading && !rows) return <Loader />
   return (

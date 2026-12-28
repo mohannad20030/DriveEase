@@ -17,6 +17,7 @@ import { getNextStep } from '../../utils/bookingSteps'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatPrice } from '../../utils/formatPrice'
 
+// The page where the admin sees and reviews one booking.
 export default function AdminBookingDetailsPage() {
   const id = Number(useParams().id)
   const toast = useToast()
@@ -29,6 +30,7 @@ export default function AdminBookingDetailsPage() {
   if (booking.error || !booking.data) return <ErrorMessage message={booking.error ?? ''} onRetry={booking.reload} />
   const b = booking.data
 
+  // Approves or rejects the booking. A rejection needs a note.
   const decide = async (decision: 'Approved' | 'Rejected') => {
     if (decision === 'Rejected' && !notes.trim()) {
       setNotesError('Tell the customer why you’re rejecting this booking.')
@@ -45,6 +47,7 @@ export default function AdminBookingDetailsPage() {
     }
   }
 
+  // Marks the waiting payment as paid.
   const confirmPayment = async () => {
     if (!b.pendingPayment) return
     setBusy('payment')
@@ -58,6 +61,7 @@ export default function AdminBookingDetailsPage() {
     }
   }
 
+  // Marks a car as handed over or returned.
   const moveItem = async (itemId: number, status: 'Active' | 'Completed') => {
     setBusy(`item-${itemId}`)
     try {

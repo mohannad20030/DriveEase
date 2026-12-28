@@ -22,6 +22,7 @@ import type { Maintenance, MaintenanceStatus } from '../../types/maintenance'
 import { MAINTENANCE_STATUSES, TABLE_PAGE_SIZE } from '../../utils/constants'
 import { addDays, formatDateTime, fromDateTimeInput, toDateTimeInput } from '../../utils/formatDate'
 
+// The empty form. The default is one day, starting tomorrow.
 const emptyForm = () => ({
   carId: '',
   startDate: toDateTimeInput(addDays(new Date(), 1)),
@@ -30,6 +31,7 @@ const emptyForm = () => ({
   maintenanceStatus: 'Scheduled' as MaintenanceStatus,
 })
 
+// The page where the admin manages the maintenance of the cars.
 export default function AdminMaintenancePage() {
   const toast = useToast()
   const [search, setSearch] = useState('')
@@ -45,6 +47,7 @@ export default function AdminMaintenancePage() {
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState<Maintenance | null>(null)
 
+  // Opens the form, empty for a new maintenance or filled for an old one.
   const open = (record: Maintenance | 'new') => {
     setEditing(record)
     setFormError('')
@@ -61,11 +64,13 @@ export default function AdminMaintenancePage() {
     )
   }
 
+  // Loads the list and the calendar again.
   const reloadPage = () => {
     records.reload()
     setCalendarVersion(calendarVersion + 1)
   }
 
+  // Checks the form, then adds or updates the maintenance.
   const save = async (event: FormEvent) => {
     event.preventDefault()
     if (!form.carId) return setFormError('Choose a car.')
@@ -91,6 +96,7 @@ export default function AdminMaintenancePage() {
     }
   }
 
+  // Deletes the chosen maintenance.
   const remove = async () => {
     if (!deleting) return
     setSaving(true)

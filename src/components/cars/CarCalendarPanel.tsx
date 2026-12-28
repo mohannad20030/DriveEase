@@ -23,6 +23,7 @@ interface CalendarRow {
   status: string
 }
 
+// Puts the bookings and the maintenance of a car in one list, sorted by date.
 function toRows(calendar: CarCalendar): CalendarRow[] {
   const bookingRows = calendar.bookings.map((booking) => ({
     key: `booking-${booking.bookingId}-${booking.startDate}`,
@@ -44,6 +45,7 @@ function toRows(calendar: CarCalendar): CalendarRow[] {
   return allRows.sort((first, second) => first.startDate.localeCompare(second.startDate))
 }
 
+// Prepares the busy dates for the calendar.
 function toBusyRanges(calendar: CarCalendar): BusyRange[] {
   const maintenanceRanges = calendar.maintenance.map(({ startDate, endDate }) => ({
     startDate,
@@ -58,6 +60,7 @@ function toBusyRanges(calendar: CarCalendar): BusyRange[] {
   return [...maintenanceRanges, ...bookingRanges]
 }
 
+// The admin chooses a car and sees when it is busy.
 export default function CarCalendarPanel({ carOptions, version }: CarCalendarPanelProps) {
   const [carId, setCarId] = useState('')
 

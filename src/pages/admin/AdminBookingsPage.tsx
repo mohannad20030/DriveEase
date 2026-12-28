@@ -16,6 +16,7 @@ import { TABLE_PAGE_SIZE } from '../../utils/constants'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatPrice } from '../../utils/formatPrice'
 
+// The page with all the bookings, in one tab for each step.
 export default function AdminBookingsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const step = (searchParams.get('step') ?? '') as BookingStep | ''
@@ -36,6 +37,7 @@ export default function AdminBookingsPage() {
     { step: 'return', label: 'With customers', count: summary.data?.bookingsToReturn },
   ]
 
+  // Opens another tab and goes back to page 1.
   const openTab = (newStep: BookingStep | '') => {
     setSearchParams(newStep ? { step: newStep } : {})
     setPage(1)

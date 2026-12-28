@@ -10,6 +10,7 @@ import Navbar from './Navbar'
 import { ScrollToTop } from './PublicLayout'
 import Sidebar, { type SidebarGroup } from './Sidebar'
 
+// The frame of the customer pages: the menu, with the number of unread notifications.
 export default function CustomerLayout() {
   const { user, isCompanyManager, setUser } = useAuth()
   const { items } = useBookingDraft()

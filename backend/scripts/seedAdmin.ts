@@ -6,6 +6,8 @@ const email = (process.env.ADMIN_EMAIL ?? 'admin@driveease.com').trim().toLowerC
 const fullName = process.env.ADMIN_NAME ?? 'DriveEase Admin'
 const password = process.env.ADMIN_PASSWORD
 
+// Creates the admin from the .env file. If the email already exists, it becomes an admin with the new
+// password.
 async function main() {
   if (!password || password.length < 8) {
     throw new Error('Set ADMIN_PASSWORD (at least 8 characters) in .env before running this.')

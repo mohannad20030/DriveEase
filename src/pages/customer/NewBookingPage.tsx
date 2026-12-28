@@ -20,6 +20,7 @@ import { fromDateTimeInput } from '../../utils/formatDate'
 
 type ItemErrors = Record<string, Record<string, string>>
 
+// Checks every car of the booking and returns the errors.
 function validate(items: DraftItem[]): ItemErrors {
   const errors: ItemErrors = {}
   items.forEach((item, index) => {
@@ -39,6 +40,7 @@ function validate(items: DraftItem[]): ItemErrors {
   return errors
 }
 
+// The page where the customer finishes and sends a booking.
 export default function NewBookingPage() {
   const { user, isCompanyManager } = useAuth()
   const { items, updateItem, removeItem, clear } = useBookingDraft()
@@ -90,6 +92,7 @@ export default function NewBookingPage() {
     return a && a !== 'checking' && !a.available
   })
 
+  // Sends the booking if everything is correct, then opens its page.
   const submit = async () => {
     setShowErrors(true)
     setServerError('')

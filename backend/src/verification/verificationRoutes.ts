@@ -1,17 +1,9 @@
 import { Router, type NextFunction, type Request, type Response } from 'express'
 import { authenticate } from '../middleware/auth.js'
 import { documentUpload } from '../middleware/upload.js'
-import {
-  handleGetAdminPendingDocuments,
-  handleGetCompanyDocumentFile,
-  handleGetCompanyDocuments,
-  handleGetMyDocuments,
-  handleGetUserDocumentFile,
-  handleReviewDocument,
-  handleUploadCompanyDocument,
-  handleUploadDocument,
-} from './verificationController.js'
+import { handleGetAdminPendingDocuments, handleGetCompanyDocumentFile, handleGetCompanyDocuments, handleGetMyDocuments, handleGetUserDocumentFile, handleReviewDocument, handleUploadCompanyDocument, handleUploadDocument, } from './verificationController.js'
 
+// Allows only admins. Sends 401 if nobody is logged in, and 403 for other users.
 function requireAdmin(req: Request, res: Response, next: NextFunction): void {
   if (!req.user) {
     res.status(401).json({ error: 'Please log in to continue.' })

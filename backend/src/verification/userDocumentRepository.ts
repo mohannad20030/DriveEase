@@ -18,6 +18,7 @@ export interface UserDocumentRow {
   reviewNotes?: string | null
 }
 
+// Saves a user document in the database.
 export async function createUserDocument(input: {
   userId: number
   documentType: string
@@ -57,6 +58,7 @@ export async function createUserDocument(input: {
   return created
 }
 
+// Gets the documents of a user, with the last note of the admin.
 export async function findUserDocumentsByUserId(
   userId: number,
   client?: PoolClient,
@@ -87,6 +89,7 @@ export async function findUserDocumentsByUserId(
   return rows
 }
 
+// Gets the file of a user document, or null.
 export async function findUserDocumentFile(
   documentId: number,
 ): Promise<(DocumentFile & { userId: number }) | null> {
@@ -100,6 +103,7 @@ export async function findUserDocumentFile(
   return rows[0] ?? null
 }
 
+// Locks the document, changes its status, and also returns the old status.
 export async function lockAndUpdateUserDocumentStatus(
   client: PoolClient,
   input: {

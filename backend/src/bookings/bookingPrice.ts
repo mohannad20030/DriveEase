@@ -6,10 +6,13 @@ export interface CarPrice {
   monthly_price: string | null
 }
 
+// Counts the rental days. A started day counts as a full day.
 function countDays(startDate: string, endDate: string): number {
   return Math.ceil((new Date(endDate).getTime() - new Date(startDate).getTime()) / ONE_DAY)
 }
 
+// Calculates the price: full months first, then full weeks, then the days that are left, plus the delivery
+// fee.
 export function calculateRentalPrice(car: CarPrice, startDate: string, endDate: string, deliveryFee: number): number {
   let remainingDays = countDays(startDate, endDate)
   let total = 0
