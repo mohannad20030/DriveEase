@@ -1,25 +1,28 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError, errorMessage } from '../../api/client'
-import { getMyCompany, getMyMemberships, requestToJoin, searchCompanies, updateMyCompany } from '../../api/companyApi'
+import { answerInvitation, getMyCompany, getMyMemberships, updateMyCompany } from '../../api/companyApi'
 import { getCompanyDocuments, uploadCompanyDocument } from '../../api/verificationApi'
 import Button from '../../components/common/Button'
 import EmptyState from '../../components/common/EmptyState'
 import ErrorMessage from '../../components/common/ErrorMessage'
 import Loader from '../../components/common/Loader'
 import PageTitle from '../../components/common/PageTitle'
-import SearchBar from '../../components/common/SearchBar'
 import StatusBadge from '../../components/common/StatusBadge'
 import CompanyInfoForm from '../../components/company/CompanyInfoForm'
 import DocumentCard from '../../components/documents/DocumentCard'
-import DocumentUploadForm from '../../components/documents/DocumentUploadForm'
+import DocumentUploadList, { type RequiredDocument } from '../../components/documents/DocumentUploadList'
 import { useAuth } from '../../hooks/useAuth'
-import { useDebounce } from '../../hooks/useDebounce'
 import { useFetch } from '../../hooks/useFetch'
 import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
-import type { CompanyInput } from '../../types/company'
+import type { CompanyInput, MyMembership } from '../../types/company'
 import { COMPANY_DOCUMENT_TYPES } from '../../utils/constants'
+
+const REQUIRED_DOCUMENTS: RequiredDocument[] = COMPANY_DOCUMENT_TYPES.map((documentType) => ({
+  documentType,
+  documentSide: null,
+}))
 
 interface ManagerViewProps {
   companyId: number
@@ -73,87 +76,98 @@ function ManagerView({ companyId }: ManagerViewProps) {
           )}
         </div>
       </section>
-      <div className="grid-2" style={{ marginTop: 24 }}>
-        <section className="panel">
-          <h2 className="panel-title">Upload company document</h2>
-          <p className="panel-subtitle" style={{ marginTop: 10 }}>
-            We need at least one approved registration document before your company can book.
-          </p>
-          <DocumentUploadForm
-            documentTypes={COMPANY_DOCUMENT_TYPES}
-            withSide={false}
-            onUpload={async (input) => {
-              await uploadCompanyDocument(companyId, input)
-              toast.show('Company document uploaded.')
-              documents.reload()
-              refreshUser()
-            }}
-          />
-        </section>
-        <section className="panel">
-          <h2 className="panel-title">Company documents</h2>
-          <div style={{ marginTop: 18 }}>
-            {documents.loading && !documents.data ? (
-              <Loader />
-            ) : !documents.data?.length ? (
-              <EmptyState title="No documents yet" message="Upload your commercial registration to get verified." />
-            ) : (
-              <div className="doc-grid">
-                {documents.data.map((d) => (
-                  <DocumentCard key={d.id} document={d} />
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-      </div>
+      <section className="panel">
+        <h2 className="panel-title">Upload company documents</h2>
+        <p className="panel-subtitle" style={{ marginTop: 10 }}>
+          We need at least one approved registration document before your company can book. Choose your files, then confirm the upload once.
+        </p>
+        <DocumentUploadList
+          requiredDocuments={REQUIRED_DOCUMENTS}
+          uploadedDocuments={documents.data ?? []}
+          onUpload={(input) => uploadCompanyDocument(companyId, input)}
+          onFinished={(sentCount) => {
+            if (sentCount > 0) toast.show(`${sentCount} document${sentCount === 1 ? '' : 's'} sent. We’ll review them soon.`)
+            documents.reload()
+            refreshUser()
+          }}
+        />
+      </section>
+      <section className="panel">
+        <h2 className="panel-title">Company documents</h2>
+        <div style={{ marginTop: 18 }}>
+          {documents.loading && !documents.data ? (
+            <Loader />
+          ) : !documents.data?.length ? (
+            <EmptyState title="No documents yet" message="Upload your commercial registration to get verified." />
+          ) : (
+            <div className="doc-grid">
+              {documents.data.map((d) => (
+                <DocumentCard key={d.id} document={d} />
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
     </>
   )
 }
 
-// What a normal customer sees: their companies, and a search to join one.
+// What a normal customer sees: the invitations of companies, and the companies they drive for.
 function MemberView() {
   const toast = useToast()
   const memberships = useLiveFetch(getMyMemberships)
-  const [search, setSearch] = useState('')
-  const debounced = useDebounce(search)
-  const results = useFetch(() => (debounced.trim().length >= 2 ? searchCompanies(debounced) : Promise.resolve([])), [debounced])
-  const [joining, setJoining] = useState<number | null>(null)
+  const [answeringId, setAnsweringId] = useState<number | null>(null)
 
-  // Sends a request to join a company.
-  const join = async (companyId: number) => {
-    setJoining(companyId)
+  const invitations = (memberships.data ?? []).filter((membership) => membership.membershipStatus === 'Pending')
+  const companies = (memberships.data ?? []).filter((membership) => membership.membershipStatus === 'Active')
+
+  // Accepts or declines an invitation.
+  const answer = async (membership: MyMembership, accept: boolean) => {
+    setAnsweringId(membership.companyId)
     try {
-      await requestToJoin(companyId)
-      toast.show('Request sent. The company manager will review it.')
-      memberships.reload()
+      await answerInvitation(membership.companyId, accept)
+      toast.show(accept ? `You are now a driver of ${membership.companyName}.` : 'Invitation declined.')
     } catch (err) {
       toast.show(errorMessage(err), 'error')
     } finally {
-      setJoining(null)
+      setAnsweringId(null)
+      memberships.reload()
     }
   }
+
+  if (memberships.error) return <ErrorMessage message={memberships.error} onRetry={memberships.reload} />
+  if (!memberships.data) return <Loader />
 
   return (
     <>
       <PageTitle
         eyebrow="Company"
-        title="Join a company"
-        lead="Driving for a company? Ask to join it here. Your manager approves the request, and nobody shares a password."
+        title="Company invitations"
+        lead="A company can invite you to become one of its drivers. You choose if you want to join."
       />
       <section className="panel">
-        <h2 className="panel-title">My companies</h2>
+        <h2 className="panel-title">
+          Invitations {invitations.length > 0 && <span className="nav-count">{invitations.length}</span>}
+        </h2>
         <div style={{ marginTop: 18 }}>
-          {memberships.loading && !memberships.data ? (
-            <Loader />
-          ) : !memberships.data?.length ? (
-            <EmptyState title="Not part of a company" message="Search for your company below and send a join request." />
+          {invitations.length === 0 ? (
+            <EmptyState title="No invitations" message="Give your company the email of your account, so it can invite you." />
           ) : (
             <div className="requirements">
-              {memberships.data.map((m) => (
-                <div key={m.companyId} className="requirement">
-                  <strong>{m.companyName}</strong>
-                  <StatusBadge status={m.membershipStatus} />
+              {invitations.map((membership) => (
+                <div key={membership.companyId} className="requirement">
+                  <div>
+                    <strong>{membership.companyName}</strong>
+                    <span className="cell-sub">invites you to become a driver</span>
+                  </div>
+                  <div className="table-actions">
+                    <Button size="sm" loading={answeringId === membership.companyId} onClick={() => answer(membership, true)}>
+                      Accept
+                    </Button>
+                    <Button size="sm" variant="secondary" disabled={answeringId === membership.companyId} onClick={() => answer(membership, false)}>
+                      Decline
+                    </Button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -161,37 +175,20 @@ function MemberView() {
         </div>
       </section>
       <section className="panel">
-        <h2 className="panel-title">Find your company</h2>
-        <div className="stack" style={{ marginTop: 18 }}>
-          <SearchBar value={search} onChange={setSearch} placeholder="Type the company name…" />
-          {debounced.trim().length >= 2 &&
-            (results.loading ? (
-              <Loader />
-            ) : !results.data?.length ? (
-              <p className="muted">No company found with that name.</p>
-            ) : (
-              <div className="requirements">
-                {results.data.map((c) => {
-                  const existing = memberships.data?.find((m) => m.companyId === c.id)
-                  const blocked = existing && (existing.membershipStatus === 'Pending' || existing.membershipStatus === 'Active')
-                  return (
-                    <div key={c.id} className="requirement">
-                      <div>
-                        <strong>{c.companyName}</strong>
-                        <span className="cell-sub">{c.address ?? ''}</span>
-                      </div>
-                      {blocked ? (
-                        <StatusBadge status={existing.membershipStatus} />
-                      ) : (
-                        <Button size="sm" onClick={() => join(c.id)} loading={joining === c.id}>
-                          Request to join
-                        </Button>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            ))}
+        <h2 className="panel-title">Companies I drive for</h2>
+        <div style={{ marginTop: 18 }}>
+          {companies.length === 0 ? (
+            <p className="muted">You don’t drive for a company yet.</p>
+          ) : (
+            <div className="requirements">
+              {companies.map((membership) => (
+                <div key={membership.companyId} className="requirement">
+                  <strong>{membership.companyName}</strong>
+                  <StatusBadge status="Active" />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
     </>

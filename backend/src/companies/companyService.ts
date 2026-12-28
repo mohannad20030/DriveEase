@@ -1,6 +1,6 @@
 import { pool } from '../db/database.js'
 import { HttpError } from '../errors/httpError.js'
-import { canUserManageCompany, findCompanyByCustomerProfileId, findCompanyById, findCustomerProfileByUserId, insertCompany, searchCompaniesByName, updateCompanyById, type CompanyRecord, type CompanySearchSummary, } from './companyRepository.js'
+import { canUserManageCompany, findCompanyByCustomerProfileId, findCompanyById, findCustomerProfileByUserId, insertCompany, updateCompanyById, type CompanyRecord, } from './companyRepository.js'
 import { listBookingsByCompanyId, listInvoicesByCompanyId, listPaymentsByCompanyId, type CompanyBookingRow, type CompanyInvoiceRow, type CompanyPaymentRow, } from './companyRecordsRepository.js'
 import type { CreateCompanyInput, UpdateCompanyInput } from './companyValidation.js'
 
@@ -148,16 +148,6 @@ export async function updateCompanyForUser(
   } catch (error) {
     mapUniqueViolation(error)
   }
-}
-
-// Finds companies by name. An empty search returns nothing.
-export async function searchCompaniesForUser(search: string): Promise<CompanySearchSummary[]> {
-  const trimmed = search.trim()
-  if (!trimmed) {
-    return []
-  }
-
-  return searchCompaniesByName(trimmed, 20, pool)
 }
 
 // Only the admin and the owner can see the records of a company. Everyone else gets 403.

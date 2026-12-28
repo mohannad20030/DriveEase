@@ -154,7 +154,7 @@ export default function ProfilePage() {
               aria-label="Choose a profile photo"
               onChange={changePhoto}
             />
-            <Button type="button" variant="secondary" size="sm" loading={photoUploading} onClick={() => photoInput.current?.click()}>
+            <Button type="button" size="sm" loading={photoUploading} onClick={() => photoInput.current?.click()}>
               Change photo
             </Button>
           </div>
@@ -207,7 +207,7 @@ export default function ProfilePage() {
             />
           </div>
           <div className="form-actions">
-            <Button type="submit" variant="secondary" loading={emailSaving}>
+            <Button type="submit" loading={emailSaving}>
               Update email
             </Button>
           </div>
@@ -247,7 +247,7 @@ export default function ProfilePage() {
             />
           </div>
           <div className="form-actions">
-            <Button type="submit" variant="secondary" loading={pwSaving}>
+            <Button type="submit" loading={pwSaving}>
               Update password
             </Button>
           </div>

@@ -1,10 +1,10 @@
-import { pool } from '../db/database.js'
+import { pool, withTransaction } from '../db/database.js'
 import type { PoolClient } from 'pg'
 import { HttpError } from '../errors/httpError.js'
 import { notify } from '../notifications/notificationService.js'
 import { ACTION_TO_STATUS, isApproved, type ReviewAction, type ReviewDecision, type VerificationStatus, } from './verificationPolicy.js'
-import { createCompanyDocument, findCompanyDocumentFile, findCompanyDocumentsByCompanyId, findCompanyOwnerUserId, isCompanyManager, lockAndUpdateCompanyDocumentStatus, } from './companyDocumentRepository.js'
-import { createUserDocument, findUserDocumentFile, findUserDocumentsByUserId, lockAndUpdateUserDocumentStatus, type DocumentFile, } from './userDocumentRepository.js'
+import { createCompanyDocument, findCompanyDocumentFile, findCompanyDocumentsByCompanyId, findCompanyOwnerUserId, findOpenCompanyDocumentStatus, isCompanyManager, lockAndUpdateCompanyDocumentStatus, } from './companyDocumentRepository.js'
+import { createUserDocument, findOpenUserDocumentStatus, findUserDocumentFile, findUserDocumentsByUserId, lockAndUpdateUserDocumentStatus, type DocumentFile, } from './userDocumentRepository.js'
 import { insertVerificationReview, listPendingDocuments, type PendingDocumentQueueItem, } from './verificationRepository.js'
 import type { UploadCompanyDocumentInput, UploadUserDocumentInput, } from './verificationValidation.js'
 
@@ -25,17 +25,23 @@ async function assertCompanyManager(companyId: number, userId: number, role: str
   }
 }
 
+// Stops the same document from being sent again and again. It can be sent again only after the admin refuses it.
+function checkCanUpload(openStatus: VerificationStatus | null): void {
+  if (openStatus === 'Approved') throw new HttpError(409, 'This document is already approved.')
+  if (openStatus === 'Pending') throw new HttpError(409, 'You already sent this document. Please wait for our review.')
+}
+
 // Saves a document of the user.
 export async function uploadMyDocument(
   userId: number,
   input: UploadUserDocumentInput,
   file: DocumentFile,
 ) {
-  return createUserDocument({
-    userId,
-    documentType: input.documentType,
-    documentSide: input.documentSide,
-    file,
+  const newDocument = { userId, documentType: input.documentType, documentSide: input.documentSide, file }
+
+  return withTransaction(async (client) => {
+    checkCanUpload(await findOpenUserDocumentStatus(client, newDocument))
+    return createUserDocument(newDocument, client)
   })
 }
 
@@ -66,7 +72,12 @@ export async function uploadCompanyDocument(
   file: DocumentFile,
 ) {
   await assertCompanyManager(companyId, actor.id, actor.role)
-  return createCompanyDocument({ companyId, documentType: input.documentType, file })
+  const newDocument = { companyId, documentType: input.documentType, file }
+
+  return withTransaction(async (client) => {
+    checkCanUpload(await findOpenCompanyDocumentStatus(client, newDocument))
+    return createCompanyDocument(newDocument, client)
+  })
 }
 
 // Checks the access, then gets the documents of the company.
@@ -93,10 +104,12 @@ export async function getCompanyDocumentFile(
   return file
 }
 
-// Gets the documents with the chosen status. The default is Pending.
+// Gets the documents with the chosen status, or every document with "All". The default is Pending.
 export async function getAdminDocumentQueue(
   status?: string,
 ): Promise<PendingDocumentQueueItem[]> {
+  if (status === 'All') return listPendingDocuments(null)
+
   const resolvedStatus: VerificationStatus =
     status && ALLOWED_STATUSES.includes(status as VerificationStatus)
       ? (status as VerificationStatus)

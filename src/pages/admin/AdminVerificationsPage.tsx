@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { listDocumentsForReview, reviewDocument, type DocumentQuery } from '../../api/verificationApi'
+import { listDocumentOwners, reviewDocument, type DocumentQuery } from '../../api/verificationApi'
 import ErrorMessage from '../../components/common/ErrorMessage'
 import PageTitle from '../../components/common/PageTitle'
 import Pagination from '../../components/common/Pagination'
 import SearchBar from '../../components/common/SearchBar'
 import Select from '../../components/common/Select'
-import StatusBadge from '../../components/common/StatusBadge'
 import Table from '../../components/common/Table'
+import OwnerFiles from '../../components/documents/OwnerFiles'
 import ReviewDocumentModal from '../../components/documents/ReviewDocumentModal'
 import { useDebounce } from '../../hooks/useDebounce'
 import { useLiveFetch } from '../../hooks/useLiveFetch'
@@ -15,7 +15,7 @@ import type { PendingDocument } from '../../types/document'
 import { TABLE_PAGE_SIZE, VERIFICATION_STATUSES } from '../../utils/constants'
 import { formatDateTime } from '../../utils/formatDate'
 
-// The page where the admin reviews the documents.
+// The page where the admin reviews the documents, with one row for each person or company.
 export default function AdminVerificationsPage() {
   const toast = useToast()
   const [search, setSearch] = useState('')
@@ -23,7 +23,7 @@ export default function AdminVerificationsPage() {
   const [kind, setKind] = useState<DocumentQuery['kind']>('')
   const [page, setPage] = useState(1)
   const debounced = useDebounce(search)
-  const docs = useLiveFetch(() => listDocumentsForReview({ search: debounced, status, kind, page, limit: TABLE_PAGE_SIZE }), [debounced, status, kind, page])
+  const docs = useLiveFetch(() => listDocumentOwners({ search: debounced, status, kind, page, limit: TABLE_PAGE_SIZE }), [debounced, status, kind, page])
   const [reviewing, setReviewing] = useState<PendingDocument | null>(null)
 
   return (
@@ -53,23 +53,13 @@ export default function AdminVerificationsPage() {
           <Table
             loading={docs.loading}
             rows={docs.data?.data ?? null}
-            rowKey={(d) => `${d.kind}-${d.id}`}
+            rowKey={(owner) => owner.key}
             emptyText={status === 'Pending' ? 'No documents waiting. You’re all caught up.' : 'No documents match.'}
             columns={[
-              { key: 'owner', header: 'Owner', render: (d) => <><span className="strong">{d.ownerName}</span><span className="cell-sub">{d.ownerEmail}</span></> },
-              { key: 'kind', header: 'For', render: (d) => (d.kind === 'company' ? 'Company' : 'Person') },
-              { key: 'doc', header: 'Document', render: (d) => `${d.documentType}${d.documentSide ? ` · ${d.documentSide}` : ''}` },
-              { key: 'uploaded', header: 'Uploaded', render: (d) => formatDateTime(d.uploadedAt) },
-              { key: 'status', header: 'Status', render: (d) => <StatusBadge status={d.verificationStatus} /> },
-              {
-                key: 'review',
-                header: '',
-                render: (d) => (
-                  <button type="button" className="icon-btn" onClick={() => setReviewing(d)}>
-                    Review
-                  </button>
-                ),
-              },
+              { key: 'owner', header: 'Owner', render: (owner) => <><span className="strong">{owner.name}</span><span className="cell-sub">{owner.email}</span></> },
+              { key: 'kind', header: 'For', render: (owner) => (owner.kind === 'company' ? 'Company' : 'Person') },
+              { key: 'files', header: 'Files (click one to review it)', render: (owner) => <OwnerFiles documents={owner.documents} onOpen={setReviewing} /> },
+              { key: 'uploaded', header: 'Last upload', render: (owner) => formatDateTime(owner.documents[0].uploadedAt) },
             ]}
           />
           {docs.data && <Pagination page={docs.data.page} totalPages={docs.data.totalPages} total={docs.data.total} onChange={setPage} />}

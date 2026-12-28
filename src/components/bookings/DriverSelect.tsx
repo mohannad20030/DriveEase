@@ -7,7 +7,7 @@ interface DriverSelectProps {
   error?: string
 }
 
-// Lets the customer choose the drivers of a car.
+// Lets a company choose the drivers of a car.
 export default function DriverSelect({ drivers, selected, onChange, error }: DriverSelectProps) {
   const driverList = Array.isArray(drivers) ? drivers : []
   const selectedIds = Array.isArray(selected) ? selected : []
@@ -15,7 +15,7 @@ export default function DriverSelect({ drivers, selected, onChange, error }: Dri
   return (
     <div className={`field ${error ? 'has-error' : ''}`}>
       <span className="field-label">Drivers</span>
-      {driverList.length === 0 && <p className="muted">No drivers yet. People have to join your company first.</p>}
+      {driverList.length === 0 && <p className="muted">No drivers yet. Invite people to your company first.</p>}
       <div className="driver-list">
         {driverList.map((driver) => {
           const isSelected = selectedIds.includes(driver.userId)

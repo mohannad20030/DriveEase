@@ -23,13 +23,20 @@ const mockFindCompanyDocumentsByCompanyId = vi.fn()
 const mockFindUserDocumentFile = vi.fn()
 const mockFindCompanyDocumentFile = vi.fn()
 
+vi.mock('../db/database.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  withTransaction: (work: (client: object) => unknown) => work({}),
+}))
+
 vi.mock('./userDocumentRepository.js', () => ({
+  findOpenUserDocumentStatus: async () => null,
   createUserDocument: (...args: unknown[]) => mockCreateUserDocument(...args),
   findUserDocumentsByUserId: (...args: unknown[]) => mockFindUserDocumentsByUserId(...args),
   findUserDocumentFile: (...args: unknown[]) => mockFindUserDocumentFile(...args),
 }))
 
 vi.mock('./companyDocumentRepository.js', () => ({
+  findOpenCompanyDocumentStatus: async () => null,
   isCompanyManager: (...args: unknown[]) => mockIsCompanyManager(...args),
   createCompanyDocument: (...args: unknown[]) => mockCreateCompanyDocument(...args),
   findCompanyDocumentsByCompanyId: (...args: unknown[]) =>
@@ -52,7 +59,7 @@ describe('/api/documents', () => {
     it('returns 400 when no file is uploaded', async () => {
       const res = await request(app)
         .post('/api/documents')
-        .field('documentType', 'Driver License')
+        .field('documentType', 'Driving License')
 
       expect(res.status).toBe(400)
       expect(mockCreateUserDocument).not.toHaveBeenCalled()
@@ -63,7 +70,7 @@ describe('/api/documents', () => {
 
       const res = await request(app)
         .post('/api/documents')
-        .field('documentType', 'Driver License')
+        .field('documentType', 'Driving License')
         .attach('file', notAPdf, {
           filename: 'fake.pdf',
           contentType: 'application/pdf',
@@ -77,7 +84,7 @@ describe('/api/documents', () => {
       mockCreateUserDocument.mockResolvedValueOnce({
         id: 10,
         userId: 1,
-        documentType: 'Driver License',
+        documentType: 'Driving License',
         documentSide: 'Front',
         hasFile: true,
         verificationStatus: 'Pending',
@@ -86,7 +93,7 @@ describe('/api/documents', () => {
 
       const res = await request(app)
         .post('/api/documents')
-        .field('documentType', 'Driver License')
+        .field('documentType', 'Driving License')
         .field('documentSide', 'Front')
         .attach('file', FAKE_PDF, {
           filename: 'license.pdf',
@@ -97,17 +104,17 @@ describe('/api/documents', () => {
       expect(res.body.document).toMatchObject({
         id: 10,
         userId: 1,
-        documentType: 'Driver License',
+        documentType: 'Driving License',
         documentSide: 'Front',
         verificationStatus: 'Pending',
       })
       expect(res.body.document.hasFile).toBe(true)
       expect(mockCreateUserDocument).toHaveBeenCalledWith({
         userId: 1,
-        documentType: 'Driver License',
+        documentType: 'Driving License',
         documentSide: 'Front',
         file: { data: FAKE_PDF, mimeType: 'application/pdf' },
-      })
+      }, {})
     })
 
     it('saves nothing if the document details are not valid', async () => {
@@ -144,7 +151,7 @@ describe('/api/documents', () => {
         {
           id: 10,
           userId: 1,
-          documentType: 'Driver License',
+          documentType: 'Driving License',
           documentSide: 'Front',
         hasFile: true,
           verificationStatus: 'Pending',
@@ -165,7 +172,7 @@ describe('/api/documents', () => {
     it('returns 400 for an invalid company id', async () => {
       const res = await request(app)
         .post('/api/companies/not-a-number/documents')
-        .field('documentType', 'Commercial Registry')
+        .field('documentType', 'Commercial Registration')
         .attach('file', FAKE_PDF, {
           filename: 'reg.pdf',
           contentType: 'application/pdf',
@@ -181,7 +188,7 @@ describe('/api/documents', () => {
 
       const res = await request(app)
         .post('/api/companies/5/documents')
-        .field('documentType', 'Commercial Registry')
+        .field('documentType', 'Commercial Registration')
         .attach('file', FAKE_PDF, {
           filename: 'reg.pdf',
           contentType: 'application/pdf',
@@ -196,7 +203,7 @@ describe('/api/documents', () => {
       mockCreateCompanyDocument.mockResolvedValueOnce({
         id: 22,
         companyId: 5,
-        documentType: 'Commercial Registry',
+        documentType: 'Commercial Registration',
         hasFile: true,
         verificationStatus: 'Pending',
         uploadedAt: '2026-12-22T12:00:00.000Z',
@@ -204,7 +211,7 @@ describe('/api/documents', () => {
 
       const res = await request(app)
         .post('/api/companies/5/documents')
-        .field('documentType', 'Commercial Registry')
+        .field('documentType', 'Commercial Registration')
         .attach('file', FAKE_PDF, {
           filename: 'reg.pdf',
           contentType: 'application/pdf',
@@ -215,7 +222,7 @@ describe('/api/documents', () => {
       expect(res.body.document).toMatchObject({
         id: 22,
         companyId: 5,
-        documentType: 'Commercial Registry',
+        documentType: 'Commercial Registration',
         verificationStatus: 'Pending',
       })
       expect(res.body.document.hasFile).toBe(true)
@@ -254,7 +261,7 @@ describe('/api/documents', () => {
         {
           id: 22,
           companyId: 5,
-          documentType: 'Commercial Registry',
+          documentType: 'Commercial Registration',
         hasFile: true,
           verificationStatus: 'Pending',
           uploadedAt: '2026-12-22T12:00:00.000Z',

@@ -56,7 +56,7 @@ export default function DeleteAccount() {
           name.
         </p>
         <div className="form-actions">
-          <Button variant="danger" onClick={() => setIsOpen(true)}>
+          <Button variant="white" onClick={() => setIsOpen(true)}>
             Delete my account
           </Button>
         </div>

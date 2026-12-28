@@ -3,7 +3,7 @@ import { HttpError } from '../errors/httpError.js'
 import { validate } from '../middleware/validate.js'
 import { getIdFromUrl, getLoggedInUser } from '../utils/request.js'
 import { getCompanyForUser } from './companyService.js'
-import { getCompanyMembers, getEligibleDrivers, getMyMemberships, requestJoinCompany, updateCompanyMemberStatus, } from './memberService.js'
+import { getCompanyMembers, getEligibleDrivers, getMyMemberships, updateCompanyMemberStatus, } from './memberService.js'
 import { updateMemberStatusSchema } from './memberValidation.js'
 
 // Gets the company id of this user, or sends 404 if they have no company.
@@ -21,7 +21,7 @@ function getNewStatus(req: Request) {
   return validate(updateMemberStatusSchema, { status }).status
 }
 
-// Sends the companies that the logged-in user joined or asked to join.
+// Sends the companies and the invitations of the logged-in user.
 export async function handleGetMyMemberships(req: Request, res: Response) {
   const user = getLoggedInUser(req)
   const memberships = await getMyMemberships(user.id)
@@ -44,7 +44,7 @@ export async function handleListCompanyMembers(req: Request, res: Response) {
   return res.json({ members })
 }
 
-// Accepts, rejects or removes a member of the logged-in user's company.
+// Removes a member of the logged-in user's company, or cancels an invitation.
 export async function handleUpdateMyCompanyMemberStatus(req: Request, res: Response) {
   const user = getLoggedInUser(req)
   const companyId = await getMyCompanyId(user.id)
@@ -53,7 +53,7 @@ export async function handleUpdateMyCompanyMemberStatus(req: Request, res: Respo
   return res.json({ membership })
 }
 
-// Accepts, rejects or removes a member of the company with this id.
+// Removes a member of the company with this id, or cancels an invitation.
 export async function handleUpdateMemberStatus(req: Request, res: Response) {
   const user = getLoggedInUser(req)
   const companyId = getIdFromUrl(req, 'id')
@@ -69,9 +69,3 @@ export async function handleGetEligibleDrivers(req: Request, res: Response) {
   return res.json({ drivers })
 }
 
-// Sends a request to join a company. Sends 201 (created).
-export async function handleJoinCompany(req: Request, res: Response) {
-  const user = getLoggedInUser(req)
-  const membership = await requestJoinCompany(getIdFromUrl(req, 'id'), user.id)
-  return res.status(201).json({ membership })
-}

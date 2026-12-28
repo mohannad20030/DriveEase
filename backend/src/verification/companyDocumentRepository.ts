@@ -49,13 +49,36 @@ export async function findCompanyOwnerUserId(
   return rows[0]?.userId ?? null
 }
 
-// Saves a company document in the database.
-export async function createCompanyDocument(input: {
+interface NewCompanyDocument {
   companyId: number
   documentType: string
   file: DocumentFile
-}): Promise<CompanyDocumentRow> {
-  const { rows } = await pool.query<CompanyDocumentRow>(
+}
+
+// Checks if this document is already approved or waiting. The company is locked, so nobody can upload it twice at
+// the same moment.
+export async function findOpenCompanyDocumentStatus(
+  client: PoolClient,
+  { companyId, documentType }: NewCompanyDocument,
+): Promise<VerificationStatus | null> {
+  await client.query('SELECT id FROM companies WHERE id = $1 FOR UPDATE', [companyId])
+  const { rows } = await client.query<{ status: VerificationStatus }>(
+    `SELECT verification_status AS status
+     FROM company_documents
+     WHERE company_id = $1
+       AND document_type = $2
+       AND (verification_status = 'Approved' OR (verification_status = 'Pending' AND file_data IS NOT NULL))
+     ORDER BY verification_status
+     LIMIT 1`,
+    [companyId, documentType],
+  )
+  return rows[0]?.status ?? null
+}
+
+// Saves a company document in the database.
+export async function createCompanyDocument(input: NewCompanyDocument, client?: PoolClient): Promise<CompanyDocumentRow> {
+  const database = client ?? pool
+  const { rows } = await database.query<CompanyDocumentRow>(
     `INSERT INTO company_documents (
        company_id,
        document_type,

@@ -12,13 +12,6 @@ export interface CompanyRecord {
   contactPhone: string | null
 }
 
-export interface CompanySearchSummary {
-  id: number
-  companyName: string
-  registrationNumber: string | null
-  address: string | null
-}
-
 export interface CustomerProfileSummary {
   id: number
   userId: number
@@ -77,32 +70,6 @@ export async function findCompanyById(
     [companyId],
   )
   return rows[0] ?? null
-}
-
-// Finds companies by their name or registration number, 20 at most.
-export async function searchCompaniesByName(
-  query: string,
-  limit = 20,
-  client: PoolClient | typeof pool = pool,
-): Promise<CompanySearchSummary[]> {
-  const trimmed = query.trim()
-  if (!trimmed) return []
-
-  const pattern = `%${trimmed}%`
-  const { rows } = await client.query<CompanySearchSummary>(
-    `SELECT id,
-            company_name AS "companyName",
-            registration_number AS "registrationNumber",
-            address
-     FROM companies
-     WHERE company_name ILIKE $1
-        OR COALESCE(registration_number, '') ILIKE $1
-     ORDER BY company_name ASC
-     LIMIT $2`,
-    [pattern, limit],
-  )
-
-  return rows
 }
 
 // Checks if this user is the owner of the company.

@@ -3,7 +3,7 @@ import { pool } from '../db/database.js'
 import { HttpError } from '../errors/httpError.js'
 import type { VerificationStatus } from '../verification/verificationPolicy.js'
 import { canUserManageCompany } from './companyRepository.js'
-import { findCompanyDrivers, findCompanyOwner, findOwnedCompanyId, listCompanyMembersWithDocs, setMemberStatus, upsertJoinRequest, type CompanyDriver, type MembershipStatus, } from './memberRepository.js'
+import { findCompanyDrivers, findCompanyOwner, findOwnedCompanyId, listCompanyMembersWithDocs, setMemberStatus, type CompanyDriver, type MembershipStatus, } from './memberRepository.js'
 
 export interface CompanyMemberDTO {
   userId: number
@@ -65,29 +65,6 @@ export async function getMyMemberships(userId: number): Promise<MyMembershipDTO[
   }))
 }
 
-// Asks to join a company. The owner is already a member.
-export async function requestJoinCompany(companyId: number, userId: number) {
-  const owner = await findCompanyOwner(companyId)
-  if (!owner) {
-    throw new HttpError(404, 'Company not found.')
-  }
-
-  if (owner.ownerUserId === userId) {
-    return {
-      companyId,
-      userId,
-      membershipStatus: 'Active' as MembershipStatus,
-      alreadyMember: true,
-    }
-  }
-
-  const membership = await upsertJoinRequest(companyId, userId)
-  return {
-    ...membership,
-    alreadyMember: membership.membershipStatus === 'Active',
-  }
-}
-
 // Gets the members, only for the owner of the company or an admin.
 export async function getCompanyMembers(
   companyId: number,
@@ -131,7 +108,7 @@ export async function getEligibleDrivers(userId: number): Promise<CompanyDriver[
   return [{ userId, fullName: user.fullName, isVerified: user.isVerified }]
 }
 
-// The owner accepts, rejects or removes a member. The owner cannot be removed.
+// The owner removes a member. The owner cannot be removed.
 export async function updateCompanyMemberStatus(
   companyId: number,
   actorUserId: number,

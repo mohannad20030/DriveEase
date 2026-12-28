@@ -18,14 +18,38 @@ export interface UserDocumentRow {
   reviewNotes?: string | null
 }
 
-// Saves a user document in the database.
-export async function createUserDocument(input: {
+interface NewUserDocument {
   userId: number
   documentType: string
   documentSide?: 'Front' | 'Back'
   file: DocumentFile
-}): Promise<UserDocumentRow> {
-  const { rows } = await pool.query<UserDocumentRow>(
+}
+
+// Checks if this document is already approved or waiting. The user is locked, so nobody can upload it twice at
+// the same moment.
+export async function findOpenUserDocumentStatus(
+  client: PoolClient,
+  { userId, documentType, documentSide }: NewUserDocument,
+): Promise<VerificationStatus | null> {
+  await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [userId])
+  const { rows } = await client.query<{ status: VerificationStatus }>(
+    `SELECT verification_status AS status
+     FROM user_documents
+     WHERE user_id = $1
+       AND document_type = $2
+       AND document_side IS NOT DISTINCT FROM $3
+       AND (verification_status = 'Approved' OR (verification_status = 'Pending' AND file_data IS NOT NULL))
+     ORDER BY verification_status
+     LIMIT 1`,
+    [userId, documentType, documentSide ?? null],
+  )
+  return rows[0]?.status ?? null
+}
+
+// Saves a user document in the database.
+export async function createUserDocument(input: NewUserDocument, client?: PoolClient): Promise<UserDocumentRow> {
+  const database = client ?? pool
+  const { rows } = await database.query<UserDocumentRow>(
     `INSERT INTO user_documents (
        user_id,
        document_type,

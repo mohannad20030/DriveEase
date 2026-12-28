@@ -73,32 +73,6 @@ export async function findCompanyDrivers(companyId: number, client?: PoolClient)
   return result.rows
 }
 
-// Saves a join request as Pending. Someone who is already active stays active.
-export async function upsertJoinRequest(
-  companyId: number,
-  userId: number,
-  client: PoolClient | typeof pool = pool,
-): Promise<{ companyId: number; userId: number; membershipStatus: MembershipStatus }> {
-  const { rows } = await client.query<{
-    companyId: number
-    userId: number
-    membershipStatus: MembershipStatus
-  }>(
-    `INSERT INTO company_members (company_id, user_id, membership_status)
-     VALUES ($1, $2, 'Pending')
-     ON CONFLICT (company_id, user_id)
-     DO UPDATE SET membership_status = CASE
-       WHEN company_members.membership_status = 'Active' THEN 'Active'
-       ELSE 'Pending'
-     END
-     RETURNING company_id AS "companyId",
-               user_id AS "userId",
-               membership_status AS "membershipStatus"`,
-    [companyId, userId],
-  )
-  return rows[0]
-}
-
 // Changes the status of a member. Returns null if they are not in the company.
 export async function setMemberStatus(
   companyId: number,

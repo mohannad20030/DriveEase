@@ -12,6 +12,8 @@ const COLORS: Record<string, 'green' | 'amber' | 'red' | 'blue' | 'gray'> = {
   'In Progress': 'amber',
   'Out for Delivery': 'blue',
   Unpaid: 'amber',
+  Invited: 'amber',
+  Declined: 'gray',
   'Resubmission Required': 'amber',
   'Under Maintenance': 'amber',
   Rejected: 'red',

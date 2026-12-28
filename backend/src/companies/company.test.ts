@@ -13,7 +13,7 @@ vi.mock('../db/database.js', () => ({
   },
 }))
 
-import { createCompanyForUser, getCompanyForUser, searchCompaniesForUser, updateCompanyForUser, updateMyCompanyForUser, } from './companyService.js'
+import { createCompanyForUser, getCompanyForUser, updateCompanyForUser, updateMyCompanyForUser, } from './companyService.js'
 
 describe('companyService — registration, uniqueness & ownership', () => {
   beforeEach(() => {
@@ -274,29 +274,5 @@ describe('companyService — registration, uniqueness & ownership', () => {
     const err = await updateMyCompanyForUser(88, { companyName: 'Ghost Co' }).catch((e) => e)
     expect(err).toBeInstanceOf(HttpError)
     expect(err).toMatchObject({ status: 404 })
-  })
-
-  it('returns empty array for blank search and queries matching companies otherwise', async () => {
-    const empty = await searchCompaniesForUser('')
-    expect(empty).toEqual([])
-    expect(mockPoolQuery).not.toHaveBeenCalled()
-
-    mockPoolQuery.mockResolvedValueOnce({
-      rows: [
-        {
-          id: 77,
-          customerProfileId: 12,
-          companyName: 'DriveEase Fleet SARL',
-          registrationNumber: 'REG-2026-001',
-          address: 'Beirut',
-          contactEmail: null,
-          contactPhone: null,
-        },
-      ],
-    })
-
-    const results = await searchCompaniesForUser('DriveEase')
-    expect(results).toHaveLength(1)
-    expect(results[0].companyName).toBe('DriveEase Fleet SARL')
   })
 })

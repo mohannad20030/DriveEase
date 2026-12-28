@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express'
 import { validate } from '../middleware/validate.js'
 import { getIdFromUrl, getLoggedInUser } from '../utils/request.js'
-import { createCompanyForUser, getCompanyBookingsForUser, getCompanyForUser, getCompanyInvoicesForUser, getCompanyPaymentsForUser, searchCompaniesForUser, updateCompanyForUser, updateMyCompanyForUser, } from './companyService.js'
+import { createCompanyForUser, getCompanyBookingsForUser, getCompanyForUser, getCompanyInvoicesForUser, getCompanyPaymentsForUser, updateCompanyForUser, updateMyCompanyForUser, } from './companyService.js'
 import { createCompanySchema, updateCompanySchema } from './companyValidation.js'
 
 // Sends the company of the logged-in user.
@@ -34,14 +34,6 @@ export async function handleUpdateCompany(req: Request, res: Response) {
   const input = validate(updateCompanySchema, req.body)
   const company = await updateCompanyForUser(companyId, user.id, input)
   return res.json({ company })
-}
-
-// Sends the companies that match the search text.
-export async function handleSearchCompanies(req: Request, res: Response) {
-  getLoggedInUser(req)
-  const search = typeof req.query.search === 'string' ? req.query.search : ''
-  const companies = await searchCompaniesForUser(search)
-  return res.json({ companies })
 }
 
 // Sends the bookings of a company.
