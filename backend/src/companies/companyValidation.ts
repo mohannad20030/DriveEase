@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+// Rule for a text that can be empty. An empty text becomes null.
 const optionalTrimmedString = (max: number) =>
   z.preprocess(
     (val) => (typeof val === 'string' && val.trim() === '' ? null : val),

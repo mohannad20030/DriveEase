@@ -2,17 +2,7 @@ import { findCarById } from '../cars/carRepository.js'
 import { HttpError } from '../errors/httpError.js'
 import { isForeignKeyViolation } from '../utils/databaseErrors.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
-import {
-  deleteMaintenanceById,
-  findMaintenance,
-  findMaintenanceById,
-  findOpenBookingsOfCar,
-  findOpenMaintenanceOfCar,
-  insertMaintenance,
-  updateMaintenanceById,
-  type CarBooking,
-  type Maintenance,
-} from './maintenanceRepository.js'
+import { deleteMaintenanceById, findMaintenance, findMaintenanceById, findOpenBookingsOfCar, findOpenMaintenanceOfCar, insertMaintenance, updateMaintenanceById, type CarBooking, type Maintenance, } from './maintenanceRepository.js'
 import type { ListMaintenanceQuery, MaintenanceInput } from './maintenanceValidation.js'
 
 const CAR_NOT_FOUND_MESSAGE = 'This car does not exist.'
@@ -25,6 +15,7 @@ export interface CarCalendar {
   maintenance: Maintenance[]
 }
 
+// If the car does not exist, changes the database error into a clear 400 message.
 function toFriendlySaveError(error: unknown): unknown {
   if (isForeignKeyViolation(error)) {
     return new HttpError(400, CAR_NOT_FOUND_MESSAGE, { carId: CAR_NOT_FOUND_MESSAGE })
@@ -32,6 +23,7 @@ function toFriendlySaveError(error: unknown): unknown {
   return error
 }
 
+// Gets a maintenance, or sends 404 if it does not exist.
 async function getMaintenance(id: number): Promise<Maintenance> {
   const maintenance = await findMaintenanceById(id)
   if (!maintenance) {
@@ -40,12 +32,14 @@ async function getMaintenance(id: number): Promise<Maintenance> {
   return maintenance
 }
 
+// Gets one page of maintenance for the admin.
 export async function listMaintenance(query: ListMaintenanceQuery): Promise<Paginated<Maintenance>> {
   const { page, limit, status, search } = query
   const { rows, total } = await findMaintenance({ status, search }, limit, toOffset(page, limit))
   return toPaginated(rows, total, page, limit)
 }
 
+// Adds a maintenance, then returns it with all its details.
 export async function createMaintenance(input: MaintenanceInput): Promise<Maintenance> {
   let newId: number
   try {
@@ -56,6 +50,7 @@ export async function createMaintenance(input: MaintenanceInput): Promise<Mainte
   return getMaintenance(newId)
 }
 
+// Updates a maintenance, or sends 404 if it does not exist.
 export async function updateMaintenance(id: number, input: MaintenanceInput): Promise<Maintenance> {
   let wasUpdated: boolean
   try {
@@ -70,6 +65,7 @@ export async function updateMaintenance(id: number, input: MaintenanceInput): Pr
   return getMaintenance(id)
 }
 
+// Deletes a maintenance, or sends 404 if it does not exist.
 export async function deleteMaintenance(id: number): Promise<void> {
   const wasDeleted = await deleteMaintenanceById(id)
   if (!wasDeleted) {
@@ -77,6 +73,7 @@ export async function deleteMaintenance(id: number): Promise<void> {
   }
 }
 
+// Puts the open bookings and the maintenance of one car together, so the admin sees when it is busy.
 export async function getCarCalendar(carId: number): Promise<CarCalendar> {
   const car = await findCarById(carId)
   if (!car) {

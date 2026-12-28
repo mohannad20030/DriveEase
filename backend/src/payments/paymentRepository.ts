@@ -62,6 +62,7 @@ const MATCHES_FILTERS = `
     AND ($2::text IS NULL OR "paymentStatus" = $2)
 `
 
+// Gets one page of payments that match the filters, and counts how many match in total.
 export async function findPayments(
   filters: PaymentFilters,
   limit: number,
@@ -85,6 +86,7 @@ export async function findPayments(
   return { rows: pageResult.rows, total: countResult.rows[0].total }
 }
 
+// Gets all the payments of one customer, the newest first.
 export async function findPaymentsOfUser(userId: number): Promise<Payment[]> {
   const result = await pool.query<Payment>(
     `${ALL_PAYMENTS}
@@ -95,6 +97,7 @@ export async function findPaymentsOfUser(userId: number): Promise<Payment[]> {
   return result.rows
 }
 
+// Gets the approved bookings of a customer that have no waiting or finished payment.
 export async function findBookingsToPay(userId: number): Promise<BookingToPay[]> {
   const result = await pool.query<BookingToPay>(
     `SELECT
@@ -122,6 +125,7 @@ export async function findBookingsToPay(userId: number): Promise<BookingToPay[]>
   return result.rows
 }
 
+// Locks the booking while the customer pays, so it cannot be paid twice. Returns null if it is not theirs.
 export async function lockBookingOfUser(
   client: PoolClient,
   bookingId: number,
@@ -139,6 +143,7 @@ export async function lockBookingOfUser(
   return result.rows[0]
 }
 
+// Checks if the booking already has a Pending or Paid payment, and returns its status.
 export async function findOpenPaymentStatus(
   client: PoolClient,
   bookingId: number,
@@ -157,6 +162,7 @@ export async function findOpenPaymentStatus(
   return result.rows[0].paymentStatus
 }
 
+// Checks if the invoice of the booking is already paid.
 export async function invoiceIsPaid(client: PoolClient, bookingId: number): Promise<boolean> {
   const result = await client.query(
     `SELECT 1 FROM invoices WHERE booking_id = $1 AND invoice_status = 'Paid'`,
@@ -165,6 +171,7 @@ export async function invoiceIsPaid(client: PoolClient, bookingId: number): Prom
   return result.rows.length > 0
 }
 
+// Saves a new payment and returns it.
 export async function insertPayment(client: PoolClient, payment: NewPayment): Promise<Payment> {
   const inserted = await client.query<{ id: number }>(
     `INSERT INTO payments (booking_id, amount, payment_method, payment_status, transaction_reference)
@@ -183,6 +190,7 @@ export async function insertPayment(client: PoolClient, payment: NewPayment): Pr
   return result.rows[0]
 }
 
+// Changes the invoice of a booking from one status to another, like Unpaid to Paid.
 export async function changeInvoiceOfBooking(
   client: PoolClient,
   bookingId: number,
@@ -195,6 +203,7 @@ export async function changeInvoiceOfBooking(
   )
 }
 
+// Gets one payment, or null if it does not exist.
 export async function findPaymentById(client: PoolClient, paymentId: number): Promise<Payment | null> {
   const result = await client.query<Payment>(`${ALL_PAYMENTS} WHERE payments.id = $1`, [paymentId])
 
@@ -202,6 +211,7 @@ export async function findPaymentById(client: PoolClient, paymentId: number): Pr
   return result.rows[0]
 }
 
+// Changes the status of a payment.
 export async function updatePaymentStatus(
   client: PoolClient,
   paymentId: number,

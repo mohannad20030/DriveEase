@@ -8,6 +8,7 @@ import { Logo } from './Logo'
 import { ScrollToTop } from './PublicLayout'
 import Sidebar, { type SidebarGroup } from './Sidebar'
 
+// The frame of the admin pages: the menu, with the number of waiting tasks.
 export default function AdminLayout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()

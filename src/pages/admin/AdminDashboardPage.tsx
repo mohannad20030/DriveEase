@@ -9,6 +9,7 @@ import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatPrice } from '../../utils/formatPrice'
 
+// The first page of the admin, with the main numbers and the pending bookings.
 export default function AdminDashboardPage() {
   const summary = useLiveFetch(getReportSummary)
   const pending = useLiveFetch(() => listAllBookings({ status: 'Pending', limit: 5 }))

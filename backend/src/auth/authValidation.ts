@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+// Changes an empty text to null.
 function emptyTextToNull(value: unknown) {
   if (typeof value === "string" && value.trim() === "") {
     return null;
@@ -7,6 +8,7 @@ function emptyTextToNull(value: unknown) {
   return value;
 }
 
+// Rule for a text that can be empty, with a maximum length.
 function optionalText(maxLength: number, tooLongMessage: string) {
   const text = z.string().trim().max(maxLength, tooLongMessage).nullable().optional();
   return z.preprocess(emptyTextToNull, text);

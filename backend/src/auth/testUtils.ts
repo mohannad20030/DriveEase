@@ -4,6 +4,7 @@ import { signAccessToken } from "../utils/jwt.js";
 
 export const TEST_JWT_SECRET = "test-secret-only-used-by-the-automated-tests";
 
+// Makes a fake user for the tests.
 export function makeUser(overrides: Partial<PublicUser> = {}): PublicUser {
   return {
     id: 7,
@@ -24,12 +25,14 @@ export function makeUser(overrides: Partial<PublicUser> = {}): PublicUser {
 export const TEST_ADMIN: AuthUser = { id: 1, role: "Admin", accountStatus: "Active" };
 export const TEST_CUSTOMER: AuthUser = { id: 7, role: "Customer", accountStatus: "Active" };
 
+// Finds the fake admin or the fake customer by id.
 export async function findTestUser(id: number): Promise<AuthUser | null> {
   if (id === TEST_ADMIN.id) return TEST_ADMIN;
   if (id === TEST_CUSTOMER.id) return TEST_CUSTOMER;
   return null;
 }
 
+// Makes a login token for a fake user.
 export function loginTokenFor(user: AuthUser): string {
   return signAccessToken({ sub: String(user.id), role: user.role });
 }

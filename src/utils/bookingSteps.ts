@@ -1,5 +1,6 @@
 import type { Booking } from '../types/booking'
 
+// Tells the admin what to do next with a booking.
 export function getNextStep(booking: Booking): string {
   if (booking.bookingStatus === 'Pending') return 'Approve or reject'
   if (booking.bookingStatus !== 'Approved') return '—'

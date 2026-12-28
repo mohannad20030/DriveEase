@@ -1382,42 +1382,52 @@ a.stat-card:hover {
   font-weight: 600;
 }
 
-.file-drop {
-  position: relative;
+.document-slot {
+  flex-wrap: wrap;
+}
+
+.document-slot strong {
+  white-space: nowrap;
+}
+
+.document-slot .cell-sub {
+  overflow-wrap: anywhere;
+}
+
+.document-slot .field-error {
+  display: block;
+  margin-top: 4px;
+}
+
+.document-files {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.document-file {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 120px;
-  padding: 20px;
-  border: 2px dashed #ffffff26;
-  background: #ffffff05;
-  color: var(--text-muted);
-  text-align: center;
-  cursor: pointer;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  background: #ffffff0d;
+  color: #fff;
+  font-size: 14px;
+  text-align: left;
   transition: border-color var(--transition), background var(--transition);
 }
 
-.file-drop:hover,
-.file-drop.dragging {
-  border-color: var(--red-light);
-  background: #e8000d0f;
+.document-file:hover {
+  border-color: var(--red);
+  background: #e8000d26;
 }
 
-.file-drop input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.file-drop strong {
+.self-driver {
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  background: #ffffff05;
   color: #fff;
-  font-family: var(--font-display);
-  font-size: 18px;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
 }
 
 .review-file .doc-preview {

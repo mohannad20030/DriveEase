@@ -12,6 +12,7 @@ export const ACTION_TO_STATUS: Record<ReviewAction, ReviewDecision> = {
   resubmit: 'Resubmission Required',
 }
 
+// Checks if a document is approved.
 export function isApproved(document: { verificationStatus: VerificationStatus }): boolean {
   return document.verificationStatus === 'Approved'
 }

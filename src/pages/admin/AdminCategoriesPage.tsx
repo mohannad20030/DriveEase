@@ -2,6 +2,7 @@ import { createCategory, deleteCategory, listCategories, updateCategory } from '
 import LookupManager from '../../components/common/LookupManager'
 import PageTitle from '../../components/common/PageTitle'
 
+// The page where the admin manages the categories.
 export default function AdminCategoriesPage() {
   return (
     <>

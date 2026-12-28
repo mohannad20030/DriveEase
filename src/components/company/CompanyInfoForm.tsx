@@ -12,6 +12,7 @@ interface CompanyInfoFormProps {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+// The form with the details of the company.
 export default function CompanyInfoForm({ company, saving, serverErrors = {}, onSave }: CompanyInfoFormProps) {
   const [form, setForm] = useState({
     companyName: company.companyName,
@@ -23,11 +24,13 @@ export default function CompanyInfoForm({ company, saving, serverErrors = {}, on
   const [errors, setErrors] = useState<Record<string, string>>({})
   const all = { ...serverErrors, ...errors }
 
+  // Saves what the user types in one field, and removes its error.
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => {
     setForm((f) => ({ ...f, [key]: e.target.value }))
     setErrors((er) => ({ ...er, [key]: '' }))
   }
 
+  // Checks the form, then sends the new details.
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const next: Record<string, string> = {}

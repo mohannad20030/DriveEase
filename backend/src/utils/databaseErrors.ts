@@ -7,6 +7,7 @@ interface PostgresError {
   constraint?: string
 }
 
+// Reads the error as a PostgreSQL error, or returns an empty object if it is something else.
 const asPostgresError = (error: unknown): PostgresError =>
   typeof error === 'object' && error !== null ? (error as PostgresError) : {}
 

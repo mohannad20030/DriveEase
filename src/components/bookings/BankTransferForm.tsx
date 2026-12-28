@@ -8,6 +8,7 @@ interface BankTransferFormProps {
   onChange: (reference: string) => void
 }
 
+// Shows our bank account, and asks for the transfer reference.
 export default function BankTransferForm({ bookingId, reference, error, onChange }: BankTransferFormProps) {
   return (
     <div className="stack">

@@ -6,6 +6,7 @@ import { verifyAccessToken } from "../utils/jwt.js";
 
 const SESSION_EXPIRED_MESSAGE = "Your session has expired. Please log in again.";
 
+// Finds one cookie by its name in the request.
 function getCookie(req: Request, cookieName: string): string | null {
   const cookieHeader = req.headers.cookie;
   if (!cookieHeader) return null;
@@ -28,6 +29,7 @@ function getCookie(req: Request, cookieName: string): string | null {
   return null;
 }
 
+// Gets the login token from the Authorization header, or from the cookie.
 function getLoginToken(req: Request): string | null {
   const authorizationHeader = req.headers.authorization;
 
@@ -40,6 +42,7 @@ function getLoginToken(req: Request): string | null {
   return getCookie(req, "access_token");
 }
 
+// Checks the token and returns the user id. Sends 401 if the token is wrong or expired.
 function getUserIdFromToken(token: string): number {
   let userId: number;
   try {
@@ -55,6 +58,7 @@ function getUserIdFromToken(token: string): number {
   return userId;
 }
 
+// Checks who the user is. Sends 401 if they are not logged in or their account is blocked.
 export async function authenticate(req: Request, _res: Response, next: NextFunction) {
   const token = getLoginToken(req);
   if (!token) {
@@ -72,6 +76,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
   next();
 }
 
+// Like authenticate, but visitors who are not logged in can continue too.
 export async function optionalAuthenticate(req: Request, _res: Response, next: NextFunction) {
   const token = getLoginToken(req);
   if (!token) {

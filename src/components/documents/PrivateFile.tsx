@@ -9,6 +9,7 @@ interface PrivateFileProps {
   name: string
 }
 
+// Downloads a private document and shows it. A PDF gets a link to open it.
 export default function PrivateFile({ documentId, companyId, hasFile, name }: PrivateFileProps) {
   const file = useFetch(async () => {
     if (!hasFile) return null

@@ -5,6 +5,7 @@ import { validate } from "../middleware/validate.js";
 import { changeMyEmail, changeMyPassword, deleteMyAccount, getAvatar, updateCurrentUserProfile } from "./userService.js";
 import { avatarParamsSchema, changeEmailSchema, changePasswordSchema, deleteAccountSchema, updateMeSchema } from "./userValidation.js";
 
+// Updates the name, the phone or the photo of the logged-in user.
 export async function updateMe(req: Request, res: Response) {
   if (!req.user) {
     throw new HttpError(401, "Please log in to continue.");
@@ -17,6 +18,7 @@ export async function updateMe(req: Request, res: Response) {
   return res.status(200).json(user);
 }
 
+// Sends a profile photo to the browser, which can keep it so it loads faster next time.
 export async function sendAvatar(req: Request, res: Response) {
   const { avatarId } = validate(avatarParamsSchema, req.params);
   const avatar = await getAvatar(avatarId);
@@ -27,6 +29,7 @@ export async function sendAvatar(req: Request, res: Response) {
   return res.send(avatar.image);
 }
 
+// Changes the password, then logs the user out so they log in again.
 export async function changePassword(req: Request, res: Response) {
   if (!req.user) {
     throw new HttpError(401, "Please log in to continue.");
@@ -39,6 +42,7 @@ export async function changePassword(req: Request, res: Response) {
   return res.status(200).json({ message: "Password changed. Please log in again." });
 }
 
+// Changes the email, then logs the user out so they log in again.
 export async function changeEmail(req: Request, res: Response) {
   if (!req.user) {
     throw new HttpError(401, "Please log in to continue.");
@@ -51,6 +55,7 @@ export async function changeEmail(req: Request, res: Response) {
   return res.status(200).json({ message: "Email changed. Please log in again." });
 }
 
+// Deletes the account of the logged-in customer. Sends 204 (done, nothing to send back).
 export async function deleteAccount(req: Request, res: Response) {
   if (!req.user) {
     throw new HttpError(401, "Please log in to continue.");

@@ -36,12 +36,14 @@ export default function LookupManager<T extends Item>({ noun, load, create, upda
   const [deleting, setDeleting] = useState<T | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
 
+  // Opens the form, empty for a new item or filled for an old one.
   const open = (item: T | 'new') => {
     setEditing(item)
     setForm(item === 'new' ? { name: '', description: '' } : { name: item.name, description: item.description ?? '' })
     setError('')
   }
 
+  // Checks the name, then adds or updates the item.
   const save = async (e: FormEvent) => {
     e.preventDefault()
     if (!form.name.trim()) return setError('Enter a name.')
@@ -60,6 +62,7 @@ export default function LookupManager<T extends Item>({ noun, load, create, upda
     }
   }
 
+  // Deletes the item after the admin confirms.
   const confirmDelete = async () => {
     if (!deleting) return
     setDeleteBusy(true)

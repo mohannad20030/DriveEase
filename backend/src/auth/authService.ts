@@ -5,19 +5,9 @@ import { signAccessToken } from "../utils/jwt.js";
 import { sendPasswordResetEmail } from "../utils/mailer.js";
 import { hashPassword, verifyPassword } from "../utils/password.js";
 import { BLOCKED_STATUSES, type PublicUser } from "../types/auth.js";
-import {
-  consumeResetTokenAndUpdatePassword,
-  createCustomerWithProfile,
-  createPasswordResetToken,
-  findPublicUserById,
-} from "./authRepository.js";
+import { consumeResetTokenAndUpdatePassword, createCustomerWithProfile, createPasswordResetToken, findPublicUserById, } from "./authRepository.js";
 import { findLoginCredentials, findPasswordResetTarget } from "./credentialsRepository.js";
-import type {
-  ForgotPasswordInput,
-  LoginInput,
-  RegisterInput,
-  ResetPasswordInput,
-} from "./authValidation.js";
+import type { ForgotPasswordInput, LoginInput, RegisterInput, ResetPasswordInput, } from "./authValidation.js";
 
 export interface AuthResult {
   token: string;
@@ -28,16 +18,19 @@ const WRONG_LOGIN_MESSAGE = "Incorrect email or password.";
 const RESET_LINK_SENT_MESSAGE = "If an account with that email exists, a password reset link has been sent.";
 const DEFAULT_RESET_LINK_MINUTES = 60;
 
+// Creates the login token with the id and role of the user.
 function createLoginToken(user: PublicUser): string {
   return signAccessToken({ sub: String(user.id), role: user.role });
 }
 
+// Hashes the reset token, so the real one is never saved in the database.
 function hashResetToken(rawToken: string): string {
   return crypto.createHash("sha256").update(rawToken).digest("hex");
 }
 
 let dummyPasswordHash: Promise<string> | null = null;
 
+// Makes a fake hash, used when the email does not exist.
 function getDummyPasswordHash(): Promise<string> {
   if (dummyPasswordHash === null) {
     const randomPassword = crypto.randomBytes(16).toString("hex");
@@ -46,12 +39,14 @@ function getDummyPasswordHash(): Promise<string> {
   return dummyPasswordHash;
 }
 
+// Gets how many minutes a reset link works. The default is 60.
 function getResetLinkMinutes(): number {
   const minutes = Number(process.env.RESET_TOKEN_TTL_MINUTES);
   if (Number.isInteger(minutes) && minutes > 0) return minutes;
   return DEFAULT_RESET_LINK_MINUTES;
 }
 
+// Gets the address of the website, without a slash at the end.
 function getFrontendUrl(): string {
   let url = process.env.FRONTEND_URL ?? "http://localhost:5173";
   while (url.endsWith("/")) {
@@ -60,6 +55,8 @@ function getFrontendUrl(): string {
   return url;
 }
 
+// Hashes the password and creates the account. Sends 409 if the email or registration number is already
+// used.
 export async function registerUser(input: RegisterInput): Promise<AuthResult> {
   const passwordHash = await hashPassword(input.password);
 
@@ -84,6 +81,8 @@ export async function registerUser(input: RegisterInput): Promise<AuthResult> {
   return { token, user };
 }
 
+// Checks the password. A wrong email and a wrong password get the same message, so nobody can find out
+// which emails exist.
 export async function loginUser(input: LoginInput): Promise<AuthResult> {
   const credentials = await findLoginCredentials(input.email);
 
@@ -113,6 +112,7 @@ export async function loginUser(input: LoginInput): Promise<AuthResult> {
   return { token, user };
 }
 
+// Gets the logged-in user, or sends 404 if they do not exist.
 export async function getCurrentUser(userId: number): Promise<PublicUser> {
   const user = await findPublicUserById(userId);
   if (!user) {
@@ -121,6 +121,8 @@ export async function getCurrentUser(userId: number): Promise<PublicUser> {
   return user;
 }
 
+// Creates a reset link and emails it. The answer is always the same, so nobody can find out which emails
+// exist.
 export async function requestPasswordReset(input: ForgotPasswordInput) {
   const user = await findPasswordResetTarget(input.email);
 
@@ -153,6 +155,7 @@ export async function requestPasswordReset(input: ForgotPasswordInput) {
   return { message: RESET_LINK_SENT_MESSAGE };
 }
 
+// Saves the new password, or sends 400 if the link is wrong or expired.
 export async function resetPasswordWithToken(input: ResetPasswordInput) {
   const newPasswordHash = await hashPassword(input.newPassword);
 

@@ -1,5 +1,6 @@
 import type { Car } from '../../types/car'
 
+// Shows the details of a car, like the year, seats and engine.
 export default function CarSpecs({ car }: { car: Car }) {
   const specs: [string, string | number | null][] = [
     ['Year', car.year],

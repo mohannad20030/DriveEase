@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Logo } from './Logo'
 
+// The bottom of the website.
 export default function Footer() {
   return (
     <footer className="footer">

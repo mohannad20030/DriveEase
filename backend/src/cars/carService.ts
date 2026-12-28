@@ -1,21 +1,8 @@
 import { HttpError } from '../errors/httpError.js'
-import {
-  isCarAvailable,
-  getCarSchedule,
-  type BusyRange,
-} from '../maintenance/maintenanceRepository.js'
+import { isCarAvailable, getCarSchedule, type BusyRange, } from '../maintenance/maintenanceRepository.js'
 import { isForeignKeyViolation, isUniqueViolation } from '../utils/databaseErrors.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
-import {
-  carHasBookings,
-  countExisting,
-  deleteCarById,
-  findCarById,
-  findCarsByStatus,
-  insertCar,
-  updateCarById,
-  type CarRow,
-} from './carRepository.js'
+import { carHasBookings, countExisting, deleteCarById, findCarById, findCarsByStatus, insertCar, updateCarById, type CarRow, } from './carRepository.js'
 import { findCarPhotoById, insertCarPhoto, type CarPhoto } from './carPhotoRepository.js'
 import type { AdminListCarsQuery, CAR_SORTS, CarAvailabilityQuery, CarInput, ListCarsQuery } from './carValidation.js'
 
@@ -48,11 +35,13 @@ export interface Car {
   features: CarRow['features']
 }
 
+// The database sends decimals as text, so we change them to numbers. Empty values stay null.
 function decimalToNumber(value: string | null): number | null {
   if (value === null) return null
   return Number(value)
 }
 
+// Changes a database row (daily_price) to the format of the frontend (dailyPrice).
 export function toCar(row: CarRow): Car {
   return {
     id: row.id,
@@ -82,6 +71,7 @@ export function toCar(row: CarRow): Car {
   }
 }
 
+// Gets one page of active cars for the customers.
 export async function listActiveCars(query: ListCarsQuery): Promise<Paginated<Car>> {
   const { page, limit, sort, ...filters } = query
 
@@ -99,6 +89,7 @@ export async function listActiveCars(query: ListCarsQuery): Promise<Paginated<Ca
 
 const STATUSES_CUSTOMERS_CAN_SEE = ['Active', 'Under Maintenance']
 
+// Gets a car for the customers. Sends 404 if it is missing, inactive or retired.
 export async function getVisibleCar(id: number): Promise<Car> {
   const row = await findCarById(id)
 
@@ -111,6 +102,7 @@ export async function getVisibleCar(id: number): Promise<Car> {
 const CAR_NOT_FOUND_MESSAGE = 'Car not found.'
 const CAR_HAS_BOOKINGS_MESSAGE = 'This car has bookings, so it can’t be deleted. Set its status to Retired instead.'
 
+// Gets one page of cars for the admin, who can also filter by status and search by license plate.
 export async function listCarsForAdmin(query: AdminListCarsQuery): Promise<Paginated<Car>> {
   const { page, limit, sort, status, ...filters } = query
 
@@ -132,6 +124,7 @@ export async function listCarsForAdmin(query: AdminListCarsQuery): Promise<Pagin
   return toPaginated(cars, result.total, page, limit)
 }
 
+// Gets any car for the admin, or sends 404 if it does not exist.
 export async function getCarForAdmin(id: number): Promise<Car> {
   const row = await findCarById(id)
 
@@ -141,6 +134,7 @@ export async function getCarForAdmin(id: number): Promise<Car> {
   return toCar(row)
 }
 
+// Checks that the chosen category and features exist. If not, sends 400.
 async function checkCategoryAndFeaturesExist(car: CarInput): Promise<void> {
   const details: Record<string, string> = {}
 
@@ -161,6 +155,7 @@ async function checkCategoryAndFeaturesExist(car: CarInput): Promise<void> {
   }
 }
 
+// Changes a database error into a message that the user understands, like a repeated license plate.
 function toFriendlySaveError(error: unknown): unknown {
   if (isUniqueViolation(error, 'cars_license_plate_key')) {
     return new HttpError(409, 'Another car already has this license plate.', {
@@ -173,6 +168,7 @@ function toFriendlySaveError(error: unknown): unknown {
   return error
 }
 
+// Gets the car again after saving it, to send it back with all its details.
 async function getSavedCar(id: number): Promise<Car> {
   const row = await findCarById(id)
   if (!row) {
@@ -181,6 +177,7 @@ async function getSavedCar(id: number): Promise<Car> {
   return toCar(row)
 }
 
+// Adds a new car: checks its category and features, saves it, then returns it.
 export async function createCar(car: CarInput): Promise<Car> {
   await checkCategoryAndFeaturesExist(car)
 
@@ -194,6 +191,7 @@ export async function createCar(car: CarInput): Promise<Car> {
   return getSavedCar(newCarId)
 }
 
+// Updates a car: checks its category and features, saves the changes, then returns it.
 export async function updateCar(id: number, car: CarInput): Promise<Car> {
   await checkCategoryAndFeaturesExist(car)
 
@@ -210,6 +208,7 @@ export async function updateCar(id: number, car: CarInput): Promise<Car> {
   return getSavedCar(id)
 }
 
+// Deletes a car. A car that has bookings cannot be deleted (409).
 export async function deleteCar(id: number): Promise<void> {
   const hasBookings = await carHasBookings(id)
   if (hasBookings) {
@@ -236,6 +235,7 @@ export interface CarAvailability {
   reason: string | null
 }
 
+// Checks if a car is free for these dates. If not, it also gives the reason.
 export async function checkCarAvailability(carId: number, query: CarAvailabilityQuery): Promise<CarAvailability> {
   const car = await findCarById(carId)
 
@@ -251,6 +251,7 @@ export async function checkCarAvailability(carId: number, query: CarAvailability
   return { available: true, reason: null }
 }
 
+// Gets the busy dates of a car, or sends 404 if the car does not exist.
 export async function getCarScheduleService(
   carId: number
 ): Promise<BusyRange[]> {
@@ -263,11 +264,13 @@ export async function getCarScheduleService(
   return getCarSchedule(carId)
 }
 
+// Saves an uploaded photo and returns its link.
 export async function saveCarPhoto(photo: CarPhoto): Promise<string> {
   const photoId = await insertCarPhoto(photo)
   return `/api/cars/photos/${photoId}`
 }
 
+// Gets an uploaded photo, or sends 404 if it does not exist.
 export async function getCarPhoto(photoId: string): Promise<CarPhoto> {
   const photo = await findCarPhotoById(photoId)
   if (!photo) {

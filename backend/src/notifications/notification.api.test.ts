@@ -1,12 +1,6 @@
 import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  findTestUser,
-  loginTokenFor,
-  TEST_ADMIN,
-  TEST_CUSTOMER,
-  TEST_JWT_SECRET,
-} from '../auth/testUtils.js'
+import { findTestUser, loginTokenFor, TEST_ADMIN, TEST_CUSTOMER, TEST_JWT_SECRET, } from '../auth/testUtils.js'
 import type { AuthUser } from '../types/auth.js'
 
 const {

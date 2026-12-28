@@ -9,79 +9,11 @@ vi.mock('../db/database.js', () => ({
   },
 }))
 
-import {
-  getCompanyMembers,
-  getMyMemberships,
-  requestJoinCompany,
-  updateCompanyMemberStatus,
-} from './memberService.js'
+import { getCompanyMembers, getMyMemberships, updateCompanyMemberStatus, } from './memberService.js'
 
-describe('memberService — join, duplicate, approve, remove & verification state', () => {
+describe('memberService — remove & verification state', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-  })
-
-  it('creates a Pending join request for a new user', async () => {
-    mockPoolQuery
-      .mockResolvedValueOnce({ rows: [{ companyId: 10, ownerUserId: 1 }] })
-      .mockResolvedValueOnce({
-        rows: [{ companyId: 10, userId: 42, membershipStatus: 'Pending' }],
-      })
-
-    const result = await requestJoinCompany(10, 42)
-
-    expect(result).toEqual({
-      companyId: 10,
-      userId: 42,
-      membershipStatus: 'Pending',
-      alreadyMember: false,
-    })
-  })
-
-  it('handles duplicate join requests safely (keeps Active or re-queues Pending)', async () => {
-    mockPoolQuery
-      .mockResolvedValueOnce({ rows: [{ companyId: 10, ownerUserId: 1 }] })
-      .mockResolvedValueOnce({
-        rows: [{ companyId: 10, userId: 42, membershipStatus: 'Active' }],
-      })
-
-    const activeDup = await requestJoinCompany(10, 42)
-    expect(activeDup).toEqual({
-      companyId: 10,
-      userId: 42,
-      membershipStatus: 'Active',
-      alreadyMember: true,
-    })
-
-    mockPoolQuery
-      .mockResolvedValueOnce({ rows: [{ companyId: 10, ownerUserId: 1 }] })
-      .mockResolvedValueOnce({
-        rows: [{ companyId: 10, userId: 43, membershipStatus: 'Pending' }],
-      })
-
-    const pendingDup = await requestJoinCompany(10, 43)
-    expect(pendingDup).toEqual({
-      companyId: 10,
-      userId: 43,
-      membershipStatus: 'Pending',
-      alreadyMember: false,
-    })
-  })
-
-  it('returns alreadyMember for the company owner on join', async () => {
-    mockPoolQuery.mockResolvedValueOnce({
-      rows: [{ companyId: 10, ownerUserId: 1 }],
-    })
-
-    const result = await requestJoinCompany(10, 1)
-
-    expect(result).toEqual({
-      companyId: 10,
-      userId: 1,
-      membershipStatus: 'Active',
-      alreadyMember: true,
-    })
-    expect(mockPoolQuery).toHaveBeenCalledTimes(1)
   })
 
   it('approves a Pending member as Active', async () => {

@@ -23,6 +23,7 @@ const SORTS = [
   { value: 'name', label: 'Name (A–Z)' },
 ]
 
+// The page with all the cars, the search and the filters.
 export default function CarsPage() {
   const [params, setParams] = useSearchParams()
   const [search, setSearch] = useState(params.get('search') ?? '')
@@ -48,6 +49,7 @@ export default function CarsPage() {
     setParams(next, { replace: true })
   }, [filters.categoryId, debouncedSearch, setParams])
 
+  // Changes the filters and goes back to page 1.
   const change = (changes: Partial<Filters>) => {
     setFilters((f) => ({ ...f, ...changes }))
     setPage(1)

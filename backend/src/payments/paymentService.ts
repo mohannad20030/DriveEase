@@ -5,37 +5,28 @@ import { HttpError } from '../errors/httpError.js'
 import { notify } from '../notifications/notificationService.js'
 import { lockBookingStatus } from '../invoices/invoiceRepository.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
-import {
-  changeInvoiceOfBooking,
-  findBookingsToPay,
-  findOpenPaymentStatus,
-  findPaymentById,
-  findPayments,
-  findPaymentsOfUser,
-  insertPayment,
-  invoiceIsPaid,
-  lockBookingOfUser,
-  updatePaymentStatus,
-  type BookingToPay,
-  type Payment,
-  type PaymentStatus,
-} from './paymentRepository.js'
+import { changeInvoiceOfBooking, findBookingsToPay, findOpenPaymentStatus, findPaymentById, findPayments, findPaymentsOfUser, insertPayment, invoiceIsPaid, lockBookingOfUser, updatePaymentStatus, type BookingToPay, type Payment, type PaymentStatus, } from './paymentRepository.js'
 import type { CreatePaymentInput, ListPaymentsQuery } from './paymentValidation.js'
 
+// Gets one page of payments for the admin.
 export async function listPayments(query: ListPaymentsQuery): Promise<Paginated<Payment>> {
   const { page, limit, ...filters } = query
   const { rows, total } = await findPayments(filters, limit, toOffset(page, limit))
   return toPaginated(rows, total, page, limit)
 }
 
+// Gets the payments of one customer.
 export function getMyPayments(userId: number): Promise<Payment[]> {
   return findPaymentsOfUser(userId)
 }
 
+// Gets the bookings that this customer still has to pay.
 export function getMyBookingsToPay(userId: number): Promise<BookingToPay[]> {
   return findBookingsToPay(userId)
 }
 
+// Pays for an approved booking. A card is Paid at once. Cash and bank transfer stay Pending until the admin
+// confirms them.
 export function payBooking(userId: number, input: CreatePaymentInput): Promise<Payment> {
   const { bookingId, paymentMethod, transferReference } = input
 
@@ -74,6 +65,7 @@ export function payBooking(userId: number, input: CreatePaymentInput): Promise<P
   })
 }
 
+// The admin confirms or refunds a payment, and the invoice changes with it.
 export function changePaymentStatus(paymentId: number, newStatus: PaymentStatus): Promise<Payment> {
   return withTransaction(async (client) => {
     const { bookingId } = await getPayment(client, paymentId)
@@ -104,6 +96,7 @@ export function changePaymentStatus(paymentId: number, newStatus: PaymentStatus)
   })
 }
 
+// Gets a payment, or sends 404 if it does not exist.
 async function getPayment(client: PoolClient, paymentId: number): Promise<Payment> {
   const payment = await findPaymentById(client, paymentId)
   if (!payment) {
@@ -112,6 +105,7 @@ async function getPayment(client: PoolClient, paymentId: number): Promise<Paymen
   return payment
 }
 
+// Stops with 409 if the booking is already paid or its payment is waiting for the admin.
 async function checkBookingIsNotPaid(client: PoolClient, bookingId: number): Promise<void> {
   const openPaymentStatus = await findOpenPaymentStatus(client, bookingId)
 
@@ -123,6 +117,7 @@ async function checkBookingIsNotPaid(client: PoolClient, bookingId: number): Pro
   }
 }
 
+// Makes a random payment reference, for example PAY-2026-A1B2C3D4E5.
 function createTransactionReference(): string {
   const year = new Date().getFullYear()
   const randomCode = randomBytes(5).toString('hex').toUpperCase()

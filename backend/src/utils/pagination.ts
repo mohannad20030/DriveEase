@@ -24,10 +24,12 @@ export function paginationQuery(defaultLimit: number) {
   })
 }
 
+// Returns how many rows to skip. For example, page 3 with 10 rows skips the first 20.
 export function toOffset(page: number, limit: number): number {
   return (page - 1) * limit
 }
 
+// Puts one page of rows together with the page number, the total and the number of pages.
 export function toPaginated<T>(data: T[], total: number, page: number, limit: number): Paginated<T> {
   return { data, page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) }
 }

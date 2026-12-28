@@ -26,6 +26,7 @@ interface NewUserRow {
   createdAt: string;
 }
 
+// Gets a user without the password, or null if they do not exist.
 export async function findPublicUserById(id: number): Promise<PublicUser | null> {
   const result = await pool.query<PublicUser>(
     `SELECT ${PUBLIC_USER_COLUMNS}
@@ -38,6 +39,7 @@ export async function findPublicUserById(id: number): Promise<PublicUser | null>
   return result.rows[0];
 }
 
+// Gets only the id, role and status of a user, to check what they are allowed to do.
 export async function findAuthUserById(id: number): Promise<AuthUser | null> {
   const result = await pool.query<AuthUser>(
     `SELECT id, role, account_status AS "accountStatus"
@@ -50,6 +52,8 @@ export async function findAuthUserById(id: number): Promise<AuthUser | null> {
   return result.rows[0];
 }
 
+// Creates the user, credentials, profile and company (if any) in one transaction. If one step fails,
+// nothing is saved.
 export async function createCustomerWithProfile(params: CreateCustomerParams): Promise<PublicUser> {
   return withTransaction(async (client) => {
     const userResult = await client.query<NewUserRow>(
@@ -121,6 +125,7 @@ export async function createCustomerWithProfile(params: CreateCustomerParams): P
   });
 }
 
+// Cancels the old reset links of the user, then saves the new one.
 export async function createPasswordResetToken(params: {
   userId: number;
   tokenHash: string;
@@ -142,6 +147,7 @@ export async function createPasswordResetToken(params: {
   });
 }
 
+// Uses the reset link once and saves the new password. Returns null if the link is wrong or expired.
 export async function consumeResetTokenAndUpdatePassword(params: {
   tokenHash: string;
   newPasswordHash: string;

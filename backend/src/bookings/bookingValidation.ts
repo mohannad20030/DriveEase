@@ -5,6 +5,7 @@ import { BOOKING_STATUSES } from './bookingReviewValidation.js'
 const POSTGRES_MAX_INT = 2_147_483_647
 const FIVE_MINUTES = 5 * 60 * 1000
 
+// Rule for an id: a whole number of 1 or more.
 const positiveId = (label: string) =>
   z.number({ error: `${label} must be a whole number of 1 or more.` })
     .int(`${label} must be a whole number of 1 or more.`)

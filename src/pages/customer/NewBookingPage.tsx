@@ -20,6 +20,7 @@ import { fromDateTimeInput } from '../../utils/formatDate'
 
 type ItemErrors = Record<string, Record<string, string>>
 
+// Checks every car of the booking and returns the errors.
 function validate(items: DraftItem[]): ItemErrors {
   const errors: ItemErrors = {}
   items.forEach((item, index) => {
@@ -39,6 +40,7 @@ function validate(items: DraftItem[]): ItemErrors {
   return errors
 }
 
+// The page where the customer finishes and sends a booking.
 export default function NewBookingPage() {
   const { user, isCompanyManager } = useAuth()
   const { items, updateItem, removeItem, clear } = useBookingDraft()
@@ -90,6 +92,7 @@ export default function NewBookingPage() {
     return a && a !== 'checking' && !a.available
   })
 
+  // Sends the booking if everything is correct, then opens its page.
   const submit = async () => {
     setShowErrors(true)
     setServerError('')
@@ -124,7 +127,7 @@ export default function NewBookingPage() {
       <PageTitle
         eyebrow="Rentals"
         title="New booking"
-        lead="Book one car or several. Every car can have its own dates, pickup choice and drivers."
+        lead="Book one car or several. Every car can have its own dates and pickup choice."
         actions={
           <Link to="/cars" className="btn btn-secondary btn-sm">
             + Add a car
@@ -172,6 +175,7 @@ export default function NewBookingPage() {
                 item={item}
                 index={index}
                 drivers={drivers.data ?? []}
+                selfDriverName={isCompanyManager ? undefined : user?.fullName}
                 availability={availability[item.key]}
                 errors={showErrors ? errors[item.key] ?? {} : {}}
                 onChange={(changes) => updateItem(item.key, changes)}
@@ -180,7 +184,7 @@ export default function NewBookingPage() {
             ))}
             {isCompanyManager && (
               <p className="muted" style={{ marginTop: 14 }}>
-                A driver needs a normal account and has to join your company. Accept join requests in{' '}
+                A driver needs a normal account and has to accept your invitation. Invite drivers in{' '}
                 <Link to="/dashboard/company/members" className="text-red">
                   Members & drivers
                 </Link>

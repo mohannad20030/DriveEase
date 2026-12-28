@@ -2,33 +2,24 @@ import type { PoolClient } from 'pg'
 import { withTransaction } from '../db/database.js'
 import { HttpError } from '../errors/httpError.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
-import {
-  bookingHasAnotherInvoice,
-  bookingHasInvoice,
-  calculateBookingTotal,
-  findInvoiceById,
-  findInvoices,
-  findInvoicesOfUser,
-  insertInvoice,
-  lockBookingStatus,
-  updateInvoiceStatus,
-  type Invoice,
-  type InvoiceStatus,
-} from './invoiceRepository.js'
+import { bookingHasAnotherInvoice, bookingHasInvoice, calculateBookingTotal, findInvoiceById, findInvoices, findInvoicesOfUser, insertInvoice, lockBookingStatus, updateInvoiceStatus, type Invoice, type InvoiceStatus, } from './invoiceRepository.js'
 import type { ListInvoicesQuery } from './invoiceValidation.js'
 
 const STATUSES_WITH_INVOICE = ['Approved', 'Completed']
 
+// Gets the invoices of one customer.
 export function getMyInvoices(userId: number): Promise<Invoice[]> {
   return findInvoicesOfUser(userId)
 }
 
+// Gets one page of invoices for the admin.
 export async function listInvoices(query: ListInvoicesQuery): Promise<Paginated<Invoice>> {
   const { page, limit, ...filters } = query
   const { rows, total } = await findInvoices(filters, limit, toOffset(page, limit))
   return toPaginated(rows, total, page, limit)
 }
 
+// Creates the invoice of an approved booking. A booking can have only one invoice that is not cancelled.
 export async function generateInvoice(client: PoolClient, bookingId: number): Promise<Invoice> {
   const bookingStatus = await lockBookingStatus(client, bookingId)
 
@@ -46,10 +37,12 @@ export async function generateInvoice(client: PoolClient, bookingId: number): Pr
   return insertInvoice(client, bookingId, totalAmount)
 }
 
+// Creates an invoice in its own transaction, when the admin asks for it.
 export function createInvoice(bookingId: number): Promise<Invoice> {
   return withTransaction((client) => generateInvoice(client, bookingId))
 }
 
+// Changes the status of an invoice, but never allows two open invoices for the same booking.
 export function changeInvoiceStatus(invoiceId: number, newStatus: InvoiceStatus): Promise<Invoice> {
   return withTransaction(async (client) => {
     const invoice = await findInvoiceById(client, invoiceId)

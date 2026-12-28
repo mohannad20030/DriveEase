@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { ReportSummary } from '../../types/notification'
 
+// Shows how many tasks wait for the admin.
 export default function AdminTasksLink({ summary }: { summary: ReportSummary | null }) {
   if (!summary) return null
 

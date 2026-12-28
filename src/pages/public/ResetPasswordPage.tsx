@@ -12,6 +12,7 @@ interface FieldErrors {
   confirmPassword?: string
 }
 
+// The page where the user chooses a new password.
 export function ResetPasswordPage() {
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token')?.trim() ?? ''
@@ -23,6 +24,7 @@ export function ResetPasswordPage() {
   const [loading, setLoading] = useState(false)
   const [done, setDone] = useState(false)
 
+  // Checks both passwords, then saves the new one.
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     setFormError('')

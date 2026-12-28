@@ -17,6 +17,7 @@ import { useToast } from '../../hooks/useToast'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatPrice } from '../../utils/formatPrice'
 
+// Shows how much time is left before the booking expires.
 function useCountdown(until: string | null) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -32,6 +33,7 @@ function useCountdown(until: string | null) {
   return `${h} h ${m} min`
 }
 
+// The page where the customer sees one booking, pays for it or cancels it.
 export default function BookingDetailsPage() {
   const id = Number(useParams().id)
   const toast = useToast()
@@ -50,6 +52,7 @@ export default function BookingDetailsPage() {
   const canCancel = isMyBooking && b.bookingStatus === 'Pending'
   const canPay = isMyBooking && b.bookingStatus === 'Approved' && !b.isPaid && !b.hasPendingPayment
 
+  // Cancels the booking.
   const cancel = async () => {
     setCancelling(true)
     try {

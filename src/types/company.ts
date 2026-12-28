@@ -19,10 +19,10 @@ export interface CompanyMember {
   isVerified: boolean
 }
 
-export interface CompanySearchResult {
-  id: number
-  companyName: string
-  address: string | null
+export interface InvitedDriver {
+  userId: number
+  fullName: string
+  email: string
 }
 
 export interface MyMembership {

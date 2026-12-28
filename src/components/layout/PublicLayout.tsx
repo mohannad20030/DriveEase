@@ -6,6 +6,7 @@ import { useLiveFetch } from '../../hooks/useLiveFetch'
 import Footer from './Footer'
 import Navbar from './Navbar'
 
+// Goes to the top of the page when the page changes.
 export function ScrollToTop() {
   const { pathname } = useLocation()
   useEffect(() => {
@@ -14,6 +15,7 @@ export function ScrollToTop() {
   return null
 }
 
+// The frame of the public pages: the menu, the page and the footer.
 export default function PublicLayout() {
   const { user, isAdmin } = useAuth()
   const isCustomer = user !== null && !isAdmin

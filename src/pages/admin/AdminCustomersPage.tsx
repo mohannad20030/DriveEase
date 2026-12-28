@@ -16,6 +16,7 @@ import { useToast } from '../../hooks/useToast'
 import type { AccountStatus, User } from '../../types/user'
 import { ACCOUNT_STATUSES, TABLE_PAGE_SIZE } from '../../utils/constants'
 
+// The page with all the customers.
 export default function AdminCustomersPage() {
   const toast = useToast()
   const [search, setSearch] = useState('')
@@ -30,6 +31,7 @@ export default function AdminCustomersPage() {
   const [saving, setSaving] = useState(false)
   const [openCustomerId, setOpenCustomerId] = useState<number | null>(null)
 
+  // Saves the new account status of the customer.
   const apply = async () => {
     if (!pendingChange) return
     setSaving(true)
@@ -45,6 +47,7 @@ export default function AdminCustomersPage() {
     }
   }
 
+  // Changes one filter and goes back to page 1.
   const setFilter = (key: keyof typeof filters) => (event: { target: { value: string } }) => {
     setFilters((oldFilters) => ({ ...oldFilters, [key]: event.target.value }))
     setPage(1)

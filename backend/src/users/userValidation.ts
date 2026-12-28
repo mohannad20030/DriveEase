@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { email, fullName } from "../auth/authValidation.js";
 
+// Changes an empty text to null.
 function emptyTextToNull(value: unknown) {
   if (typeof value === "string" && value.trim() === "") {
     return null;

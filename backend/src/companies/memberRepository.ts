@@ -19,6 +19,7 @@ export interface CompanyMemberRow {
   isVerified: boolean
 }
 
+// Gets the owner of a company, or null if the company does not exist.
 export async function findCompanyOwner(
   companyId: number,
   client: PoolClient | typeof pool = pool,
@@ -40,6 +41,7 @@ export interface CompanyDriver {
   isVerified: boolean
 }
 
+// Gets the id of the company that this user owns, or null.
 export async function findOwnedCompanyId(userId: number): Promise<number | null> {
   const result = await pool.query<{ companyId: number }>(
     `SELECT companies.id AS "companyId"
@@ -51,6 +53,7 @@ export async function findOwnedCompanyId(userId: number): Promise<number | null>
   return result.rows[0]?.companyId ?? null
 }
 
+// Gets the active members of the company who can drive, and if their documents are approved.
 export async function findCompanyDrivers(companyId: number, client?: PoolClient): Promise<CompanyDriver[]> {
   const database = client ?? pool
   const result = await database.query<CompanyDriver>(
@@ -70,31 +73,7 @@ export async function findCompanyDrivers(companyId: number, client?: PoolClient)
   return result.rows
 }
 
-export async function upsertJoinRequest(
-  companyId: number,
-  userId: number,
-  client: PoolClient | typeof pool = pool,
-): Promise<{ companyId: number; userId: number; membershipStatus: MembershipStatus }> {
-  const { rows } = await client.query<{
-    companyId: number
-    userId: number
-    membershipStatus: MembershipStatus
-  }>(
-    `INSERT INTO company_members (company_id, user_id, membership_status)
-     VALUES ($1, $2, 'Pending')
-     ON CONFLICT (company_id, user_id)
-     DO UPDATE SET membership_status = CASE
-       WHEN company_members.membership_status = 'Active' THEN 'Active'
-       ELSE 'Pending'
-     END
-     RETURNING company_id AS "companyId",
-               user_id AS "userId",
-               membership_status AS "membershipStatus"`,
-    [companyId, userId],
-  )
-  return rows[0]
-}
-
+// Changes the status of a member. Returns null if they are not in the company.
 export async function setMemberStatus(
   companyId: number,
   targetUserId: number,
@@ -117,6 +96,7 @@ export async function setMemberStatus(
   return rows[0] ?? null
 }
 
+// Gets all the members with the status of their documents, the owner first.
 export async function listCompanyMembersWithDocs(
   companyId: number,
   client: PoolClient | typeof pool = pool,

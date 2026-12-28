@@ -18,6 +18,7 @@ export interface BookingDraftValue {
 
 export const BookingDraftContext = createContext<BookingDraftValue | null>(null)
 
+// Reads the saved booking from the browser.
 function load(): DraftItem[] {
   try {
     return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]') as DraftItem[]
@@ -26,6 +27,7 @@ function load(): DraftItem[] {
   }
 }
 
+// Reads who the saved booking belongs to.
 function loadOwner(): number | null {
   const raw = localStorage.getItem(OWNER_KEY)
   return raw ? Number(raw) : null
@@ -52,6 +54,7 @@ export function BookingDraftProvider({ children }: { children: ReactNode }) {
     else localStorage.setItem(OWNER_KEY, String(ownerId))
   }, [items, ownerId])
 
+  // Adds a car to the booking. The default is 3 days, starting tomorrow at 10:00.
   const addCar = useCallback((car: Car, dates?: { startDate: string; endDate: string }) => {
     const start = addDays(new Date(), 1)
     start.setHours(10, 0, 0, 0)
@@ -74,19 +77,23 @@ export function BookingDraftProvider({ children }: { children: ReactNode }) {
     ])
   }, [])
 
+  // Changes one car of the booking.
   const updateItem = useCallback((key: string, changes: Partial<DraftItem>) => {
     setItems((current) => current.map((item) => (item.key === key ? { ...item, ...changes } : item)))
   }, [])
 
+  // Removes one car from the booking.
   const removeItem = useCallback((key: string) => {
     setItems((current) => current.filter((item) => item.key !== key))
   }, [])
 
+  // Empties the booking.
   const clear = useCallback(() => {
     // Save right away too, so a reload or closed tab straight after booking can't bring the old draft back.
     localStorage.setItem(STORAGE_KEY, '[]')
     setItems([])
   }, [])
+  // Checks if this car is already in the booking.
   const hasCar = useCallback((carId: number) => items.some((i) => i.carId === carId), [items])
 
   const value = useMemo(() => ({ items, addCar, updateItem, removeItem, clear, hasCar }), [items, addCar, updateItem, removeItem, clear, hasCar])

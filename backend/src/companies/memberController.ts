@@ -3,15 +3,10 @@ import { HttpError } from '../errors/httpError.js'
 import { validate } from '../middleware/validate.js'
 import { getIdFromUrl, getLoggedInUser } from '../utils/request.js'
 import { getCompanyForUser } from './companyService.js'
-import {
-  getCompanyMembers,
-  getEligibleDrivers,
-  getMyMemberships,
-  requestJoinCompany,
-  updateCompanyMemberStatus,
-} from './memberService.js'
+import { getCompanyMembers, getEligibleDrivers, getMyMemberships, updateCompanyMemberStatus, } from './memberService.js'
 import { updateMemberStatusSchema } from './memberValidation.js'
 
+// Gets the company id of this user, or sends 404 if they have no company.
 async function getMyCompanyId(userId: number): Promise<number> {
   const company = await getCompanyForUser(userId)
   if (!company) {
@@ -20,17 +15,20 @@ async function getMyCompanyId(userId: number): Promise<number> {
   return company.id
 }
 
+// Reads the new member status from the request and checks it.
 function getNewStatus(req: Request) {
   const status = req.body?.membershipStatus ?? req.body?.status
   return validate(updateMemberStatusSchema, { status }).status
 }
 
+// Sends the companies and the invitations of the logged-in user.
 export async function handleGetMyMemberships(req: Request, res: Response) {
   const user = getLoggedInUser(req)
   const memberships = await getMyMemberships(user.id)
   return res.json({ memberships })
 }
 
+// Sends the members of the logged-in user's company.
 export async function handleListMyCompanyMembers(req: Request, res: Response) {
   const user = getLoggedInUser(req)
   const companyId = await getMyCompanyId(user.id)
@@ -38,6 +36,7 @@ export async function handleListMyCompanyMembers(req: Request, res: Response) {
   return res.json({ members })
 }
 
+// Sends the members of the company with this id.
 export async function handleListCompanyMembers(req: Request, res: Response) {
   const user = getLoggedInUser(req)
   const companyId = getIdFromUrl(req, 'id')
@@ -45,6 +44,7 @@ export async function handleListCompanyMembers(req: Request, res: Response) {
   return res.json({ members })
 }
 
+// Removes a member of the logged-in user's company, or cancels an invitation.
 export async function handleUpdateMyCompanyMemberStatus(req: Request, res: Response) {
   const user = getLoggedInUser(req)
   const companyId = await getMyCompanyId(user.id)
@@ -53,6 +53,7 @@ export async function handleUpdateMyCompanyMemberStatus(req: Request, res: Respo
   return res.json({ membership })
 }
 
+// Removes a member of the company with this id, or cancels an invitation.
 export async function handleUpdateMemberStatus(req: Request, res: Response) {
   const user = getLoggedInUser(req)
   const companyId = getIdFromUrl(req, 'id')
@@ -61,14 +62,10 @@ export async function handleUpdateMemberStatus(req: Request, res: Response) {
   return res.json({ membership })
 }
 
+// Sends the people that this user can choose as drivers.
 export async function handleGetEligibleDrivers(req: Request, res: Response) {
   const user = getLoggedInUser(req)
   const drivers = await getEligibleDrivers(user.id)
   return res.json({ drivers })
 }
 
-export async function handleJoinCompany(req: Request, res: Response) {
-  const user = getLoggedInUser(req)
-  const membership = await requestJoinCompany(getIdFromUrl(req, 'id'), user.id)
-  return res.status(201).json({ membership })
-}

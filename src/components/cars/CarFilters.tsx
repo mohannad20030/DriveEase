@@ -12,7 +12,9 @@ interface CarFiltersProps {
   open: boolean
 }
 
+// The filters of the cars page.
 export default function CarFilters({ filters, categories, features, onChange, onReset, open }: CarFiltersProps) {
+  // Changes text to a number. Empty text means no filter.
   const num = (value: string) => (value === '' ? undefined : Number(value))
 
   return (

@@ -715,6 +715,19 @@ h4 {
   background: #1a9e4b;
 }
 
+.btn-white {
+  background: #fff;
+  color: #0a0a0d;
+}
+
+.btn-white::before {
+  background: var(--red);
+}
+
+.btn-white:hover:not(:disabled) {
+  color: #fff;
+}
+
 .btn-ghost {
   padding: 10px 14px;
   clip-path: none;
@@ -737,6 +750,11 @@ h4 {
   font-size: 14px;
   letter-spacing: 2px;
   clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+
+.btn-lg {
+  padding: 20px 46px;
+  font-size: 20px;
 }
 
 .btn-block {

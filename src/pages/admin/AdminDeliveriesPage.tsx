@@ -17,6 +17,7 @@ import type { DeliveryRow, DeliveryStatus, PickupType } from '../../types/bookin
 import { STATUSES_BY_PICKUP_TYPE, TABLE_PAGE_SIZE } from '../../utils/constants'
 import { formatDateTime, fromDateTimeInput, toDateTimeInput } from '../../utils/formatDate'
 
+// The page with all the pickups and deliveries.
 export default function AdminDeliveriesPage() {
   const toast = useToast()
   const [pickupType, setPickupType] = useState<PickupType | ''>('')
@@ -29,6 +30,7 @@ export default function AdminDeliveriesPage() {
 
   const [busyId, setBusyId] = useState<number | null>(null)
 
+  // Marks a car as handed over or returned.
   const moveCar = async (row: DeliveryRow, itemStatus: 'Active' | 'Completed') => {
     setBusyId(row.id)
     try {
@@ -41,11 +43,13 @@ export default function AdminDeliveriesPage() {
     }
   }
 
+  // Opens the form with the values of this delivery.
   const open = (row: DeliveryRow) => {
     setEditing(row)
     setForm({ deliveryStatus: row.deliveryStatus, scheduledTime: row.scheduledTime ? toDateTimeInput(row.scheduledTime) : toDateTimeInput(row.startDate), deliveryFee: String(row.deliveryFee) })
   }
 
+  // Saves the new status, time and fee.
   const save = async (e: FormEvent) => {
     e.preventDefault()
     if (!editing) return

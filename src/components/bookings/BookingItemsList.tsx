@@ -12,6 +12,7 @@ interface BookingItemsListProps {
   renderActions?: (item: BookingItem) => ReactNode
 }
 
+// Shows the cars of a booking.
 export default function BookingItemsList({ booking, renderActions }: BookingItemsListProps) {
   return (
     <div className="stack">

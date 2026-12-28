@@ -8,6 +8,7 @@ import Button from '../common/Button'
 import Input from '../common/Input'
 import Modal from '../common/Modal'
 
+// The part of the profile where a customer deletes their account.
 export default function DeleteAccount() {
   const { logout } = useAuth()
   const toast = useToast()
@@ -17,12 +18,14 @@ export default function DeleteAccount() {
   const [error, setError] = useState('')
   const [deleting, setDeleting] = useState(false)
 
+  // Closes the window and clears the password.
   const close = () => {
     setIsOpen(false)
     setPassword('')
     setError('')
   }
 
+  // Deletes the account, then logs the user out.
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (!password) {
@@ -53,7 +56,7 @@ export default function DeleteAccount() {
           name.
         </p>
         <div className="form-actions">
-          <Button variant="danger" onClick={() => setIsOpen(true)}>
+          <Button variant="white" onClick={() => setIsOpen(true)}>
             Delete my account
           </Button>
         </div>

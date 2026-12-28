@@ -2,6 +2,7 @@ import { createFeature, deleteFeature, listFeatures, updateFeature } from '../..
 import LookupManager from '../../components/common/LookupManager'
 import PageTitle from '../../components/common/PageTitle'
 
+// The page where the admin manages the features.
 export default function AdminFeaturesPage() {
   return (
     <>

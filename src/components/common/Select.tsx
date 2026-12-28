@@ -13,6 +13,7 @@ interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   className?: string
 }
 
+// A list to choose from, with its label and error.
 export default function Select({ label, options, placeholder, error, className = '', id, ...rest }: SelectProps) {
   const generatedId = useId()
   const selectId = id ?? generatedId

@@ -4,14 +4,14 @@ import EmptyState from '../../components/common/EmptyState'
 import ErrorMessage from '../../components/common/ErrorMessage'
 import Loader from '../../components/common/Loader'
 import PageTitle from '../../components/common/PageTitle'
-import StatusBadge from '../../components/common/StatusBadge'
 import DocumentCard from '../../components/documents/DocumentCard'
-import DocumentUploadForm from '../../components/documents/DocumentUploadForm'
+import DocumentUploadList, { type RequiredDocument } from '../../components/documents/DocumentUploadList'
 import { useAuth } from '../../hooks/useAuth'
 import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
-import type { UserDocument, VerificationStatus } from '../../types/document'
+import type { UserDocument } from '../../types/document'
 
+// Makes sure that we always work with a list of documents.
 function normalizeDocuments(data: unknown): UserDocument[] {
   if (Array.isArray(data)) return data
   if (data && typeof data === 'object' && 'documents' in data) {
@@ -21,13 +21,15 @@ function normalizeDocuments(data: unknown): UserDocument[] {
   return []
 }
 
-function requirementStatus(docs: unknown, match: (d: UserDocument) => boolean): VerificationStatus | 'Missing' {
-  const items = normalizeDocuments(docs)
-  const found = items.filter(match)
-  if (found.some((d) => d.verificationStatus === 'Approved')) return 'Approved'
-  return found[0]?.verificationStatus ?? 'Missing'
-}
+const REQUIRED_DOCUMENTS: RequiredDocument[] = [
+  { documentType: 'National ID', documentSide: 'Front' },
+  { documentType: 'National ID', documentSide: 'Back' },
+  { documentType: 'Passport', documentSide: null },
+  { documentType: 'Driving License', documentSide: 'Front' },
+  { documentType: 'Driving License', documentSide: 'Back' },
+]
 
+// The page where the customer uploads their documents.
 export default function DocumentsPage() {
   const { user, isCompanyManager, refreshUser } = useAuth()
   const toast = useToast()
@@ -35,12 +37,6 @@ export default function DocumentsPage() {
   const list = normalizeDocuments(docs.data)
 
   if (isCompanyManager) return <Navigate to="/dashboard/company" replace />
-
-  const requirements: [string, VerificationStatus | 'Missing'][] = [
-    ['ID card or passport', requirementStatus(list, (d) => d.documentType === 'National ID' || d.documentType === 'Passport')],
-    ['Driving license (front)', requirementStatus(list, (d) => d.documentType === 'Driving License' && d.documentSide === 'Front')],
-    ['Driving license (back)', requirementStatus(list, (d) => d.documentType === 'Driving License' && d.documentSide === 'Back')],
-  ]
 
   return (
     <>
@@ -58,35 +54,22 @@ export default function DocumentsPage() {
         </div>
       )}
 
-      <div className="grid-2">
-        <section className="panel">
-          <h2 className="panel-title">What we need</h2>
-          <div className="requirements" style={{ marginTop: 18 }}>
-            {requirements.map(([label, status]) => (
-              <div key={label} className="requirement">
-                <strong>{label}</strong>
-                {status === 'Missing' ? <span className="badge badge-red">Missing</span> : <StatusBadge status={status} />}
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="panel">
-          <h2 className="panel-title">Upload a document</h2>
-          <p className="panel-subtitle" style={{ marginTop: 10 }}>
-            Uploading the same document again replaces the old one.
-          </p>
-          <DocumentUploadForm
-            documentTypes={['National ID', 'Passport', 'Driving License']}
-            onUpload={async (input) => {
-              await uploadMyDocument(input)
-              toast.show('Document uploaded. We’ll review it soon.')
-              docs.reload()
-              refreshUser()
-            }}
-          />
-        </section>
-      </div>
+      <section className="panel">
+        <h2 className="panel-title">Your documents</h2>
+        <p className="panel-subtitle" style={{ margin: '10px 0 18px' }}>
+          We need your ID card or your passport (one is enough), and both sides of your driving license. Choose your files, then confirm the upload once.
+        </p>
+        <DocumentUploadList
+          requiredDocuments={REQUIRED_DOCUMENTS}
+          uploadedDocuments={list}
+          onUpload={uploadMyDocument}
+          onFinished={(sentCount) => {
+            if (sentCount > 0) toast.show(`${sentCount} document${sentCount === 1 ? '' : 's'} sent. We’ll review them soon.`)
+            docs.reload()
+            refreshUser()
+          }}
+        />
+      </section>
 
       <section className="panel">
         <h2 className="panel-title">Uploaded</h2>

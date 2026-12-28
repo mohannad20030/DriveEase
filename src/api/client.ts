@@ -3,6 +3,7 @@ import type { ApiErrorBody } from '../types/api'
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3000/api'
 const TOKEN_KEY = 'driveease-token'
 
+// Makes the full address of a photo. A photo from our database gets the address of the backend.
 export function fileUrl(path: string | null): string | null {
   if (!path) return null
   if (path.startsWith('http://') || path.startsWith('https://')) return path
@@ -22,10 +23,12 @@ export class ApiError extends Error {
   }
 }
 
+// Gets the login token from the browser.
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY)
 }
 
+// Saves the login token in the browser, or deletes it.
 export function setToken(token: string | null): void {
   if (token) localStorage.setItem(TOKEN_KEY, token)
   else localStorage.removeItem(TOKEN_KEY)
@@ -39,6 +42,7 @@ interface RequestOptions {
   query?: Query
 }
 
+// Makes the full address of a request, with its filters. Empty filters are left out.
 function buildUrl(path: string, query?: Query): string {
   const url = new URL(API_URL.replace(/\/$/, '') + path)
   if (query) {
@@ -52,6 +56,8 @@ function buildUrl(path: string, query?: Query): string {
 
 export const DATA_CHANGED = 'driveease-data-changed'
 
+// Sends every request to the backend, with the login token. If the answer is an error, it throws an
+// ApiError.
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, query } = options
   const headers: Record<string, string> = {}
@@ -84,6 +90,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   return data as T
 }
 
+// Downloads a private file, like a document, with the login token.
 export async function downloadFile(path: string): Promise<Blob> {
   const response = await fetch(buildUrl(path), {
     headers: { Authorization: `Bearer ${getToken()}` },
@@ -95,6 +102,7 @@ export async function downloadFile(path: string): Promise<Blob> {
   return response.blob()
 }
 
+// Gets the message of an error, to show it to the user.
 export function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message
   return 'Something went wrong.'

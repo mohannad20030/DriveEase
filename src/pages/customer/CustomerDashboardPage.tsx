@@ -15,6 +15,7 @@ import { FALLBACK_CAR_IMAGE } from '../../utils/constants'
 import { formatDateTime, timeAgo } from '../../utils/formatDate'
 import { formatPrice } from '../../utils/formatPrice'
 
+// The first page of the customer, with the next bookings, unpaid invoices and notifications.
 export default function CustomerDashboardPage() {
   const { user, isCompanyManager } = useAuth()
   const bookings = useLiveFetch(() => getMyBookings({ limit: 50 }))

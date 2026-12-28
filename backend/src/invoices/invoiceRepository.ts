@@ -43,6 +43,7 @@ const MATCHES_FILTERS = `
     AND ($2::text IS NULL OR "invoiceStatus" = $2)
 `
 
+// Gets one page of invoices that match the filters, and counts how many match in total.
 export async function findInvoices(
   filters: InvoiceFilters,
   limit: number,
@@ -66,6 +67,7 @@ export async function findInvoices(
   return { rows: pageResult.rows, total: countResult.rows[0].total }
 }
 
+// Gets one invoice, or null if it does not exist.
 export async function findInvoiceById(client: PoolClient, invoiceId: number): Promise<Invoice | null> {
   const result = await client.query<Invoice>(`${SELECT_INVOICE} WHERE invoices.id = $1`, [invoiceId])
 
@@ -73,6 +75,7 @@ export async function findInvoiceById(client: PoolClient, invoiceId: number): Pr
   return result.rows[0]
 }
 
+// Checks if the booking has a different invoice that is not cancelled.
 export async function bookingHasAnotherInvoice(client: PoolClient, invoice: Invoice): Promise<boolean> {
   const result = await client.query<{ hasAnotherInvoice: boolean }>(
     `SELECT EXISTS (
@@ -84,6 +87,7 @@ export async function bookingHasAnotherInvoice(client: PoolClient, invoice: Invo
   return result.rows[0].hasAnotherInvoice
 }
 
+// Changes the status of an invoice.
 export async function updateInvoiceStatus(
   client: PoolClient,
   invoiceId: number,
@@ -92,6 +96,7 @@ export async function updateInvoiceStatus(
   await client.query('UPDATE invoices SET invoice_status = $2 WHERE id = $1', [invoiceId, newStatus])
 }
 
+// Gets all the invoices of one customer, the newest first.
 export async function findInvoicesOfUser(userId: number): Promise<Invoice[]> {
   const result = await pool.query<Invoice>(
     `${SELECT_INVOICE}
@@ -102,6 +107,7 @@ export async function findInvoicesOfUser(userId: number): Promise<Invoice[]> {
   return result.rows
 }
 
+// Locks the booking, so nobody else can change it now, and returns its status.
 export async function lockBookingStatus(client: PoolClient, bookingId: number): Promise<string | null> {
   const result = await client.query<{ bookingStatus: string }>(
     `SELECT booking_status AS "bookingStatus" FROM bookings WHERE id = $1 FOR UPDATE`,
@@ -112,6 +118,7 @@ export async function lockBookingStatus(client: PoolClient, bookingId: number): 
   return result.rows[0].bookingStatus
 }
 
+// Checks if the booking already has an invoice that is not cancelled.
 export async function bookingHasInvoice(client: PoolClient, bookingId: number): Promise<boolean> {
   const result = await client.query<{ hasInvoice: boolean }>(
     `SELECT EXISTS (
@@ -123,6 +130,7 @@ export async function bookingHasInvoice(client: PoolClient, bookingId: number): 
   return result.rows[0].hasInvoice
 }
 
+// Adds up the prices of all the approved cars in the booking.
 export async function calculateBookingTotal(client: PoolClient, bookingId: number): Promise<number> {
   const result = await client.query<{ total: number }>(
     `SELECT COALESCE(SUM(item_total), 0)::float AS total
@@ -134,6 +142,7 @@ export async function calculateBookingTotal(client: PoolClient, bookingId: numbe
   return result.rows[0].total
 }
 
+// Saves a new invoice with the status Unpaid.
 export async function insertInvoice(client: PoolClient, bookingId: number, totalAmount: number): Promise<Invoice> {
   const nextId = await client.query<{ id: number }>(
     `SELECT nextval(pg_get_serial_sequence('invoices', 'id'))::int AS id`,
@@ -151,6 +160,7 @@ export async function insertInvoice(client: PoolClient, bookingId: number, total
   return result.rows[0]
 }
 
+// Makes the invoice number, for example INV-2026-000005.
 function createInvoiceNumber(invoiceId: number): string {
   const year = new Date().getFullYear()
   const sixDigits = String(invoiceId).padStart(6, '0')

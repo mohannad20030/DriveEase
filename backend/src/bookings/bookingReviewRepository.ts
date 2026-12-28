@@ -1,19 +1,9 @@
 import type { PoolClient } from 'pg'
 import { pool } from '../db/database.js'
 import { toSearchPattern } from '../utils/search.js'
-import {
-  FROM_BOOKINGS,
-  IS_AT_STEP,
-  MATCHES_FILTERS,
-  PENDING_FIRST,
-  SELECT_BOOKINGS,
-  type BookingDetails,
-  type BookingFilters,
-  type BookingStatus,
-  type ItemStatus,
-  type ReviewDecision,
-} from './bookingSql.js'
+import { FROM_BOOKINGS, IS_AT_STEP, MATCHES_FILTERS, PENDING_FIRST, SELECT_BOOKINGS, type BookingDetails, type BookingFilters, type BookingStatus, type ItemStatus, type ReviewDecision, } from './bookingSql.js'
 
+// Gets one page of bookings that match the filters, with the pending ones first.
 export async function findBookings(
   filters: BookingFilters,
   limit: number,
@@ -37,6 +27,7 @@ export async function findBookings(
   return { rows: pageResult.rows, total: countResult.rows[0].total }
 }
 
+// Gets one booking with all its details, or null if it does not exist.
 export async function findBookingById(bookingId: number): Promise<BookingDetails | null> {
   const result = await pool.query<BookingDetails>(`${SELECT_BOOKINGS} ${FROM_BOOKINGS} WHERE bookings.id = $1`, [
     bookingId,
@@ -46,6 +37,7 @@ export async function findBookingById(bookingId: number): Promise<BookingDetails
   return result.rows[0]
 }
 
+// Checks if this user is a driver in this booking.
 export async function isDriverOfBooking(bookingId: number, userId: number): Promise<boolean> {
   const result = await pool.query(
     `SELECT 1
@@ -57,6 +49,7 @@ export async function isDriverOfBooking(bookingId: number, userId: number): Prom
   return result.rows.length > 0
 }
 
+// Locks the booking, so two admins cannot change it at the same time, and returns its status.
 export async function lockBooking(
   client: PoolClient,
   bookingId: number,
@@ -76,6 +69,7 @@ export async function lockBooking(
   return result.rows[0]
 }
 
+// Returns the names of the cars that are not free: retired or inactive, already booked, or in maintenance.
 export async function findUnavailableCars(client: PoolClient, bookingId: number): Promise<string[]> {
   const result = await client.query<{ carName: string }>(
     `SELECT DISTINCT cars.brand || ' ' || cars.model AS "carName"
@@ -107,10 +101,12 @@ export async function findUnavailableCars(client: PoolClient, bookingId: number)
   return result.rows.map((row) => row.carName)
 }
 
+// Tells the database which admin makes the change, so it can be saved in the status history.
 export async function rememberWhoChangesTheStatus(client: PoolClient, adminId: number): Promise<void> {
   await client.query("SELECT set_config('app.booking_status_changed_by', $1, true)", [String(adminId)])
 }
 
+// Saves the decision of the admin on the booking and on its pending cars.
 export async function saveReview(
   client: PoolClient,
   bookingId: number,
@@ -131,6 +127,7 @@ export async function saveReview(
   )
 }
 
+// Finds which booking a booked car belongs to.
 export async function findBookingIdOfItem(client: PoolClient, itemId: number): Promise<number | null> {
   const result = await client.query<{ bookingId: number }>(
     'SELECT booking_id AS "bookingId" FROM booking_items WHERE id = $1',
@@ -141,6 +138,7 @@ export async function findBookingIdOfItem(client: PoolClient, itemId: number): P
   return result.rows[0].bookingId
 }
 
+// Gets the current status of one booked car.
 export async function findItemStatus(client: PoolClient, itemId: number): Promise<ItemStatus> {
   const result = await client.query<{ itemStatus: ItemStatus }>(
     'SELECT item_status AS "itemStatus" FROM booking_items WHERE id = $1',
@@ -149,10 +147,12 @@ export async function findItemStatus(client: PoolClient, itemId: number): Promis
   return result.rows[0].itemStatus
 }
 
+// Changes the status of one booked car.
 export async function updateItemStatus(client: PoolClient, itemId: number, newStatus: ItemStatus): Promise<void> {
   await client.query('UPDATE booking_items SET item_status = $2 WHERE id = $1', [itemId, newStatus])
 }
 
+// Marks the car as Picked Up (from the office) or Delivered (to the customer).
 export async function markCarAsHandedOver(client: PoolClient, itemId: number): Promise<void> {
   await client.query(
     `UPDATE booking_locations
@@ -162,10 +162,13 @@ export async function markCarAsHandedOver(client: PoolClient, itemId: number): P
   )
 }
 
+// Marks the car as returned.
 export async function markCarAsReturned(client: PoolClient, itemId: number): Promise<void> {
   await client.query(`UPDATE booking_locations SET delivery_status = 'Returned' WHERE booking_item_id = $1`, [itemId])
 }
 
+// Marks the booking as Completed when no car is still out. Returns the customer id, or null if it is not
+// completed.
 export async function completeBookingWhenAllCarsAreBack(
   client: PoolClient,
   bookingId: number,

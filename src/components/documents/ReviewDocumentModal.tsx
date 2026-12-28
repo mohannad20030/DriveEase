@@ -14,11 +14,13 @@ interface ReviewDocumentModalProps {
   onReview: (decision: ReviewDecision, notes: string) => Promise<void>
 }
 
+// The window where the admin reviews a document.
 export default function ReviewDocumentModal({ document, onClose, onReview }: ReviewDocumentModalProps) {
   const [notes, setNotes] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState<ReviewDecision | null>(null)
 
+  // Sends the decision. A note is required, unless the document is approved.
   const decide = async (decision: ReviewDecision) => {
     if (decision !== 'Approved' && !notes.trim()) {
       setError('Add a note so the customer knows what to fix.')

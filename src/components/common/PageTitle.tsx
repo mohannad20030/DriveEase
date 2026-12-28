@@ -7,6 +7,7 @@ interface PageTitleProps {
   actions?: ReactNode
 }
 
+// The title at the top of a page.
 export default function PageTitle({ eyebrow, title, lead, actions }: PageTitleProps) {
   return (
     <header className="dash-header">

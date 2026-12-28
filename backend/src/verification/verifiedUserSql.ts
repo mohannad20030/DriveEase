@@ -1,4 +1,6 @@
+// SQL that checks if a user has all the approved documents.
 export function isVerifiedUser(userId: string): string {
+  // SQL that checks if the user has this approved document.
   const hasApproved = (document: string) => `EXISTS (
     SELECT 1 FROM user_documents
     WHERE user_documents.user_id = ${userId}
@@ -7,12 +9,14 @@ export function isVerifiedUser(userId: string): string {
   )`
 
   const hasId = hasApproved("user_documents.document_type IN ('National ID', 'Passport')")
+  // SQL that checks if this side of the driving license is approved.
   const hasLicense = (side: string) =>
     hasApproved(`user_documents.document_type = 'Driving License' AND user_documents.document_side = '${side}'`)
 
   return `(${hasId} AND ${hasLicense('Front')} AND ${hasLicense('Back')})`
 }
 
+// SQL that checks if a customer is verified. A company needs one approved company document.
 export function isVerifiedCustomer(userId: string): string {
   const myCompany = `
     FROM companies

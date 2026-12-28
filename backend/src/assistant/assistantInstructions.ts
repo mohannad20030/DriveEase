@@ -35,6 +35,7 @@ A request can be cancelled in Dashboard, My bookings, while it is still pending.
 Longer rentals can use the cheaper weekly or monthly price, when the car has one.
 `
 
+// Turns one car into one line of text, because the AI reads text.
 function describeCar(car: Car): string {
   const details = [
     `[${car.brand} ${car.model}](/cars/${car.id})`,
@@ -51,6 +52,7 @@ function describeCar(car: Car): string {
   return `- ${details.filter((detail) => detail !== null).join(', ')}`
 }
 
+// Joins our rules and all the cars in one long text for the AI.
 export function writeInstructions(cars: Car[]): string {
   const carList = cars.length === 0 ? 'No cars are available right now.' : cars.map(describeCar).join('\n')
   return `${RULES.trim()}\n\nCars:\n${carList}`

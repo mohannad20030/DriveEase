@@ -13,6 +13,7 @@ const STEPS = [
   ['Drive', 'Once we approve your request, pay online and the keys are yours.'],
 ]
 
+// The first page of the website.
 export default function HomePage() {
   const categories = useFetch(listCategories)
   const featured = useFetch(() => listCars({ sort: 'price-desc', limit: 3 }))

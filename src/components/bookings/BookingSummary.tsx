@@ -13,6 +13,7 @@ interface BookingSummaryProps {
   notice?: ReactNode
 }
 
+// Shows the price of each car, the total, and the button that sends the booking.
 export default function BookingSummary({ items, submitting, disabled, onSubmit, notice }: BookingSummaryProps) {
   const lines = items.map((item) => ({ item, price: calculateRentalPrice(item, item.startDate, item.endDate, item.pickupType === 'Delivery') }))
   const total = lines.reduce((sum, l) => sum + l.price.total, 0)

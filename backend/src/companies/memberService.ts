@@ -3,16 +3,7 @@ import { pool } from '../db/database.js'
 import { HttpError } from '../errors/httpError.js'
 import type { VerificationStatus } from '../verification/verificationPolicy.js'
 import { canUserManageCompany } from './companyRepository.js'
-import {
-  findCompanyDrivers,
-  findCompanyOwner,
-  findOwnedCompanyId,
-  listCompanyMembersWithDocs,
-  setMemberStatus,
-  upsertJoinRequest,
-  type CompanyDriver,
-  type MembershipStatus,
-} from './memberRepository.js'
+import { findCompanyDrivers, findCompanyOwner, findOwnedCompanyId, listCompanyMembersWithDocs, setMemberStatus, type CompanyDriver, type MembershipStatus, } from './memberRepository.js'
 
 export interface CompanyMemberDTO {
   userId: number
@@ -38,6 +29,7 @@ const VALID_DOC_STATUSES: VerificationStatus[] = [
   'Resubmission Required',
 ]
 
+// Returns the document status, or Unverified if there is no document.
 function normalizeDocStatus(raw: string | null): VerificationStatus | 'Unverified' {
   if (raw && (VALID_DOC_STATUSES as string[]).includes(raw)) {
     return raw as VerificationStatus
@@ -45,6 +37,7 @@ function normalizeDocStatus(raw: string | null): VerificationStatus | 'Unverifie
   return 'Unverified'
 }
 
+// Gets the companies of this user, and if they are the owner of each one.
 export async function getMyMemberships(userId: number): Promise<MyMembershipDTO[]> {
   const { rows } = await pool.query<{
     companyId: number
@@ -72,28 +65,7 @@ export async function getMyMemberships(userId: number): Promise<MyMembershipDTO[
   }))
 }
 
-export async function requestJoinCompany(companyId: number, userId: number) {
-  const owner = await findCompanyOwner(companyId)
-  if (!owner) {
-    throw new HttpError(404, 'Company not found.')
-  }
-
-  if (owner.ownerUserId === userId) {
-    return {
-      companyId,
-      userId,
-      membershipStatus: 'Active' as MembershipStatus,
-      alreadyMember: true,
-    }
-  }
-
-  const membership = await upsertJoinRequest(companyId, userId)
-  return {
-    ...membership,
-    alreadyMember: membership.membershipStatus === 'Active',
-  }
-}
-
+// Gets the members, only for the owner of the company or an admin.
 export async function getCompanyMembers(
   companyId: number,
   requesterUserId: number,
@@ -124,6 +96,7 @@ export async function getCompanyMembers(
   }))
 }
 
+// A company gets its members as drivers. One person gets only themselves.
 export async function getEligibleDrivers(userId: number): Promise<CompanyDriver[]> {
   const companyId = await findOwnedCompanyId(userId)
   if (companyId !== null) {
@@ -135,6 +108,7 @@ export async function getEligibleDrivers(userId: number): Promise<CompanyDriver[
   return [{ userId, fullName: user.fullName, isVerified: user.isVerified }]
 }
 
+// The owner removes a member. The owner cannot be removed.
 export async function updateCompanyMemberStatus(
   companyId: number,
   actorUserId: number,

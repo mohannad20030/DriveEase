@@ -1,6 +1,8 @@
 import type { ErrorRequestHandler } from 'express'
 import { HttpError } from '../errors/httpError.js'
 
+// Catches every error and sends the answer. An unexpected error becomes 500, without showing its details to
+// the user.
 export const errorHandler: ErrorRequestHandler = (
   error: unknown,
   _req,

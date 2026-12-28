@@ -31,6 +31,7 @@ const MATCHES_FILTERS = `
     AND ($4::boolean IS NULL OR "isVerified" = $4)
 `
 
+// Gets one page of customers that match the filters, and counts how many match in total.
 export async function findCustomers(
   filters: CustomerFilters,
   limit: number,
@@ -59,6 +60,7 @@ export async function findCustomers(
   return { rows: pageResult.rows, total: countResult.rows[0].total }
 }
 
+// Gets one customer, or null if they do not exist.
 export async function findCustomerById(id: number): Promise<PublicUser | null> {
   const result = await pool.query<PublicUser>(`${ALL_CUSTOMERS} AND users.id = $1`, [id])
 
@@ -66,6 +68,7 @@ export async function findCustomerById(id: number): Promise<PublicUser | null> {
   return result.rows[0]
 }
 
+// Gets all the bookings of a customer, the newest first.
 export async function findBookingsOfCustomer(customerId: number): Promise<CustomerBooking[]> {
   const result = await pool.query<CustomerBooking>(
     `SELECT
@@ -85,6 +88,7 @@ export async function findBookingsOfCustomer(customerId: number): Promise<Custom
   return result.rows
 }
 
+// Changes the account status and saves it in the activity logs, in one transaction.
 export async function updateCustomerStatus(
   customerId: number,
   newStatus: AccountStatus,

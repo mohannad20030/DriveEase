@@ -6,6 +6,7 @@ interface ErrorMessageProps {
   title?: string
 }
 
+// Shows an error, with a button to try again.
 export default function ErrorMessage({ message, onRetry, title = 'Something went wrong' }: ErrorMessageProps) {
   return (
     <div className="error-box" role="alert">

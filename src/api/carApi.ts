@@ -12,6 +12,7 @@ export function listCars(filters: CarFilters = {}): Promise<Paginated<Car>> {
 
 const MOST_CARS_PER_PAGE = 50
 
+// Gets all the cars, one page after the other.
 export async function listAllCars(): Promise<Car[]> {
   const cars: Car[] = []
   let page = 1
@@ -27,10 +28,12 @@ export async function listAllCars(): Promise<Car[]> {
   return cars
 }
 
+// Gets one car.
 export function getCar(id: number): Promise<Car> {
   return apiRequest(`/cars/${id}`)
 }
 
+// Asks if a car is free for these dates.
 export function checkAvailability(carId: number, startDate: string, endDate: string): Promise<Availability> {
   return apiRequest(`/cars/${carId}/availability`, { query: { startDate, endDate } })
 }
@@ -46,18 +49,22 @@ export function getCarSchedule(carId: number): Promise<BusyRange[]> {
   return apiRequest(`/cars/${carId}/schedule`)
 }
 
+// Adds a new car.
 export function createCar(input: CarInput): Promise<Car> {
   return apiRequest('/cars', { method: 'POST', body: input })
 }
 
+// Updates a car.
 export function updateCar(id: number, input: CarInput): Promise<Car> {
   return apiRequest(`/cars/${id}`, { method: 'PUT', body: input })
 }
 
+// Deletes a car.
 export function deleteCar(id: number): Promise<void> {
   return apiRequest(`/cars/${id}`, { method: 'DELETE' })
 }
 
+// Makes the photo smaller, uploads it and returns its link.
 export async function uploadCarPhoto(photo: File): Promise<string> {
   const form = new FormData()
   form.append('image', await shrinkCarPhoto(photo))

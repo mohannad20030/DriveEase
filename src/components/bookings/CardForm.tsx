@@ -1,10 +1,4 @@
-import {
-  formatCardNumber,
-  formatCvv,
-  formatExpiry,
-  type CardDetails,
-  type CardErrors,
-} from '../../utils/cardValidation'
+import { formatCardNumber, formatCvv, formatExpiry, type CardDetails, type CardErrors, } from '../../utils/cardValidation'
 import Input from '../common/Input'
 
 interface CardFormProps {
@@ -13,6 +7,7 @@ interface CardFormProps {
   onChange: (changes: Partial<CardDetails>) => void
 }
 
+// The form for the card details.
 export default function CardForm({ card, errors, onChange }: CardFormProps) {
   return (
     <div className="stack">

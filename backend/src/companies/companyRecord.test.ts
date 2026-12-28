@@ -9,11 +9,7 @@ vi.mock('../db/database.js', () => ({
   },
 }))
 
-import {
-  getCompanyBookingsForUser,
-  getCompanyInvoicesForUser,
-  getCompanyPaymentsForUser,
-} from './companyService.js'
+import { getCompanyBookingsForUser, getCompanyInvoicesForUser, getCompanyPaymentsForUser, } from './companyService.js'
 
 const existingCompanyRow = {
   id: 77,

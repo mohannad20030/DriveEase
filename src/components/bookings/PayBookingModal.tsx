@@ -23,6 +23,7 @@ interface PayBookingModalProps {
   onPaid: () => void
 }
 
+// The window where the customer chooses how to pay for a booking.
 export default function PayBookingModal({ booking, onClose, onPaid }: PayBookingModalProps) {
   const [method, setMethod] = useState<PaymentMethod>('Card')
   const [card, setCard] = useState<CardDetails>(EMPTY_CARD)
@@ -32,6 +33,7 @@ export default function PayBookingModal({ booking, onClose, onPaid }: PayBooking
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
+  // Clears the card and the bank transfer forms.
   const clearForms = () => {
     setCard(EMPTY_CARD)
     setCardErrors({})
@@ -39,22 +41,26 @@ export default function PayBookingModal({ booking, onClose, onPaid }: PayBooking
     setTransferError('')
   }
 
+  // Clears everything and closes the window.
   const close = () => {
     clearForms()
     setError('')
     onClose()
   }
 
+  // Saves what the customer types in the card form, and removes the old errors.
   const changeCard = (changes: Partial<CardDetails>) => {
     setCard({ ...card, ...changes })
     setCardErrors({})
   }
 
+  // Saves the transfer reference, and removes the old error.
   const changeTransferReference = (reference: string) => {
     setTransferReference(reference)
     setTransferError('')
   }
 
+  // Checks the form, then sends the payment. The card details stay in the browser.
   const pay = async () => {
     if (!booking) return
 

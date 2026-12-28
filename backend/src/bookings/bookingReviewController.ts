@@ -3,14 +3,10 @@ import { logActivity } from '../activityLogs/activityLogService.js'
 import { HttpError } from '../errors/httpError.js'
 import { validate } from '../middleware/validate.js'
 import { changeItemStatus, getBookingForUser, listBookings, reviewBooking } from './bookingReviewService.js'
-import {
-  changeItemStatusSchema,
-  itemIdParamsSchema,
-  listBookingsQuerySchema,
-  reviewBookingSchema,
-} from './bookingReviewValidation.js'
+import { changeItemStatusSchema, itemIdParamsSchema, listBookingsQuerySchema, reviewBookingSchema, } from './bookingReviewValidation.js'
 import { bookingIdParamsSchema } from './bookingValidation.js'
 
+// Returns the logged-in user, or sends 401 if nobody is logged in.
 function getLoggedInUser(req: Request) {
   if (!req.user) {
     throw new HttpError(401, 'Please log in to continue.')
@@ -18,18 +14,21 @@ function getLoggedInUser(req: Request) {
   return req.user
 }
 
+// Sends the list of bookings to the admin, page by page.
 export async function getBookings(req: Request, res: Response) {
   const query = validate(listBookingsQuerySchema, req.query)
   const bookings = await listBookings(query)
   return res.json(bookings)
 }
 
+// Sends the details of one booking, if this user is allowed to see it.
 export async function getBooking(req: Request, res: Response) {
   const { id } = validate(bookingIdParamsSchema, req.params)
   const booking = await getBookingForUser(id, getLoggedInUser(req))
   return res.json(booking)
 }
 
+// The admin approves or rejects a booking. The decision is also saved in the activity logs.
 export async function patchBookingReview(req: Request, res: Response) {
   const { id } = validate(bookingIdParamsSchema, req.params)
   const review = validate(reviewBookingSchema, req.body)
@@ -40,6 +39,7 @@ export async function patchBookingReview(req: Request, res: Response) {
   return res.json(booking)
 }
 
+// The admin hands over a car or marks it as returned. This is also saved in the activity logs.
 export async function patchItemStatus(req: Request, res: Response) {
   const { itemId } = validate(itemIdParamsSchema, req.params)
   const { itemStatus } = validate(changeItemStatusSchema, req.body)

@@ -9,6 +9,7 @@ export interface BusyRange {
   reason: 'Booked' | 'Maintenance'
 }
 
+// Returns true if no booking and no maintenance overlaps with these dates.
 export async function isCarAvailable(
   carId: number,
   startDate: string,
@@ -39,6 +40,7 @@ export async function isCarAvailable(
   return result.rows[0].is_available
 }
 
+// Gets the dates when the car is booked or in maintenance, from today on.
 export async function getCarSchedule(carId: number): Promise<BusyRange[]> {
   const query = `
     SELECT
@@ -115,6 +117,7 @@ const MATCHES_FILTERS = `
     )
 `
 
+// Gets one page of maintenance that matches the filters, and counts how many match in total.
 export async function findMaintenance(
   filters: MaintenanceFilters,
   limit: number,
@@ -142,6 +145,7 @@ export async function findMaintenance(
   return { rows: pageResult.rows, total: countResult.rows[0].total }
 }
 
+// Gets one maintenance, or null if it does not exist.
 export async function findMaintenanceById(id: number): Promise<Maintenance | null> {
   const result = await pool.query<Maintenance>(`${SELECT_MAINTENANCE} WHERE maintenance.id = $1`, [id])
 
@@ -149,6 +153,7 @@ export async function findMaintenanceById(id: number): Promise<Maintenance | nul
   return result.rows[0]
 }
 
+// Saves a new maintenance and returns its id.
 export async function insertMaintenance(input: MaintenanceInput): Promise<number> {
   const result = await pool.query<{ id: number }>(
     `INSERT INTO maintenance (car_id, start_date, end_date, description, maintenance_status)
@@ -159,6 +164,7 @@ export async function insertMaintenance(input: MaintenanceInput): Promise<number
   return result.rows[0].id
 }
 
+// Updates a maintenance. Returns false if it does not exist.
 export async function updateMaintenanceById(id: number, input: MaintenanceInput): Promise<boolean> {
   const result = await pool.query(
     `UPDATE maintenance
@@ -169,11 +175,13 @@ export async function updateMaintenanceById(id: number, input: MaintenanceInput)
   return result.rowCount === 1
 }
 
+// Deletes a maintenance. Returns false if it does not exist.
 export async function deleteMaintenanceById(id: number): Promise<boolean> {
   const result = await pool.query('DELETE FROM maintenance WHERE id = $1', [id])
   return result.rowCount === 1
 }
 
+// Gets the maintenance of a car that is not finished yet.
 export async function findOpenMaintenanceOfCar(carId: number): Promise<Maintenance[]> {
   const result = await pool.query<Maintenance>(
     `${SELECT_MAINTENANCE}
@@ -185,6 +193,7 @@ export async function findOpenMaintenanceOfCar(carId: number): Promise<Maintenan
   return result.rows
 }
 
+// Gets the bookings of a car that are not finished yet, with the customer's name.
 export async function findOpenBookingsOfCar(carId: number): Promise<CarBooking[]> {
   const result = await pool.query<CarBooking>(
     `SELECT

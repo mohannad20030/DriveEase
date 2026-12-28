@@ -10,6 +10,7 @@ import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
 import { formatDateTime, timeAgo } from '../../utils/formatDate'
 
+// The page with the notifications.
 export default function NotificationsPage() {
   const toast = useToast()
   const notifications = useLiveFetch(getNotifications)
@@ -18,6 +19,7 @@ export default function NotificationsPage() {
   const list = (notifications.data ?? []).filter((n) => filter === 'all' || !n.isRead)
   const unread = notifications.data?.filter((n) => !n.isRead).length ?? 0
 
+  // Marks one notification as read.
   const read = async (id: number) => {
     try {
       await markAsRead(id)
@@ -27,6 +29,7 @@ export default function NotificationsPage() {
     }
   }
 
+  // Marks all the notifications as read.
   const readAll = async () => {
     setBusy(true)
     try {
