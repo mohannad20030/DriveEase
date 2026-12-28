@@ -2,7 +2,7 @@ import { pool, withTransaction } from '../db/database.js'
 import type { PoolClient } from 'pg'
 import { HttpError } from '../errors/httpError.js'
 import { notify } from '../notifications/notificationService.js'
-import { ACTION_TO_STATUS, isApproved, type ReviewAction, type ReviewDecision, type VerificationStatus, } from './verificationPolicy.js'
+import { ACTION_TO_STATUS, isApproved, keepCurrentDocuments, type ReviewAction, type ReviewDecision, type VerificationStatus, } from './verificationPolicy.js'
 import { createCompanyDocument, findCompanyDocumentFile, findCompanyDocumentsByCompanyId, findCompanyOwnerUserId, findOpenCompanyDocumentStatus, isCompanyManager, lockAndUpdateCompanyDocumentStatus, } from './companyDocumentRepository.js'
 import { createUserDocument, findOpenUserDocumentStatus, findUserDocumentFile, findUserDocumentsByUserId, lockAndUpdateUserDocumentStatus, type DocumentFile, } from './userDocumentRepository.js'
 import { insertVerificationReview, listPendingDocuments, type PendingDocumentQueueItem, } from './verificationRepository.js'
@@ -47,7 +47,7 @@ export async function uploadMyDocument(
 
 // Gets the documents of the user.
 export async function getMyDocuments(userId: number) {
-  return findUserDocumentsByUserId(userId)
+  return keepCurrentDocuments(await findUserDocumentsByUserId(userId))
 }
 
 // Gets the file for its owner or an admin. Everyone else gets 404.
@@ -86,7 +86,7 @@ export async function getCompanyDocuments(
   actor: { id: number; role: string },
 ) {
   await assertCompanyManager(companyId, actor.id, actor.role)
-  return findCompanyDocumentsByCompanyId(companyId)
+  return keepCurrentDocuments(await findCompanyDocumentsByCompanyId(companyId))
 }
 
 // Checks the access, then gets the file of a company document.
@@ -104,11 +104,14 @@ export async function getCompanyDocumentFile(
   return file
 }
 
-// Gets the documents with the chosen status, or every document with "All". The default is Pending.
+// Gets the documents with the chosen status, or the current version of every document with "All". The default is Pending.
 export async function getAdminDocumentQueue(
   status?: string,
 ): Promise<PendingDocumentQueueItem[]> {
-  if (status === 'All') return listPendingDocuments(null)
+  if (status === 'All') {
+    const documents = await listPendingDocuments(null)
+    return keepCurrentDocuments(documents, (document) => `${document.kind}-${document.companyId ?? document.ownerId}`)
+  }
 
   const resolvedStatus: VerificationStatus =
     status && ALLOWED_STATUSES.includes(status as VerificationStatus)

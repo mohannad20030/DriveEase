@@ -138,6 +138,22 @@ export async function findBookingIdOfItem(client: PoolClient, itemId: number): P
   return result.rows[0].bookingId
 }
 
+// Gets the customer who booked this car, and the name of the car, for the notification.
+export async function findCustomerAndCar(
+  client: PoolClient,
+  itemId: number,
+): Promise<{ customerId: number; carName: string }> {
+  const result = await client.query<{ customerId: number; carName: string }>(
+    `SELECT bookings.user_id AS "customerId", cars.brand || ' ' || cars.model AS "carName"
+     FROM booking_items
+     JOIN bookings ON bookings.id = booking_items.booking_id
+     JOIN cars ON cars.id = booking_items.car_id
+     WHERE booking_items.id = $1`,
+    [itemId],
+  )
+  return result.rows[0]
+}
+
 // Gets the current status of one booked car.
 export async function findItemStatus(client: PoolClient, itemId: number): Promise<ItemStatus> {
   const result = await client.query<{ itemStatus: ItemStatus }>(

@@ -30,7 +30,7 @@ export default function CustomerLayout() {
       links: [
         { to: '/dashboard', label: 'Overview', end: true },
         { to: '/dashboard/profile', label: 'Profile' },
-        ...(isCompanyManager ? [] : [{ to: '/dashboard/documents', label: 'Documents' }]),
+        { to: '/dashboard/documents', label: isCompanyManager ? 'Driver documents' : 'Documents' },
         { to: '/dashboard/notifications', label: 'Notifications', count: unread.data ?? 0 },
       ],
     },

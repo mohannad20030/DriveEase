@@ -62,17 +62,18 @@ export async function findOpenCompanyDocumentStatus(
   { companyId, documentType }: NewCompanyDocument,
 ): Promise<VerificationStatus | null> {
   await client.query('SELECT id FROM companies WHERE id = $1 FOR UPDATE', [companyId])
-  const { rows } = await client.query<{ status: VerificationStatus }>(
-    `SELECT verification_status AS status
+  const { rows } = await client.query<{ status: VerificationStatus; hasFile: boolean }>(
+    `SELECT verification_status AS status, file_data IS NOT NULL AS "hasFile"
      FROM company_documents
      WHERE company_id = $1
        AND document_type = $2
-       AND (verification_status = 'Approved' OR (verification_status = 'Pending' AND file_data IS NOT NULL))
-     ORDER BY verification_status
+     ORDER BY (verification_status = 'Approved') DESC, uploaded_at DESC, id DESC
      LIMIT 1`,
     [companyId, documentType],
   )
-  return rows[0]?.status ?? null
+  const current = rows[0]
+  const isWaiting = current?.status === 'Pending' && current.hasFile
+  return current?.status === 'Approved' || isWaiting ? current.status : null
 }
 
 // Saves a company document in the database.

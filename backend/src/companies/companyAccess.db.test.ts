@@ -124,8 +124,8 @@ describe.skipIf(!testDatabaseUrl)('who can do what in a company', () => {
   })
 
   describe('the drivers', () => {
-    it('of a company are its active members with a normal account', async () => {
-      expect(await getDriverNames(COMPANY)).toEqual(['Lea Khoury', 'Omar Saad'])
+    it('of a company are its owner and its active members with a normal account', async () => {
+      expect(await getDriverNames(COMPANY)).toEqual(['Company Account', 'Lea Khoury', 'Omar Saad'])
     })
 
     it('of a normal account is only that person, even after joining a company', async () => {
@@ -135,11 +135,21 @@ describe.skipIf(!testDatabaseUrl)('who can do what in a company', () => {
     it.each([
       { name: 'a verified member', driver: OMAR, status: 201 },
       { name: 'a member who is not verified', driver: LEA, status: 403 },
-      { name: 'the company account itself', driver: COMPANY, status: 403 },
+      { name: 'the company account itself', driver: COMPANY, status: 201 },
       { name: 'another company account', driver: OTHER_COMPANY, status: 403 },
       { name: 'someone who is not accepted yet', driver: STRANGER, status: 403 },
     ])('a company booking with $name answers $status', async ({ driver, status }) => {
       expect((await book(COMPANY, driver)).status).toBe(status)
+    })
+
+    it('the company account cannot drive before its own ID and license are approved', async () => {
+      await pool.query('DELETE FROM user_documents WHERE user_id = 1')
+
+      const res = await book(COMPANY, COMPANY)
+
+      expect(res.status).toBe(403)
+      expect(res.body.error).toContain('needs an approved ID')
+      expect((await book(COMPANY, OMAR)).status).toBe(201)
     })
 
     it('a normal account can book for themself, but not for another member', async () => {

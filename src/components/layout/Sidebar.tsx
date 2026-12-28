@@ -39,6 +39,8 @@ export default function Sidebar({ user, subtitle, groups }: SidebarProps) {
     setOpen(false)
   }, [location.pathname])
 
+  const totalCount = groups.flatMap((group) => group.links).reduce((sum, link) => sum + (link.count ?? 0), 0)
+
   return (
     <aside className={`sidebar ${open ? 'open' : ''}`}>
       <div className="sidebar-user">
@@ -51,7 +53,11 @@ export default function Sidebar({ user, subtitle, groups }: SidebarProps) {
         </div>
       </div>
       <button type="button" className="sidebar-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        Menu <span aria-hidden="true">{open ? '−' : '+'}</span>
+        <span>
+          Menu
+          {!open && totalCount > 0 && <span className="nav-count">{totalCount}</span>}
+        </span>
+        <span aria-hidden="true">{open ? '−' : '+'}</span>
       </button>
       <div className="sidebar-links">
         {groups.map((group) => (

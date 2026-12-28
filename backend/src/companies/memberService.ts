@@ -96,7 +96,7 @@ export async function getCompanyMembers(
   }))
 }
 
-// A company gets its members as drivers. One person gets only themselves.
+// A company gets its owner and its members as drivers. One person gets only themselves.
 export async function getEligibleDrivers(userId: number): Promise<CompanyDriver[]> {
   const companyId = await findOwnedCompanyId(userId)
   if (companyId !== null) {

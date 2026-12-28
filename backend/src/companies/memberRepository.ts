@@ -53,7 +53,8 @@ export async function findOwnedCompanyId(userId: number): Promise<number | null>
   return result.rows[0]?.companyId ?? null
 }
 
-// Gets the active members of the company who can drive, and if their documents are approved.
+// Gets everyone who can drive for the company: its owner and its active members. Also tells if their
+// ID and driving license are approved.
 export async function findCompanyDrivers(companyId: number, client?: PoolClient): Promise<CompanyDriver[]> {
   const database = client ?? pool
   const result = await database.query<CompanyDriver>(
@@ -61,12 +62,15 @@ export async function findCompanyDrivers(companyId: number, client?: PoolClient)
        users.id AS "userId",
        users.full_name AS "fullName",
        ${isVerifiedUser('users.id')} AS "isVerified"
-     FROM company_members
-     JOIN users ON users.id = company_members.user_id
+     FROM users
      JOIN customer_profiles ON customer_profiles.user_id = users.id
-     WHERE company_members.company_id = $1
-       AND company_members.membership_status = 'Active'
-       AND customer_profiles.customer_type = 'Individual'
+     WHERE customer_profiles.id = (SELECT customer_profile_id FROM companies WHERE id = $1)
+        OR (
+          customer_profiles.customer_type = 'Individual'
+          AND users.id IN (
+            SELECT user_id FROM company_members WHERE company_id = $1 AND membership_status = 'Active'
+          )
+        )
      ORDER BY users.full_name, users.id`,
     [companyId],
   )

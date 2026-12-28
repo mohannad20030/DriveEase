@@ -1,4 +1,3 @@
-import { Navigate } from 'react-router-dom'
 import { getMyDocuments, uploadMyDocument } from '../../api/verificationApi'
 import EmptyState from '../../components/common/EmptyState'
 import ErrorMessage from '../../components/common/ErrorMessage'
@@ -21,6 +20,22 @@ function normalizeDocuments(data: unknown): UserDocument[] {
   return []
 }
 
+// Checks if this document, and this side if it has one, is approved.
+function hasApproved(documents: UserDocument[], documentType: string, documentSide?: string): boolean {
+  return documents.some(
+    (document) =>
+      document.documentType === documentType &&
+      document.verificationStatus === 'Approved' &&
+      (!documentSide || document.documentSide === documentSide),
+  )
+}
+
+// Checks if this person can drive: an approved ID or passport, and both sides of the driving license.
+function canDrive(documents: UserDocument[]): boolean {
+  const hasId = hasApproved(documents, 'National ID') || hasApproved(documents, 'Passport')
+  return hasId && hasApproved(documents, 'Driving License', 'Front') && hasApproved(documents, 'Driving License', 'Back')
+}
+
 const REQUIRED_DOCUMENTS: RequiredDocument[] = [
   { documentType: 'National ID', documentSide: 'Front' },
   { documentType: 'National ID', documentSide: 'Back' },
@@ -29,23 +44,29 @@ const REQUIRED_DOCUMENTS: RequiredDocument[] = [
   { documentType: 'Driving License', documentSide: 'Back' },
 ]
 
-// The page where the customer uploads their documents.
+// The page where the customer uploads their documents. A company owner only needs it to drive.
 export default function DocumentsPage() {
-  const { user, isCompanyManager, refreshUser } = useAuth()
+  const { isCompanyManager, refreshUser } = useAuth()
   const toast = useToast()
   const docs = useLiveFetch(getMyDocuments)
   const list = normalizeDocuments(docs.data)
 
-  if (isCompanyManager) return <Navigate to="/dashboard/company" replace />
-
   return (
     <>
-      <PageTitle eyebrow="Verification" title="My documents" lead="We need these before you can book or be assigned as a driver." />
+      <PageTitle
+        eyebrow="Verification"
+        title={isCompanyManager ? 'Driver documents' : 'My documents'}
+        lead={
+          isCompanyManager
+            ? 'You only need these if you want to drive the cars yourself. The documents of your company are in Company info.'
+            : 'We need these before you can book or be assigned as a driver.'
+        }
+      />
 
-      {user?.isVerified ? (
+      {canDrive(list) ? (
         <div className="alert alert-success">
           <span>
-            <strong>You’re verified.</strong> You can book cars and drive for your company.
+            <strong>You’re verified.</strong> {isCompanyManager ? 'You can choose yourself as the driver when you book.' : 'You can book cars and drive for your company.'}
           </span>
         </div>
       ) : (
