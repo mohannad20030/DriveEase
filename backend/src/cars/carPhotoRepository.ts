@@ -6,6 +6,7 @@ export interface CarPhoto {
   mimeType: string
 }
 
+// Saves an uploaded photo in the database and returns its id.
 export async function insertCarPhoto(photo: CarPhoto): Promise<string> {
   const result = await pool.query<{ id: string }>(
     'INSERT INTO uploaded_car_photos (image, mime_type) VALUES ($1, $2) RETURNING id',
@@ -14,6 +15,7 @@ export async function insertCarPhoto(photo: CarPhoto): Promise<string> {
   return result.rows[0].id
 }
 
+// Gets one uploaded photo, or null if it does not exist.
 export async function findCarPhotoById(id: string): Promise<CarPhoto | null> {
   const result = await pool.query<CarPhoto>(
     'SELECT image, mime_type AS "mimeType" FROM uploaded_car_photos WHERE id = $1',
@@ -24,6 +26,7 @@ export async function findCarPhotoById(id: string): Promise<CarPhoto | null> {
   return result.rows[0]
 }
 
+// Deletes uploaded photos that are older than one day and not used by any car.
 export async function deleteUnusedCarPhotos(client: PoolClient): Promise<void> {
   await client.query(`
     DELETE FROM uploaded_car_photos

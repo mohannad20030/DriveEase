@@ -62,6 +62,7 @@ const FEATURES_AS_JSON = `COALESCE((
   WHERE car_features.car_id = cars.id
 ), '[]')`
 
+// Gets one page of cars that match the status and the filters, and counts how many match in total.
 export async function findCarsByStatus(options: {
   status: string | null
   filters?: CarFilters
@@ -108,6 +109,7 @@ export async function findCarsByStatus(options: {
   return { rows: listResult.rows, total: Number(countResult.rows[0].total) }
 }
 
+// Gets one car with its photos and features, or null if it does not exist.
 export async function findCarById(id: number): Promise<CarRow | null> {
   const result = await pool.query<CarRow>(
     `SELECT
@@ -129,6 +131,7 @@ export async function findCarById(id: number): Promise<CarRow | null> {
   return result.rows[0]
 }
 
+// Counts how many of these ids really exist in the table.
 export async function countExisting(table: 'categories' | 'features', ids: number[]): Promise<number> {
   if (ids.length === 0) return 0
 
@@ -161,6 +164,7 @@ const CAR_COLUMNS = [
   'car_status',
 ]
 
+// Puts the values of a car in the same order as the columns in CAR_COLUMNS.
 function getCarValues(car: CarInput): unknown[] {
   return [
     car.categoryId,
@@ -185,6 +189,7 @@ function getCarValues(car: CarInput): unknown[] {
   ]
 }
 
+// Deletes the old photos and features of a car, then saves the new ones.
 async function replaceImagesAndFeatures(client: PoolClient, carId: number, car: CarInput): Promise<void> {
   await client.query('DELETE FROM car_images WHERE car_id = $1', [carId])
 
@@ -205,6 +210,7 @@ async function replaceImagesAndFeatures(client: PoolClient, carId: number, car: 
   }
 }
 
+// Saves a new car with its photos and features in one transaction, and returns its id.
 export async function insertCar(car: CarInput): Promise<number> {
   return withTransaction(async (client) => {
     const placeholders = CAR_COLUMNS.map((_column, index) => `$${index + 1}`).join(', ')
@@ -220,6 +226,7 @@ export async function insertCar(car: CarInput): Promise<number> {
   })
 }
 
+// Updates a car with its photos and features. Returns false if the car does not exist.
 export async function updateCarById(id: number, car: CarInput): Promise<boolean> {
   return withTransaction(async (client) => {
     const assignments = CAR_COLUMNS.map((column, index) => `${column} = $${index + 2}`).join(', ')
@@ -236,11 +243,13 @@ export async function updateCarById(id: number, car: CarInput): Promise<boolean>
   })
 }
 
+// Checks if the car was ever booked.
 export async function carHasBookings(id: number): Promise<boolean> {
   const result = await pool.query('SELECT 1 FROM booking_items WHERE car_id = $1 LIMIT 1', [id])
   return result.rows.length > 0
 }
 
+// Deletes a car and its maintenance. Returns false if the car does not exist.
 export async function deleteCarById(id: number): Promise<boolean> {
   return withTransaction(async (client) => {
     await client.query('DELETE FROM maintenance WHERE car_id = $1', [id])

@@ -21,12 +21,14 @@ const STATUSES_BY_PICKUP_TYPE: Record<PickupType, DeliveryStatus[]> = {
   Delivery: ['Pending', 'Scheduled', 'Out for Delivery', 'Cancelled'],
 }
 
+// Gets one page of pickups and deliveries for the admin.
 export async function listDeliveries(query: ListDeliveriesQuery): Promise<Paginated<Delivery>> {
   const { page, limit, ...filters } = query
   const { rows, total } = await findDeliveries(filters, limit, toOffset(page, limit))
   return toPaginated(rows, total, page, limit)
 }
 
+// Changes a pickup or delivery, but only before the car is handed over.
 export function changeDelivery(deliveryId: number, changes: DeliveryChanges): Promise<Delivery> {
   return withTransaction(async (client) => {
     const delivery = await getLockedDelivery(client, deliveryId)
@@ -48,6 +50,7 @@ export function changeDelivery(deliveryId: number, changes: DeliveryChanges): Pr
   })
 }
 
+// Gets a pickup or delivery, or sends 404 if it does not exist.
 async function getDelivery(client: PoolClient, deliveryId: number): Promise<Delivery> {
   const delivery = await findDeliveryById(client, deliveryId)
   if (!delivery) {
@@ -56,12 +59,14 @@ async function getDelivery(client: PoolClient, deliveryId: number): Promise<Deli
   return delivery
 }
 
+// Locks the booking first, then reads the delivery again to have its newest values.
 async function getLockedDelivery(client: PoolClient, deliveryId: number): Promise<Delivery> {
   const { bookingId } = await getDelivery(client, deliveryId)
   await lockBookingStatus(client, bookingId)
   return getDelivery(client, deliveryId)
 }
 
+// Changes the delivery fee. Office pickup is free, and the fee cannot change after the customer paid.
 async function changeFee(client: PoolClient, delivery: Delivery, newFee: number): Promise<void> {
   if (delivery.pickupType === 'Office') {
     throw new HttpError(400, 'Office pickup is free, so it cannot have a delivery fee.')
@@ -73,6 +78,7 @@ async function changeFee(client: PoolClient, delivery: Delivery, newFee: number)
   await addToBookingTotals(client, delivery, newFee - delivery.deliveryFee)
 }
 
+// Returns the words that we use in the error message.
 function describe(pickupType: PickupType): string {
   return pickupType === 'Office' ? 'an office pickup' : 'a delivery'
 }

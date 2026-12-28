@@ -15,6 +15,7 @@ interface OpenRouterAnswer {
 
 export class AssistantUnavailableError extends Error {}
 
+// Sends the messages to OpenRouter and returns the answer of the AI. Waits 30 seconds at most.
 export async function askOpenRouter(messages: AiMessage[]): Promise<string> {
   const apiKey = process.env.OPENROUTER_API_KEY
   if (!apiKey) {

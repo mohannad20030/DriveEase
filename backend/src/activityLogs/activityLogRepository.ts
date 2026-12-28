@@ -32,6 +32,7 @@ const MATCHES_FILTERS = `
     AND ($3::date IS NULL OR (activity_logs.created_at AT TIME ZONE 'Asia/Beirut')::date = $3)
 `
 
+// Saves one activity in the database: who did it, what they did, and on what.
 export async function insertActivityLog(
   userId: number | null,
   action: string,
@@ -46,6 +47,7 @@ export async function insertActivityLog(
   ])
 }
 
+// Gets one page of activities that match the filters, and counts how many match in total.
 export async function findActivityLogs(
   filters: ActivityLogFilters,
   limit: number,

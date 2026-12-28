@@ -8,6 +8,7 @@ const MIGRATIONS_FOLDER = path.join(DATABASE_FOLDER, 'migrations')
 const LAST_MIGRATION_RUN_BY_HAND = '012_index_notifications_user_read.sql'
 const LOCK_NUMBER = 32
 
+// Runs the new migration files that did not run before, and returns their names.
 export async function runMigrations(migrationsFolder = MIGRATIONS_FOLDER): Promise<string[]> {
   const files = await getMigrationFiles(migrationsFolder)
 
@@ -29,16 +30,20 @@ export async function runMigrations(migrationsFolder = MIGRATIONS_FOLDER): Promi
   })
 }
 
+// Gets the names of all the .sql files, in order.
 async function getMigrationFiles(folder: string): Promise<string[]> {
   const files = await readdir(folder)
   return files.filter((file) => file.endsWith('.sql')).sort()
 }
 
+// Checks if a table exists in the database.
 async function tableExists(client: PoolClient, tableName: string): Promise<boolean> {
   const result = await client.query<{ exists: boolean }>('SELECT to_regclass($1) IS NOT NULL AS exists', [tableName])
   return result.rows[0].exists
 }
 
+// Creates the table that remembers which files already ran. A new database also gets all our tables from
+// schema.sql.
 async function createMigrationsTable(client: PoolClient, files: string[]): Promise<void> {
   const isNewDatabase = !(await tableExists(client, 'users'))
   if (isNewDatabase) {
@@ -58,11 +63,13 @@ async function createMigrationsTable(client: PoolClient, files: string[]): Promi
   }
 }
 
+// Gets the names of the files that already ran.
 async function getFinishedFiles(client: PoolClient): Promise<string[]> {
   const result = await client.query<{ fileName: string }>('SELECT file_name AS "fileName" FROM schema_migrations')
   return result.rows.map((row) => row.fileName)
 }
 
+// Remembers that this file ran, so it does not run again.
 async function markAsFinished(client: PoolClient, file: string): Promise<void> {
   await client.query('INSERT INTO schema_migrations (file_name) VALUES ($1)', [file])
 }

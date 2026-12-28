@@ -4,12 +4,14 @@ import { validate } from '../middleware/validate.js'
 import { changeDelivery, listDeliveries } from './deliveryService.js'
 import { deliveryIdParamsSchema, listDeliveriesQuerySchema, updateDeliverySchema } from './deliveryValidation.js'
 
+// Sends the list of pickups and deliveries to the admin, page by page.
 export async function getDeliveries(req: Request, res: Response) {
   const query = validate(listDeliveriesQuerySchema, req.query)
   const deliveries = await listDeliveries(query)
   return res.json(deliveries)
 }
 
+// The admin changes the status, the time or the fee. This is also saved in the activity logs.
 export async function patchDelivery(req: Request, res: Response) {
   const { id } = validate(deliveryIdParamsSchema, req.params)
   const changes = validate(updateDeliverySchema, req.body)

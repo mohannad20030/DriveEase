@@ -18,6 +18,7 @@ export interface ReportSummary extends ReportTotals {
   categoryShare: CategoryCount[]
 }
 
+// Gets the 5 results one after the other and puts them in one answer.
 export async function getReportSummary(): Promise<ReportSummary> {
   const totals = await findTotals()
   const revenueByMonth = await findRevenueOfLastSixMonths()

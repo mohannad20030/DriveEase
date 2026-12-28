@@ -13,6 +13,7 @@ export interface CarFilters {
   featureIds?: number[]
 }
 
+// Builds the WHERE part of the SQL from the filters that the customer chose.
 export function buildWhereClause(
   status: string | null,
   filters: CarFilters,
@@ -21,6 +22,7 @@ export function buildWhereClause(
   const params: unknown[] = []
   const conditions: string[] = []
 
+  // Adds one filter. The value is sent separately ($1, $2...), which protects us from SQL injection.
   function addCondition(value: unknown, makeCondition: (placeholder: string) => string) {
     params.push(value)
     const placeholder = `$${params.length}`

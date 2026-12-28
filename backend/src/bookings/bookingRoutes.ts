@@ -8,11 +8,7 @@ export const bookingRoutes = Router()
 
 const onlyAdmins = [authenticate, authorize('Admin')]
 
-bookingRoutes.post(
-  '/',
-  authenticate,
-  requireActiveCustomer,
-  postBooking,
+bookingRoutes.post( '/', authenticate, requireActiveCustomer, postBooking,
 )
 
 bookingRoutes.get('/me', authenticate, requireActiveCustomer, getMyBookings)

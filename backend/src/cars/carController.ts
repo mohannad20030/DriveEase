@@ -25,6 +25,7 @@ import {
   listCarsQuerySchema,
 } from './carValidation.js'
 
+// Sends the list of cars. Admins can see every status, everyone else sees only active cars.
 export async function listCars(req: Request, res: Response) {
   if (isAdminUser(req)) {
     const adminQuery = validate(adminListCarsQuerySchema, req.query)
@@ -37,6 +38,7 @@ export async function listCars(req: Request, res: Response) {
   return res.json(result)
 }
 
+// Sends one car. Admins can see every car, everyone else only the visible ones.
 export async function getCar(req: Request, res: Response) {
   const { id } = validate(carIdParamsSchema, req.params)
 
@@ -49,6 +51,7 @@ export async function getCar(req: Request, res: Response) {
   return res.json(car)
 }
 
+// Checks the input, adds a new car and saves it in the activity logs. Sends 201 (created).
 export async function postCar(req: Request, res: Response) {
   const input = validate(carInputSchema, req.body)
   const car = await createCar(input)
@@ -56,6 +59,7 @@ export async function postCar(req: Request, res: Response) {
   return res.status(201).json(car)
 }
 
+// Checks the input, updates a car and saves it in the activity logs.
 export async function putCar(req: Request, res: Response) {
   const { id } = validate(carIdParamsSchema, req.params)
   const input = validate(carInputSchema, req.body)
@@ -64,6 +68,7 @@ export async function putCar(req: Request, res: Response) {
   return res.json(car)
 }
 
+// Deletes a car and saves it in the activity logs. Sends 204 (done, nothing to send back).
 export async function removeCar(req: Request, res: Response) {
   const { id } = validate(carIdParamsSchema, req.params)
   await deleteCar(id)
@@ -71,6 +76,7 @@ export async function removeCar(req: Request, res: Response) {
   return res.status(204).end()
 }
 
+// Saves an uploaded car photo and sends back its link.
 export async function uploadCarImage(req: Request, res: Response) {
   if (!req.file) {
     throw new HttpError(400, 'Choose a photo to upload.', { image: 'Choose a photo to upload.' })
@@ -80,6 +86,7 @@ export async function uploadCarImage(req: Request, res: Response) {
   return res.status(201).json({ imageUrl })
 }
 
+// Sends a car photo to the browser, which can keep it so it loads faster next time.
 export async function sendCarPhoto(req: Request, res: Response) {
   const { photoId } = validate(carPhotoParamsSchema, req.params)
   const photo = await getCarPhoto(photoId)
@@ -90,6 +97,7 @@ export async function sendCarPhoto(req: Request, res: Response) {
   return res.send(photo.image)
 }
 
+// Tells the customer if the car is free for the chosen dates.
 export async function getCarAvailability(req: Request, res: Response) {
   const { id } = validate(carIdParamsSchema, req.params)
   const query = validate(carAvailabilityQuerySchema, req.query)
@@ -99,6 +107,7 @@ export async function getCarAvailability(req: Request, res: Response) {
   return res.json(result)
 }
 
+// Sends the dates when the car is busy.
 export async function getCarSchedule(req: Request, res: Response) {
   const { id } = validate(carIdParamsSchema, req.params)
 

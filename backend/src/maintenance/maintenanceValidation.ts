@@ -8,6 +8,7 @@ const LARGEST_ID = 2_147_483_647
 const DEFAULT_PAGE_SIZE = 10
 const STATUS_MESSAGE = `Status must be one of: ${MAINTENANCE_STATUSES.join(', ')}.`
 
+// Rule for an id in the address: a whole number of 1 or more.
 function idFromUrl(message: string) {
   return z.coerce.number({ error: message }).int(message).min(1, message).max(LARGEST_ID, message)
 }

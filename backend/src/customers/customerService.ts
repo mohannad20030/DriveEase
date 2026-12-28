@@ -20,12 +20,14 @@ export interface CustomerDetails extends PublicUser {
   bookings: CustomerBooking[]
 }
 
+// Gets one page of customers for the admin.
 export async function listCustomers(query: ListCustomersQuery): Promise<Paginated<PublicUser>> {
   const { page, limit, ...filters } = query
   const { rows, total } = await findCustomers(filters, limit, toOffset(page, limit))
   return toPaginated(rows, total, page, limit)
 }
 
+// Gets a customer, or sends 404 if they do not exist.
 async function getCustomer(id: number): Promise<PublicUser> {
   const customer = await findCustomerById(id)
   if (!customer) {
@@ -34,6 +36,7 @@ async function getCustomer(id: number): Promise<PublicUser> {
   return customer
 }
 
+// Puts the customer, their documents, their company's documents and their bookings in one answer.
 export async function getCustomerDetails(id: number): Promise<CustomerDetails> {
   const customer = await getCustomer(id)
 
@@ -44,6 +47,7 @@ export async function getCustomerDetails(id: number): Promise<CustomerDetails> {
   return { ...customer, documents, companyDocuments, bookings }
 }
 
+// Changes the account status, then returns the updated customer.
 export async function changeCustomerStatus(
   id: number,
   newStatus: AccountStatus,

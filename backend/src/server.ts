@@ -9,6 +9,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('PORT must be an integer between 1 and 65535.')
 }
 
+// Tests the database, then starts the server. Without a database, the server does not start.
 async function start(): Promise<void> {
   try {
     await testDatabaseConnection()
@@ -26,6 +27,7 @@ async function start(): Promise<void> {
 
   let isShuttingDown = false
 
+  // Stops the server cleanly: finishes the open requests, then closes the database connections.
   function shutdown(): void {
     if (isShuttingDown) return
     isShuttingDown = true
