@@ -3,12 +3,7 @@ import { logActivity } from '../activityLogs/activityLogService.js'
 import { HttpError } from '../errors/httpError.js'
 import { validate } from '../middleware/validate.js'
 import { changeInvoiceStatus, createInvoice, getMyInvoices, listInvoices } from './invoiceService.js'
-import {
-  changeInvoiceStatusSchema,
-  createInvoiceSchema,
-  invoiceIdParamsSchema,
-  listInvoicesQuerySchema,
-} from './invoiceValidation.js'
+import { changeInvoiceStatusSchema, createInvoiceSchema, invoiceIdParamsSchema, listInvoicesQuerySchema, } from './invoiceValidation.js'
 
 // Sends the invoices of the logged-in customer.
 export async function getInvoicesOfMe(req: Request, res: Response) {

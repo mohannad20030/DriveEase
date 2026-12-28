@@ -3,17 +3,7 @@ import { withTransaction } from '../db/database.js'
 import { HttpError } from '../errors/httpError.js'
 import { lockBookingStatus } from '../invoices/invoiceRepository.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
-import {
-  addToBookingTotals,
-  bookingIsPaid,
-  findDeliveries,
-  findDeliveryById,
-  updateDelivery,
-  type Delivery,
-  type DeliveryChanges,
-  type DeliveryStatus,
-  type PickupType,
-} from './deliveryRepository.js'
+import { addToBookingTotals, bookingIsPaid, findDeliveries, findDeliveryById, updateDelivery, type Delivery, type DeliveryChanges, type DeliveryStatus, type PickupType, } from './deliveryRepository.js'
 import type { ListDeliveriesQuery } from './deliveryValidation.js'
 
 const STATUSES_BY_PICKUP_TYPE: Record<PickupType, DeliveryStatus[]> = {

@@ -2,17 +2,7 @@ import { findCarById } from '../cars/carRepository.js'
 import { HttpError } from '../errors/httpError.js'
 import { isForeignKeyViolation } from '../utils/databaseErrors.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
-import {
-  deleteMaintenanceById,
-  findMaintenance,
-  findMaintenanceById,
-  findOpenBookingsOfCar,
-  findOpenMaintenanceOfCar,
-  insertMaintenance,
-  updateMaintenanceById,
-  type CarBooking,
-  type Maintenance,
-} from './maintenanceRepository.js'
+import { deleteMaintenanceById, findMaintenance, findMaintenanceById, findOpenBookingsOfCar, findOpenMaintenanceOfCar, insertMaintenance, updateMaintenanceById, type CarBooking, type Maintenance, } from './maintenanceRepository.js'
 import type { ListMaintenanceQuery, MaintenanceInput } from './maintenanceValidation.js'
 
 const CAR_NOT_FOUND_MESSAGE = 'This car does not exist.'

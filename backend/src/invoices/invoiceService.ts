@@ -2,19 +2,7 @@ import type { PoolClient } from 'pg'
 import { withTransaction } from '../db/database.js'
 import { HttpError } from '../errors/httpError.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
-import {
-  bookingHasAnotherInvoice,
-  bookingHasInvoice,
-  calculateBookingTotal,
-  findInvoiceById,
-  findInvoices,
-  findInvoicesOfUser,
-  insertInvoice,
-  lockBookingStatus,
-  updateInvoiceStatus,
-  type Invoice,
-  type InvoiceStatus,
-} from './invoiceRepository.js'
+import { bookingHasAnotherInvoice, bookingHasInvoice, calculateBookingTotal, findInvoiceById, findInvoices, findInvoicesOfUser, insertInvoice, lockBookingStatus, updateInvoiceStatus, type Invoice, type InvoiceStatus, } from './invoiceRepository.js'
 import type { ListInvoicesQuery } from './invoiceValidation.js'
 
 const STATUSES_WITH_INVOICE = ['Approved', 'Completed']

@@ -1,15 +1,4 @@
-import {
-  countBookingsByStatus,
-  countCarsByCategory,
-  findRevenueOfLastSixMonths,
-  findTopCars,
-  findTotals,
-  type CategoryCount,
-  type MonthRevenue,
-  type ReportTotals,
-  type StatusCount,
-  type TopCar,
-} from './reportRepository.js'
+import { countBookingsByStatus, countCarsByCategory, findRevenueOfLastSixMonths, findTopCars, findTotals, type CategoryCount, type MonthRevenue, type ReportTotals, type StatusCount, type TopCar, } from './reportRepository.js'
 
 export interface ReportSummary extends ReportTotals {
   revenueByMonth: MonthRevenue[]

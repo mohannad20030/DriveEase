@@ -1,21 +1,8 @@
 import { HttpError } from '../errors/httpError.js'
-import {
-  isCarAvailable,
-  getCarSchedule,
-  type BusyRange,
-} from '../maintenance/maintenanceRepository.js'
+import { isCarAvailable, getCarSchedule, type BusyRange, } from '../maintenance/maintenanceRepository.js'
 import { isForeignKeyViolation, isUniqueViolation } from '../utils/databaseErrors.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
-import {
-  carHasBookings,
-  countExisting,
-  deleteCarById,
-  findCarById,
-  findCarsByStatus,
-  insertCar,
-  updateCarById,
-  type CarRow,
-} from './carRepository.js'
+import { carHasBookings, countExisting, deleteCarById, findCarById, findCarsByStatus, insertCar, updateCarById, type CarRow, } from './carRepository.js'
 import { findCarPhotoById, insertCarPhoto, type CarPhoto } from './carPhotoRepository.js'
 import type { AdminListCarsQuery, CAR_SORTS, CarAvailabilityQuery, CarInput, ListCarsQuery } from './carValidation.js'
 

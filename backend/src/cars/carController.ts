@@ -3,27 +3,8 @@ import { logActivity } from '../activityLogs/activityLogService.js'
 import { HttpError } from '../errors/httpError.js'
 import { validate } from '../middleware/validate.js'
 import { isAdminUser } from '../middleware/authorize.js'
-import {
-  checkCarAvailability,
-  getCarScheduleService,
-  createCar,
-  deleteCar,
-  getCarForAdmin,
-  getCarPhoto,
-  getVisibleCar,
-  listActiveCars,
-  listCarsForAdmin,
-  saveCarPhoto,
-  updateCar,
-} from './carService.js'
-import {
-  adminListCarsQuerySchema,
-  carAvailabilityQuerySchema,
-  carIdParamsSchema,
-  carInputSchema,
-  carPhotoParamsSchema,
-  listCarsQuerySchema,
-} from './carValidation.js'
+import { checkCarAvailability, getCarScheduleService, createCar, deleteCar, getCarForAdmin, getCarPhoto, getVisibleCar, listActiveCars, listCarsForAdmin, saveCarPhoto, updateCar, } from './carService.js'
+import { adminListCarsQuerySchema, carAvailabilityQuerySchema, carIdParamsSchema, carInputSchema, carPhotoParamsSchema, listCarsQuerySchema, } from './carValidation.js'
 
 // Sends the list of cars. Admins can see every status, everyone else sees only active cars.
 export async function listCars(req: Request, res: Response) {

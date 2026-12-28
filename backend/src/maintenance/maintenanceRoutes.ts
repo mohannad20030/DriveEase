@@ -1,13 +1,7 @@
 import { Router } from 'express'
 import { authenticate } from '../middleware/auth.js'
 import { authorize } from '../middleware/authorize.js'
-import {
-  getCalendarOfCar,
-  getMaintenanceList,
-  postMaintenance,
-  putMaintenance,
-  removeMaintenance,
-} from './maintenanceController.js'
+import { getCalendarOfCar, getMaintenanceList, postMaintenance, putMaintenance, removeMaintenance, } from './maintenanceController.js'
 
 export const maintenanceRoutes = Router()
 

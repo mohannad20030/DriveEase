@@ -1,13 +1,6 @@
 import { HttpError } from '../errors/httpError.js'
 import { isUniqueViolation } from '../utils/databaseErrors.js'
-import {
-  deleteFeatureById,
-  findAllFeatures,
-  findFeatureByName,
-  insertFeature,
-  updateFeatureById,
-  type Feature,
-} from './featureRepository.js'
+import { deleteFeatureById, findAllFeatures, findFeatureByName, insertFeature, updateFeatureById, type Feature, } from './featureRepository.js'
 import type { FeatureInput } from './featureValidation.js'
 
 const FEATURE_NOT_FOUND_MESSAGE = 'Feature not found.'

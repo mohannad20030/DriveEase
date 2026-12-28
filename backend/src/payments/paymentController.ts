@@ -2,19 +2,8 @@ import type { Request, Response } from 'express'
 import { logActivity } from '../activityLogs/activityLogService.js'
 import { HttpError } from '../errors/httpError.js'
 import { validate } from '../middleware/validate.js'
-import {
-  changePaymentStatus,
-  getMyBookingsToPay,
-  getMyPayments,
-  listPayments,
-  payBooking,
-} from './paymentService.js'
-import {
-  changePaymentStatusSchema,
-  createPaymentSchema,
-  listPaymentsQuerySchema,
-  paymentIdParamsSchema,
-} from './paymentValidation.js'
+import { changePaymentStatus, getMyBookingsToPay, getMyPayments, listPayments, payBooking, } from './paymentService.js'
+import { changePaymentStatusSchema, createPaymentSchema, listPaymentsQuerySchema, paymentIdParamsSchema, } from './paymentValidation.js'
 
 // Returns the id of the logged-in user, or sends 401 if nobody is logged in.
 function getUserId(req: Request): number {

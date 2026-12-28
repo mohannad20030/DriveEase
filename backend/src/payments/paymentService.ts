@@ -5,21 +5,7 @@ import { HttpError } from '../errors/httpError.js'
 import { notify } from '../notifications/notificationService.js'
 import { lockBookingStatus } from '../invoices/invoiceRepository.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
-import {
-  changeInvoiceOfBooking,
-  findBookingsToPay,
-  findOpenPaymentStatus,
-  findPaymentById,
-  findPayments,
-  findPaymentsOfUser,
-  insertPayment,
-  invoiceIsPaid,
-  lockBookingOfUser,
-  updatePaymentStatus,
-  type BookingToPay,
-  type Payment,
-  type PaymentStatus,
-} from './paymentRepository.js'
+import { changeInvoiceOfBooking, findBookingsToPay, findOpenPaymentStatus, findPaymentById, findPayments, findPaymentsOfUser, insertPayment, invoiceIsPaid, lockBookingOfUser, updatePaymentStatus, type BookingToPay, type Payment, type PaymentStatus, } from './paymentRepository.js'
 import type { CreatePaymentInput, ListPaymentsQuery } from './paymentValidation.js'
 
 // Gets one page of payments for the admin.

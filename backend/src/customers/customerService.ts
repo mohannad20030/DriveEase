@@ -3,13 +3,7 @@ import type { AccountStatus, PublicUser } from '../types/auth.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
 import { findCompanyDocumentsByCompanyId, type CompanyDocumentRow } from '../verification/companyDocumentRepository.js'
 import { findUserDocumentsByUserId, type UserDocumentRow } from '../verification/userDocumentRepository.js'
-import {
-  findBookingsOfCustomer,
-  findCustomerById,
-  findCustomers,
-  updateCustomerStatus,
-  type CustomerBooking,
-} from './customerRepository.js'
+import { findBookingsOfCustomer, findCustomerById, findCustomers, updateCustomerStatus, type CustomerBooking, } from './customerRepository.js'
 import type { ListCustomersQuery } from './customerValidation.js'
 
 const CUSTOMER_NOT_FOUND_MESSAGE = 'Customer not found.'

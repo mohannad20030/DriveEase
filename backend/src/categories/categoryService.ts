@@ -1,14 +1,6 @@
 import { HttpError } from '../errors/httpError.js'
 import { isForeignKeyViolation, isUniqueViolation } from '../utils/databaseErrors.js'
-import {
-  deleteCategoryById,
-  findAllCategories,
-  findCategoryByName,
-  insertCategory,
-  isCategoryUsedByCars,
-  updateCategoryById,
-  type Category,
-} from './categoryRepository.js'
+import { deleteCategoryById, findAllCategories, findCategoryByName, insertCategory, isCategoryUsedByCars, updateCategoryById, type Category, } from './categoryRepository.js'
 import type { CategoryInput } from './categoryValidation.js'
 
 const CATEGORY_NOT_FOUND_MESSAGE = 'Category not found.'

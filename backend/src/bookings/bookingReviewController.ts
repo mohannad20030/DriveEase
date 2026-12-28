@@ -3,12 +3,7 @@ import { logActivity } from '../activityLogs/activityLogService.js'
 import { HttpError } from '../errors/httpError.js'
 import { validate } from '../middleware/validate.js'
 import { changeItemStatus, getBookingForUser, listBookings, reviewBooking } from './bookingReviewService.js'
-import {
-  changeItemStatusSchema,
-  itemIdParamsSchema,
-  listBookingsQuerySchema,
-  reviewBookingSchema,
-} from './bookingReviewValidation.js'
+import { changeItemStatusSchema, itemIdParamsSchema, listBookingsQuerySchema, reviewBookingSchema, } from './bookingReviewValidation.js'
 import { bookingIdParamsSchema } from './bookingValidation.js'
 
 // Returns the logged-in user, or sends 401 if nobody is logged in.
