@@ -123,6 +123,85 @@ describe.skipIf(!testDatabaseUrl)('reviewing bookings with a real database', () 
     await pool?.end()
   })
 
+  describe('cancelling a booking that is waiting for payment', () => {
+    function cancel(user: TestUser = ADMIN, reason: string | undefined = 'You did not pay in time.') {
+      return request(app)
+        .patch(`/api/bookings/${bookingId}/admin-cancel`)
+        .set('Authorization', `Bearer ${loginTokenFor(user)}`)
+        .send({ reason })
+    }
+
+    it('cancels the cars, the pickups, the payment and the invoice, and tells the customer why', async () => {
+      await review('Approved')
+      await pool.query("INSERT INTO payments (booking_id, amount, payment_status) VALUES (1, 350, 'Pending')")
+
+      const res = await cancel()
+
+      expect(res.status).toBe(200)
+      expect(res.body).toMatchObject({ bookingStatus: 'Cancelled', adminNotes: 'You did not pay in time.', pendingPayment: null })
+      expect(getItemStatuses(res.body)).toEqual(['Cancelled', 'Cancelled'])
+      expect(res.body.items[0].location.deliveryStatus).toBe('Cancelled')
+      expect(await getIds({ step: 'payment' })).toEqual([])
+
+      const { rows } = await pool.query(`
+        SELECT
+          (SELECT payment_status FROM payments) AS payment,
+          (SELECT invoice_status FROM invoices) AS invoice,
+          (SELECT message FROM notifications WHERE user_id = 2 AND title = 'Booking cancelled') AS message,
+          (SELECT changed_by FROM booking_status_history WHERE new_status = 'Cancelled') AS "changedBy",
+          (SELECT COUNT(*)::int FROM activity_logs WHERE action = 'BOOKING_CANCELLED') AS logs`)
+      expect(rows[0]).toEqual({
+        payment: 'Failed',
+        invoice: 'Cancelled',
+        message: 'Your booking #1 has been cancelled. Reason: You did not pay in time.',
+        changedBy: ADMIN.id,
+        logs: 1,
+      })
+    })
+
+    it('makes the cars free for another customer', async () => {
+      await review('Approved')
+      expect((await book(OMAR)).status).toBe(409)
+
+      await cancel()
+      expect((await book(OMAR)).status).toBe(201)
+    })
+
+    it('is not possible before the approval, after the payment, or twice', async () => {
+      expect((await cancel()).status).toBe(409)
+
+      await review('Approved')
+      expect((await cancel()).status).toBe(200)
+      expect((await cancel()).status).toBe(409)
+    })
+
+    it('is not possible when the booking is paid', async () => {
+      await review('Approved')
+      await pay()
+
+      expect((await cancel()).status).toBe(409)
+      expect((await getBooking(ADMIN)).body.bookingStatus).toBe('Approved')
+    })
+
+    it('needs a reason, and only an admin can do it', async () => {
+      await review('Approved')
+
+      expect((await cancel(ADMIN, '  ')).status).toBe(400)
+      expect((await cancel(SARA)).status).toBe(403)
+    })
+
+    it('does not let the payment or the invoice be opened again', async () => {
+      await review('Approved')
+      await pool.query("INSERT INTO payments (booking_id, amount, payment_status) VALUES (1, 350, 'Pending')")
+      await cancel()
+
+      const { changePaymentStatus } = await import('../payments/paymentService.js')
+      const { changeInvoiceStatus } = await import('../invoices/invoiceService.js')
+      await expect(changePaymentStatus(1, 'Paid')).rejects.toMatchObject({ status: 409 })
+      await expect(changeInvoiceStatus(1, 'Paid')).rejects.toMatchObject({ status: 409 })
+    })
+  })
+
   describe('a new request', () => {
     it('stays pending until an admin decides', async () => {
       const { body } = await getBooking(ADMIN)

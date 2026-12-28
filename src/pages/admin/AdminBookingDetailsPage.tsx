@@ -4,6 +4,7 @@ import { getBooking, reviewBooking, updateItemStatus } from '../../api/bookingAp
 import { errorMessage } from '../../api/client'
 import { updatePaymentStatus } from '../../api/paymentApi'
 import BookingItemsList from '../../components/bookings/BookingItemsList'
+import CancelBookingDialog from '../../components/bookings/CancelBookingDialog'
 import BookingStatusTimeline from '../../components/bookings/BookingStatusTimeline'
 import Button from '../../components/common/Button'
 import ErrorMessage from '../../components/common/ErrorMessage'
@@ -32,6 +33,7 @@ export default function AdminBookingDetailsPage() {
   const [notes, setNotes] = useState('')
   const [notesError, setNotesError] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
+  const [isCancelling, setIsCancelling] = useState(false)
   const [actionToConfirm, setActionToConfirm] = useState<ActionToConfirm | null>(null)
 
   if (booking.loading && !booking.data) return <Loader />
@@ -181,6 +183,11 @@ export default function AdminBookingDetailsPage() {
               ) : (
                 <p className="muted">Waiting for the customer to pay. You can hand over the car after the payment.</p>
               )}
+              <div>
+                <Button variant="danger" onClick={() => setIsCancelling(true)}>
+                  Cancel booking
+                </Button>
+              </div>
             </div>
           ) : b.bookingStatus === 'Approved' ? (
             <p className="muted" style={{ marginTop: 18 }}>
@@ -237,6 +244,7 @@ export default function AdminBookingDetailsPage() {
       <Link to="/admin/bookings" className="back-link">
         ← All bookings
       </Link>
+      {isCancelling && <CancelBookingDialog booking={b} onCancelled={booking.setData} onClose={() => setIsCancelling(false)} />}
       {actionToConfirm && (
         <TypeConfirmDialog
           title={actionToConfirm.title}

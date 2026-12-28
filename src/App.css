@@ -1299,11 +1299,6 @@ a.stat-card:hover {
   box-shadow: 0 0 16px var(--red-glow);
 }
 
-.timeline-step.failed .timeline-dot {
-  border-color: #666;
-  background: #333;
-}
-
 .timeline-step span {
   color: var(--text-muted);
   font-family: var(--font-display);
@@ -1315,6 +1310,10 @@ a.stat-card:hover {
 
 .timeline-step.current span {
   color: #fff;
+}
+
+.timeline-step.failed span {
+  color: var(--red-light);
 }
 
 /* ===== Documents ===== */

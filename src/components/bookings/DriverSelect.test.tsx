@@ -19,17 +19,17 @@ function showDrivers(drivers: (typeof RAMI)[], selected: number[] = []) {
 
 afterEach(cleanup)
 
-it('lets the company owner drive, together with a member', () => {
+it('allows only one driver: choosing the owner replaces the member', () => {
   const onChange = showDrivers([OMAR, RAMI], [OMAR.userId])
 
   fireEvent.click(screen.getByLabelText('I will drive (Rami Khoury)'))
 
-  expect(onChange).toHaveBeenCalledWith([OMAR.userId, RAMI.userId])
+  expect(onChange).toHaveBeenCalledWith([RAMI.userId])
 })
 
 it('asks the owner for their documents before they can drive', () => {
   showDrivers([{ ...RAMI, isVerified: false }])
 
-  expect(screen.getByRole('checkbox')).toHaveProperty('disabled', true)
+  expect(screen.getByRole('radio')).toHaveProperty('disabled', true)
   expect(screen.getByRole('link', { name: 'Driver documents' }).getAttribute('href')).toBe('/dashboard/documents')
 })

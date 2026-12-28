@@ -32,7 +32,7 @@ function validate(items: DraftItem[]): ItemErrors {
     if (!item.endDate || Number.isNaN(end.getTime())) e.endDate = 'Pick an end date.'
     else if (end <= start) e.endDate = 'Must be after the start.'
     if (item.pickupType === 'Delivery' && item.deliveryAddress.trim().length < 5) e.deliveryAddress = 'Enter the full delivery address.'
-    if (!item.driverUserIds.length) e.drivers = 'Choose at least one driver.'
+    if (!item.driverUserIds.length) e.drivers = 'Choose a driver.'
     const clash = items.some((other, j) => j !== index && other.carId === item.carId && rangesOverlap(other.startDate, other.endDate, item.startDate, item.endDate))
     if (clash) e.startDate = 'You added this car twice for overlapping dates.'
     if (Object.keys(e).length) errors[item.key] = e
@@ -63,7 +63,7 @@ export default function NewBookingPage() {
     if (!allowedDrivers) return
 
     items.forEach((item) => {
-      const allowedIds = item.driverUserIds.filter((id) => allowedDrivers.some((driver) => driver.userId === id))
+      const allowedIds = item.driverUserIds.filter((id) => allowedDrivers.some((driver) => driver.userId === id)).slice(0, 1)
       if (allowedIds.length < item.driverUserIds.length) updateItem(item.key, { driverUserIds: allowedIds })
     })
   }, [items, drivers.data, updateItem])
@@ -185,7 +185,7 @@ export default function NewBookingPage() {
             ))}
             {isCompanyManager && (
               <p className="muted" style={{ marginTop: 14 }}>
-                You can drive yourself or choose other drivers. Another driver needs a normal account and has to accept your invitation. Invite drivers in{' '}
+                Each car has one driver: you or another person. Another driver needs a normal account and has to accept your invitation. Invite drivers in{' '}
                 <Link to="/dashboard/company/members" className="text-red">
                   Members & drivers
                 </Link>
