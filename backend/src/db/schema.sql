@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS customer_profiles (
   id SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL UNIQUE,
   customer_type VARCHAR(20) NOT NULL CHECK (customer_type IN ('Individual', 'Company')),
-  CONSTRAINT fk_customer_profiles_user_id_users FOREIGN KEY (user_id) REFERENCES users (id)
+  CONSTRAINT fk_customer_profiles_user_id_users FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS companies (
@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS companies (
   address TEXT,
   contact_email VARCHAR(255),
   contact_phone VARCHAR(30),
-  CONSTRAINT fk_companies_customer_profile_id_customer_profiles FOREIGN KEY (customer_profile_id) REFERENCES customer_profiles (id)
+  CONSTRAINT fk_companies_customer_profile_id_customer_profiles FOREIGN KEY (customer_profile_id) REFERENCES customer_profiles (id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS company_members (
@@ -54,8 +54,8 @@ CREATE TABLE IF NOT EXISTS company_members (
   user_id INTEGER NOT NULL,
   membership_status VARCHAR(20) NOT NULL CHECK (membership_status IN ('Pending', 'Active', 'Rejected', 'Removed')),
   CONSTRAINT company_members_unique_0 UNIQUE (company_id, user_id),
-  CONSTRAINT fk_company_members_company_id_companies FOREIGN KEY (company_id) REFERENCES companies (id),
-  CONSTRAINT fk_company_members_user_id_users FOREIGN KEY (user_id) REFERENCES users (id)
+  CONSTRAINT fk_company_members_company_id_companies FOREIGN KEY (company_id) REFERENCES companies (id) ON DELETE CASCADE,
+  CONSTRAINT fk_company_members_user_id_users FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS categories (
@@ -131,7 +131,7 @@ CREATE TABLE IF NOT EXISTS user_documents (
   verification_status VARCHAR(30) NOT NULL DEFAULT 'Pending' CHECK (verification_status IN ('Pending', 'Approved', 'Rejected', 'Resubmission Required')),
   expiry_date DATE,
   uploaded_at TIMESTAMPTZ DEFAULT NOW(),
-  CONSTRAINT fk_user_documents_user_id_users FOREIGN KEY (user_id) REFERENCES users (id)
+  CONSTRAINT fk_user_documents_user_id_users FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS company_documents (
@@ -143,7 +143,7 @@ CREATE TABLE IF NOT EXISTS company_documents (
   mime_type VARCHAR(30) CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')),
   verification_status VARCHAR(30) NOT NULL DEFAULT 'Pending' CHECK (verification_status IN ('Pending', 'Approved', 'Rejected', 'Resubmission Required')),
   uploaded_at TIMESTAMPTZ DEFAULT NOW(),
-  CONSTRAINT fk_company_documents_company_id_companies FOREIGN KEY (company_id) REFERENCES companies (id)
+  CONSTRAINT fk_company_documents_company_id_companies FOREIGN KEY (company_id) REFERENCES companies (id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS bookings (
@@ -157,9 +157,9 @@ CREATE TABLE IF NOT EXISTS bookings (
   reviewed_by INTEGER,
   reviewed_at TIMESTAMPTZ,
   admin_notes TEXT,
-  CONSTRAINT fk_bookings_user_id_users FOREIGN KEY (user_id) REFERENCES users (id),
-  CONSTRAINT fk_bookings_company_id_companies FOREIGN KEY (company_id) REFERENCES companies (id),
-  CONSTRAINT fk_bookings_reviewed_by_users FOREIGN KEY (reviewed_by) REFERENCES users (id)
+  CONSTRAINT fk_bookings_user_id_users FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_bookings_company_id_companies FOREIGN KEY (company_id) REFERENCES companies (id) ON DELETE CASCADE,
+  CONSTRAINT fk_bookings_reviewed_by_users FOREIGN KEY (reviewed_by) REFERENCES users (id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS booking_status_history (
@@ -170,9 +170,9 @@ CREATE TABLE IF NOT EXISTS booking_status_history (
   changed_by INTEGER,
   changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT fk_booking_status_history_booking_id_bookings
-    FOREIGN KEY (booking_id) REFERENCES bookings (id),
+    FOREIGN KEY (booking_id) REFERENCES bookings (id) ON DELETE CASCADE,
   CONSTRAINT fk_booking_status_history_changed_by_users
-    FOREIGN KEY (changed_by) REFERENCES users (id)
+    FOREIGN KEY (changed_by) REFERENCES users (id) ON DELETE SET NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_booking_status_history_booking_id_changed_at
@@ -225,7 +225,7 @@ CREATE TABLE IF NOT EXISTS booking_items (
   daily_price_snapshot DECIMAL(10,2) NOT NULL,
   item_status VARCHAR(30) NOT NULL DEFAULT 'Pending' CHECK (item_status IN ('Pending', 'Approved', 'Rejected', 'Cancelled', 'Expired', 'Active', 'Completed')),
   item_total DECIMAL(10,2) CHECK (item_total >= 0),
-  CONSTRAINT fk_booking_items_booking_id_bookings FOREIGN KEY (booking_id) REFERENCES bookings (id),
+  CONSTRAINT fk_booking_items_booking_id_bookings FOREIGN KEY (booking_id) REFERENCES bookings (id) ON DELETE CASCADE,
   CONSTRAINT fk_booking_items_car_id_cars FOREIGN KEY (car_id) REFERENCES cars (id)
 );
 
@@ -261,8 +261,8 @@ CREATE TABLE IF NOT EXISTS booking_drivers (
   booking_item_id INTEGER NOT NULL,
   driver_user_id INTEGER NOT NULL,
   CONSTRAINT booking_drivers_unique_0 UNIQUE (booking_item_id, driver_user_id),
-  CONSTRAINT fk_booking_drivers_booking_item_id_booking_items FOREIGN KEY (booking_item_id) REFERENCES booking_items (id),
-  CONSTRAINT fk_booking_drivers_driver_user_id_users FOREIGN KEY (driver_user_id) REFERENCES users (id)
+  CONSTRAINT fk_booking_drivers_booking_item_id_booking_items FOREIGN KEY (booking_item_id) REFERENCES booking_items (id) ON DELETE CASCADE,
+  CONSTRAINT fk_booking_drivers_driver_user_id_users FOREIGN KEY (driver_user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS maintenance (
@@ -310,7 +310,7 @@ CREATE TABLE IF NOT EXISTS booking_locations (
   delivery_fee DECIMAL(10,2) NOT NULL DEFAULT 0 CHECK (delivery_fee >= 0),
   CONSTRAINT
   fk_booking_locations_booking_item_id_booking_items
-  FOREIGN KEY (booking_item_id) REFERENCES booking_items (id)
+  FOREIGN KEY (booking_item_id) REFERENCES booking_items (id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS payments (
@@ -321,7 +321,7 @@ CREATE TABLE IF NOT EXISTS payments (
   payment_status VARCHAR(30) NOT NULL CHECK (payment_status IN ('Pending', 'Paid', 'Failed', 'Refunded')),
   transaction_reference VARCHAR(255),
   created_at TIMESTAMPTZ DEFAULT NOW(),
-  CONSTRAINT fk_payments_booking_id_bookings FOREIGN KEY (booking_id) REFERENCES bookings (id)
+  CONSTRAINT fk_payments_booking_id_bookings FOREIGN KEY (booking_id) REFERENCES bookings (id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS invoices (
@@ -331,7 +331,7 @@ CREATE TABLE IF NOT EXISTS invoices (
   total_amount DECIMAL(10,2) NOT NULL,
   issue_date TIMESTAMPTZ DEFAULT NOW(),
   invoice_status VARCHAR(30) NOT NULL CHECK (invoice_status IN ('Unpaid', 'Paid', 'Cancelled')),
-  CONSTRAINT fk_invoices_booking_id_bookings FOREIGN KEY (booking_id) REFERENCES bookings (id)
+  CONSTRAINT fk_invoices_booking_id_bookings FOREIGN KEY (booking_id) REFERENCES bookings (id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS notifications (
@@ -341,7 +341,7 @@ CREATE TABLE IF NOT EXISTS notifications (
   message TEXT NOT NULL,
   is_read BOOLEAN NOT NULL DEFAULT false,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT fk_notifications_user_id_users FOREIGN KEY (user_id) REFERENCES users (id)
+  CONSTRAINT fk_notifications_user_id_users FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS verification_reviews (
@@ -353,8 +353,8 @@ CREATE TABLE IF NOT EXISTS verification_reviews (
   notes TEXT,
   reviewed_at TIMESTAMPTZ DEFAULT NOW(),
   CONSTRAINT verification_reviews_company_document_id_check CHECK ((document_id IS NULL) <> (company_document_id IS NULL)),
-  CONSTRAINT fk_verification_reviews_document_id_user_documents FOREIGN KEY (document_id) REFERENCES user_documents (id),
-  CONSTRAINT fk_verification_reviews_company_document_id_company_documents FOREIGN KEY (company_document_id) REFERENCES company_documents (id),
+  CONSTRAINT fk_verification_reviews_document_id_user_documents FOREIGN KEY (document_id) REFERENCES user_documents (id) ON DELETE CASCADE,
+  CONSTRAINT fk_verification_reviews_company_document_id_company_documents FOREIGN KEY (company_document_id) REFERENCES company_documents (id) ON DELETE CASCADE,
   CONSTRAINT fk_verification_reviews_admin_id_users FOREIGN KEY (admin_id) REFERENCES users (id)
 );
 
@@ -365,7 +365,7 @@ CREATE TABLE IF NOT EXISTS activity_logs (
   entity VARCHAR(50),
   entity_id INTEGER,
   created_at TIMESTAMPTZ DEFAULT NOW(),
-  CONSTRAINT fk_activity_logs_user_id_users FOREIGN KEY (user_id) REFERENCES users (id)
+  CONSTRAINT fk_activity_logs_user_id_users FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 
 -- Password reset links (SCRUM-45). Only a SHA-256 hash of each token is stored.

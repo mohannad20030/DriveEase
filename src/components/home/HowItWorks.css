@@ -1,0 +1,159 @@
+/* Without the animation, there is one photo and a simple list. */
+.car-story-screen {
+  padding: 100px 6% 80px;
+}
+
+.car-photo {
+  display: block;
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto 40px;
+  mix-blend-mode: lighten;
+}
+
+.car-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 24px;
+  list-style: none;
+}
+
+.car-step h3 {
+  margin: 4px 0 8px;
+  font-size: clamp(30px, 3.4vw, 46px);
+  font-style: italic;
+  line-height: 1;
+}
+
+.car-step p {
+  color: #b7bcc4;
+  font-size: 17px;
+}
+
+.car-progress {
+  display: none;
+}
+
+.car-credit {
+  margin-top: 10px;
+  color: #8f959e;
+  font-size: 12px;
+}
+
+.car-credit a {
+  color: inherit;
+}
+
+/* The section is very tall. While the user scrolls it, the screen inside stays in its place. */
+.car-story.animated {
+  position: relative;
+  height: 550vh;
+}
+
+.animated .car-story-screen {
+  position: sticky;
+  top: 0;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100svh;
+  overflow: clip;
+  padding: 120px 6% 24px;
+}
+
+.animated .section-heading {
+  margin-bottom: 0;
+  padding-bottom: 18px;
+  border-bottom-color: transparent;
+}
+
+.animated .section-heading h2 {
+  font-size: clamp(40px, 5vw, 76px);
+}
+
+/* The car fills the whole screen, behind the text. The edges fade into the page. */
+.animated .car-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  height: 100%;
+  max-width: none;
+  margin: 0;
+  object-fit: cover;
+  mix-blend-mode: normal;
+  mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+}
+
+/* All the texts are in the same place, one at a time. */
+.animated .car-steps {
+  grid-template-columns: 1fr;
+  margin-top: auto;
+}
+
+.animated .car-step {
+  grid-area: 1 / 1;
+  max-width: 520px;
+  opacity: 0;
+  text-shadow: 0 2px 12px #000;
+}
+
+.animated .car-progress {
+  display: block;
+  height: 3px;
+  margin-top: 20px;
+  background: var(--border);
+}
+
+.car-progress-line {
+  height: 100%;
+  background: linear-gradient(90deg, var(--red-dark), var(--red-light));
+  transform: scaleX(0);
+  transform-origin: 0;
+}
+
+/* Tall screens, like phones: the car is a little wider than the screen, in the middle. */
+@media (orientation: portrait) {
+  .animated .car-photo {
+    inset: auto;
+    top: 47%;
+    left: 50%;
+    width: 118%;
+    height: auto;
+    transform: translate(-50%, -50%);
+  }
+}
+
+@media (width <= 700px) {
+  .animated .car-story-screen {
+    padding: 110px 5% 20px;
+  }
+
+  .car-step p {
+    font-size: 16px;
+  }
+
+  .animated .car-credit {
+    max-width: 55%;
+  }
+}
+
+/* A wide but short screen, like a phone on its side. */
+@media (height <= 560px) {
+  .animated .car-story-screen {
+    padding: 90px 6% 10px;
+  }
+
+  .animated .section-heading,
+  .animated .car-progress {
+    display: none;
+  }
+
+  .animated .car-step {
+    max-width: 330px;
+  }
+
+  .animated .car-step p {
+    font-size: 14px;
+  }
+}

@@ -16,6 +16,19 @@ function optionalText(maxLength: number, tooLongMessage: string) {
 
 const LETTERS_AND_SPACES = /^[\p{L}\p{M} ]+$/u;
 
+const SPACES_AND_DASHES = /[\s-]/g;
+const PHONE_WITH_COUNTRY_CODE = /^\+[1-9]\d{6,14}$/;
+
+export const optionalPhone = z.preprocess(
+  emptyTextToNull,
+  z
+    .string()
+    .transform((phone) => phone.replace(SPACES_AND_DASHES, ""))
+    .pipe(z.string().regex(PHONE_WITH_COUNTRY_CODE, "Enter the phone with its country code, for example +96170123456."))
+    .nullable()
+    .optional()
+);
+
 export const fullName = z
   .string({ error: "Full name is required." })
   .trim()
@@ -47,7 +60,7 @@ export const registerSchema = z
     fullName: fullName,
     email: email,
     password: newPassword,
-    phone: optionalText(30, "Phone can be at most 30 characters."),
+    phone: optionalPhone,
     customerType: z.enum(["Individual", "Company"], { error: "Choose Individual or Company." }),
     companyName: optionalText(200, "Company name can be at most 200 characters."),
     registrationNumber: optionalText(100, "Registration number can be at most 100 characters."),

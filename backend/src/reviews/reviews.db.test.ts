@@ -138,10 +138,4 @@ describe.skipIf(!testDatabaseUrl)('car reviews with a real database', () => {
     const res = await request(app).get('/api/bookings/1').set('Authorization', `Bearer ${loginTokenFor(SARA)}`)
     expect(res.body.items[0].review).toMatchObject({ rating: 5, comment: 'Great' })
   })
-
-  it('keeps the name "Deleted user" as it is', async () => {
-    await addReview(SARA, { bookingItemId: SARA_RETURNED, rating: 5 })
-    await pool.query("UPDATE users SET full_name = 'Deleted user', account_status = 'Deactivated' WHERE id = 1")
-    expect((await getReviews()).body.data[0].customerName).toBe('Deleted user')
-  })
 })
