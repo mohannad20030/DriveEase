@@ -1,5 +1,4 @@
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-export const PHONE_PATTERN = /^[+\d][\d\s-]{6,}$/
 
 const TRANSFER_REFERENCE_PATTERN = /^[A-Za-z0-9-]{6,30}$/
 const LETTERS_AND_SPACES = /^[\p{L}\p{M} ]+$/u

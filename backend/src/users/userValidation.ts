@@ -1,20 +1,9 @@
 import { z } from "zod";
-import { email, fullName } from "../auth/authValidation.js";
-
-// Changes an empty text to null.
-function emptyTextToNull(value: unknown) {
-  if (typeof value === "string" && value.trim() === "") {
-    return null;
-  }
-  return value;
-}
+import { email, fullName, optionalPhone } from "../auth/authValidation.js";
 
 export const updateMeSchema = z.object({
   fullName: fullName.optional(),
-  phone: z.preprocess(
-    emptyTextToNull,
-    z.string().trim().max(30, "Phone can be at most 30 characters.").nullable().optional()
-  ),
+  phone: optionalPhone,
 });
 
 export type UpdateMeInput = z.output<typeof updateMeSchema>;

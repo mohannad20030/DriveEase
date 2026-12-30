@@ -183,7 +183,7 @@ describe("POST /api/auth/register", () => {
       ["password", { password: "x".repeat(129) }, "Password can be at most 128 characters."],
       ["customerType", { customerType: "INDIVIDUAL" }, "Choose Individual or Company."],
       ["customerType", { customerType: undefined }, "Choose Individual or Company."],
-      ["phone", { phone: "1".repeat(31) }, "Phone can be at most 30 characters."],
+      ["phone", { phone: "70123456" }, "Enter the phone with its country code, for example +96170123456."],
     ])("rejects a bad %s", async (field, change, message) => {
       const res = await request(app)
         .post("/api/auth/register")

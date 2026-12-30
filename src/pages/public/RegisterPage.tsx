@@ -3,11 +3,12 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, errorMessage } from '../../api/client'
 import Button from '../../components/common/Button'
 import Input from '../../components/common/Input'
+import PhoneInput from '../../components/common/PhoneInput'
 import { useAuth } from '../../hooks/useAuth'
 import type { CustomerType } from '../../types/user'
 import { CATEGORY_IMAGES } from '../../utils/constants'
-import { EMAIL_PATTERN, PHONE_PATTERN, fullNameProblem, passwordProblem } from '../../utils/validation'
-
+import { isPhoneCorrect } from '../../utils/phone'
+import { EMAIL_PATTERN, fullNameProblem, passwordProblem } from '../../utils/validation'
 
 // The page where a new customer creates an account.
 export default function RegisterPage() {
@@ -39,7 +40,7 @@ export default function RegisterPage() {
     const nameProblem = fullNameProblem(form.fullName)
     if (nameProblem) next.fullName = nameProblem
     if (!EMAIL_PATTERN.test(form.email)) next.email = 'Enter a valid email.'
-    if (form.phone && !PHONE_PATTERN.test(form.phone)) next.phone = 'Enter a valid phone number.'
+    if (form.phone && !isPhoneCorrect(form.phone)) next.phone = 'Enter a valid phone number.'
     const pw = passwordProblem(form.password)
     if (pw) next.password = pw
     if (form.confirm !== form.password) next.confirm = 'Passwords don’t match.'
@@ -111,7 +112,7 @@ export default function RegisterPage() {
             />
             <div className="form-grid">
               <Input label="Email" required type="email" autoComplete="email" value={form.email} onChange={set('email')} error={errors.email} />
-              <Input label="Phone" type="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} error={errors.phone} />
+              <PhoneInput label="Phone" value={form.phone} onChange={(phone) => set('phone')({ target: { value: phone } })} error={errors.phone} />
               <Input
                 label="Password"
                 required

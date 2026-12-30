@@ -3,15 +3,9 @@ import { Link } from 'react-router-dom'
 import { listCars } from '../../api/carApi'
 import { listCategories } from '../../api/categoryApi'
 import CarCard from '../../components/cars/CarCard'
+import HowItWorks from '../../components/home/HowItWorks'
 import { useFetch } from '../../hooks/useFetch'
 import { BRAND_IMAGE, CATEGORY_IMAGES, FALLBACK_CAR_IMAGE, HERO_IMAGE } from '../../utils/constants'
-
-const STEPS = [
-  ['Register', 'Create your account as an individual or as a company in under a minute.'],
-  ['Get verified', 'Upload your ID or passport and both sides of your driving license. We review them quickly.'],
-  ['Request your cars', 'Pick one or several cars, choose dates for each, and decide between office pickup or delivery.'],
-  ['Drive', 'Once we approve your request, pay online and the keys are yours.'],
-]
 
 // The first page of the website.
 export default function HomePage() {
@@ -77,23 +71,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="section" style={{ paddingTop: 0 }}>
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">How it works</p>
-            <h2>Four steps</h2>
-          </div>
-        </div>
-        <div className="steps-grid">
-          {STEPS.map(([title, text], index) => (
-            <article key={title} className="step-card">
-              <span className="step-number">0{index + 1}</span>
-              <h3>{title}</h3>
-              <p>{text}</p>
-            </article>
-          ))}
-        </div>
-      </section>
+      <HowItWorks />
 
       <section className="brand-section" style={{ '--brand-img': `url(${BRAND_IMAGE})` } as CSSProperties}>
         <div className="brand-content">
