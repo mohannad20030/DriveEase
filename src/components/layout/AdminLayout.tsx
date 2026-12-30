@@ -1,7 +1,9 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { errorMessage } from '../../api/client'
 import { getReportSummary } from '../../api/reportApi'
 import { useAuth } from '../../hooks/useAuth'
 import { useLiveFetch } from '../../hooks/useLiveFetch'
+import { useToast } from '../../hooks/useToast'
 import Button from '../common/Button'
 import AdminTasksLink from './AdminTasksLink'
 import { Logo } from './Logo'
@@ -13,7 +15,18 @@ export default function AdminLayout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const toast = useToast()
   const summary = useLiveFetch(getReportSummary, [location.pathname])
+
+  // Logs the admin out and opens the login page.
+  const onLogout = async () => {
+    try {
+      await logout()
+      navigate('/login')
+    } catch (error) {
+      toast.show(errorMessage(error), 'error')
+    }
+  }
 
   if (!user) return null
 
@@ -63,10 +76,7 @@ export default function AdminLayout() {
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => {
-              logout()
-              navigate('/login')
-            }}
+            onClick={onLogout}
           >
             Logout
           </Button>

@@ -28,6 +28,8 @@ export interface CarRow {
   mileage_policy: string | null
   car_status: string
   created_at: Date
+  average_rating: string | null
+  review_count: number
   images: { id: number; carId: number; imageUrl: string; imageType: string | null; isPrimary: boolean }[]
   features: { id: number; name: string; description: string | null }[]
 }
@@ -37,6 +39,7 @@ const ORDER_BY: Record<CarSort, string> = {
   'price-asc': 'cars.daily_price ASC, cars.id ASC',
   'price-desc': 'cars.daily_price DESC, cars.id DESC',
   name: 'cars.brand ASC, cars.model ASC, cars.id ASC',
+  rating: 'average_rating DESC NULLS LAST, review_count DESC, cars.id DESC',
 }
 
 const IMAGE_AS_JSON = `json_build_object(
@@ -62,6 +65,33 @@ const FEATURES_AS_JSON = `COALESCE((
   WHERE car_features.car_id = cars.id
 ), '[]')`
 
+const REVIEWS_OF_CAR = `
+  FROM reviews
+  JOIN booking_items ON booking_items.id = reviews.booking_item_id
+  WHERE booking_items.car_id = cars.id`
+
+const RATING = `
+  (SELECT ROUND(AVG(reviews.rating), 1) ${REVIEWS_OF_CAR}) AS average_rating,
+  (SELECT COUNT(*)::int ${REVIEWS_OF_CAR}) AS review_count`
+
+const SELECT_CARS_WITH_MAIN_PHOTO = `
+  SELECT
+    cars.*,
+    categories.name AS category_name,
+    COALESCE((
+      SELECT json_agg(${IMAGE_AS_JSON})
+      FROM (
+        SELECT * FROM car_images
+        WHERE car_images.car_id = cars.id
+        ORDER BY ${IMAGE_ORDER}
+        LIMIT 1
+      ) AS car_images
+    ), '[]') AS images,
+    ${FEATURES_AS_JSON} AS features,
+    ${RATING}
+  FROM cars
+  LEFT JOIN categories ON categories.id = cars.category_id`
+
 // Gets one page of cars that match the status and the filters, and counts how many match in total.
 export async function findCarsByStatus(options: {
   status: string | null
@@ -79,21 +109,7 @@ export async function findCarsByStatus(options: {
   const offsetPlaceholder = `$${params.length + 2}`
 
   const listQuery = pool.query<CarRow>(
-    `SELECT
-       cars.*,
-       categories.name AS category_name,
-       COALESCE((
-         SELECT json_agg(${IMAGE_AS_JSON})
-         FROM (
-           SELECT * FROM car_images
-           WHERE car_images.car_id = cars.id
-           ORDER BY ${IMAGE_ORDER}
-           LIMIT 1
-         ) AS car_images
-       ), '[]') AS images,
-       ${FEATURES_AS_JSON} AS features
-     FROM cars
-     LEFT JOIN categories ON categories.id = cars.category_id
+    `${SELECT_CARS_WITH_MAIN_PHOTO}
      WHERE ${where}
      ORDER BY ${ORDER_BY[options.sort]}
      LIMIT ${limitPlaceholder} OFFSET ${offsetPlaceholder}`,
@@ -120,7 +136,8 @@ export async function findCarById(id: number): Promise<CarRow | null> {
          FROM car_images
          WHERE car_images.car_id = cars.id
        ), '[]') AS images,
-       ${FEATURES_AS_JSON} AS features
+       ${FEATURES_AS_JSON} AS features,
+       ${RATING}
      FROM cars
      LEFT JOIN categories ON categories.id = cars.category_id
      WHERE cars.id = $1`,
@@ -129,6 +146,17 @@ export async function findCarById(id: number): Promise<CarRow | null> {
 
   if (result.rows.length === 0) return null
   return result.rows[0]
+}
+
+// Gets the cars with these ids and one of these statuses, in the same order as the ids.
+export async function findCarsByIds(ids: number[], statuses: string[]): Promise<CarRow[]> {
+  const result = await pool.query<CarRow>(
+    `${SELECT_CARS_WITH_MAIN_PHOTO}
+     WHERE cars.id = ANY($1::int[]) AND cars.car_status = ANY($2::text[])
+     ORDER BY array_position($1::int[], cars.id)`,
+    [ids, statuses],
+  )
+  return result.rows
 }
 
 // Counts how many of these ids really exist in the table.

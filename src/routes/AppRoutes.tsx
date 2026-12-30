@@ -29,6 +29,7 @@ const CustomerDashboardPage = lazy(() => import('../pages/customer/CustomerDashb
 const ProfilePage = lazy(() => import('../pages/customer/ProfilePage'))
 const DocumentsPage = lazy(() => import('../pages/customer/DocumentsPage'))
 const NewBookingPage = lazy(() => import('../pages/customer/NewBookingPage'))
+const FavoritesPage = lazy(() => import('../pages/customer/FavoritesPage'))
 const BookingsPage = lazy(() => import('../pages/customer/BookingsPage'))
 const BookingDetailsPage = lazy(() => import('../pages/customer/BookingDetailsPage'))
 const PaymentsPage = lazy(() => import('../pages/customer/PaymentsPage'))
@@ -90,6 +91,7 @@ export default function AppRoutes() {
         <Route path="bookings/:id" element={<Page><BookingDetailsPage /></Page>} />
         <Route path="payments" element={<Page><PaymentsPage /></Page>} />
         <Route path="invoices" element={<Page><InvoicesPage /></Page>} />
+        <Route path="favorites" element={<Page><FavoritesPage /></Page>} />
         <Route path="notifications" element={<Page><NotificationsPage /></Page>} />
         <Route path="company" element={<Page><CompanyPage /></Page>} />
         <Route path="company/members" element={<Page><CompanyMembersPage /></Page>} />

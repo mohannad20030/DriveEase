@@ -11,16 +11,19 @@ import { assistantRoutes } from './assistant/assistantRoutes.js'
 import { activityLogRoutes } from './activityLogs/activityLogRoutes.js'
 import { testDatabaseConnection } from './db/database.js'
 import { deliveryRoutes } from './deliveries/deliveryRoutes.js'
+import { favoriteRoutes } from './favorites/favoriteRoutes.js'
 import { featureRoutes } from './features/featureRoutes.js'
 import { invoiceRoutes } from './invoices/invoiceRoutes.js'
 import { paymentRoutes } from './payments/paymentRoutes.js'
 import { reportRoutes } from './reports/reportRoutes.js'
+import { reviewRoutes } from './reviews/reviewRoutes.js'
 import { maintenanceRoutes } from './maintenance/maintenanceRoutes.js'
 import userRoutes from './users/userRoutes.js'
 import { errorHandler } from './middleware/errorHandler.js'
 import { bookingRoutes } from './bookings/bookingRoutes.js'
 import verificationRoutes, { companyDocumentRoutes } from './verification/verificationRoutes.js'
 import memberRoutes from './companies/memberRoutes.js'
+import { checkOrigin } from './middleware/checkOrigin.js'
 import { notificationRoutes } from './notifications/notificationRoutes.js'
 
 const corsOrigin = process.env.CORS_ORIGIN ?? 'http://localhost:5173'
@@ -41,6 +44,7 @@ app.use(
     allowedHeaders: ['Authorization', 'Content-Type'],
   }),
 )
+app.use(checkOrigin(corsOrigin))
 app.use(express.json({ limit: '100kb' }))
 
 app.get('/health', async (_req, res) => {
@@ -59,6 +63,8 @@ app.use('/api/users', customerRoutes)
 app.use('/api/cars', carRoutes)
 app.use('/api/categories', categoryRoutes)
 app.use('/api/features', featureRoutes)
+app.use('/api/favorites', favoriteRoutes)
+app.use('/api/reviews', reviewRoutes)
 app.use('/api/bookings/locations', deliveryRoutes)
 app.use('/api/bookings', bookingRoutes)
 app.use('/api/documents', verificationRoutes)

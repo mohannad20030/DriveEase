@@ -1,7 +1,9 @@
 import type { ApiErrorBody } from '../types/api'
 
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3000/api'
-const TOKEN_KEY = 'driveease-token'
+
+// The website used to save the login token here. It is in a cookie now, so the old one is deleted.
+localStorage.removeItem('driveease-token')
 
 // Makes the full address of a photo. A photo from our database gets the address of the backend.
 export function fileUrl(path: string | null): string | null {
@@ -21,17 +23,6 @@ export class ApiError extends Error {
     this.status = status
     this.details = details
   }
-}
-
-// Gets the login token from the browser.
-export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY)
-}
-
-// Saves the login token in the browser, or deletes it.
-export function setToken(token: string | null): void {
-  if (token) localStorage.setItem(TOKEN_KEY, token)
-  else localStorage.removeItem(TOKEN_KEY)
 }
 
 type Query = Record<string, string | number | boolean | undefined | null | number[]>
@@ -56,13 +47,11 @@ function buildUrl(path: string, query?: Query): string {
 
 export const DATA_CHANGED = 'driveease-data-changed'
 
-// Sends every request to the backend, with the login token. If the answer is an error, it throws an
+// Sends every request to the backend, with the login cookie. If the answer is an error, it throws an
 // ApiError.
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, query } = options
   const headers: Record<string, string> = {}
-  const token = getToken()
-  if (token) headers.Authorization = `Bearer ${token}`
 
   let payload: BodyInit | undefined
   if (body instanceof FormData) {
@@ -74,7 +63,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   let response: Response
   try {
-    response = await fetch(buildUrl(path, query), { method, headers, body: payload })
+    response = await fetch(buildUrl(path, query), { method, headers, body: payload, credentials: 'include' })
   } catch {
     throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.')
   }
@@ -84,17 +73,14 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   const data = (await response.json().catch(() => null)) as (T & ApiErrorBody) | null
   if (!response.ok) {
-    if (response.status === 401) setToken(null)
     throw new ApiError(response.status, data?.error ?? `Request failed (${response.status})`, data?.details)
   }
   return data as T
 }
 
-// Downloads a private file, like a document, with the login token.
+// Downloads a private file, like a document, with the login cookie.
 export async function downloadFile(path: string): Promise<Blob> {
-  const response = await fetch(buildUrl(path), {
-    headers: { Authorization: `Bearer ${getToken()}` },
-  }).catch(() => {
+  const response = await fetch(buildUrl(path), { credentials: 'include' }).catch(() => {
     throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.')
   })
 

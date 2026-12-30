@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { errorMessage } from '../../api/client'
 import { useAuth } from '../../hooks/useAuth'
 import { useBookingDraft } from '../../hooks/useBookingDraft'
+import { useToast } from '../../hooks/useToast'
 import { Logo } from './Logo'
 
 interface NavbarProps {
@@ -15,15 +17,20 @@ export default function Navbar({ unreadNotificationCount }: NavbarProps) {
   const [open, setOpen] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
+  const toast = useToast()
 
   useEffect(() => {
     setOpen(false)
   }, [location.pathname])
 
   // Logs the user out and opens the homepage.
-  const onLogout = () => {
-    logout()
-    navigate('/')
+  const onLogout = async () => {
+    try {
+      await logout()
+      navigate('/')
+    } catch (error) {
+      toast.show(errorMessage(error), 'error')
+    }
   }
 
   return (

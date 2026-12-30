@@ -20,6 +20,7 @@ const SORTS = [
   { value: 'newest', label: 'Newest first' },
   { value: 'price-asc', label: 'Price: low to high' },
   { value: 'price-desc', label: 'Price: high to low' },
+  { value: 'rating', label: 'Best rated' },
   { value: 'name', label: 'Name (A–Z)' },
 ]
 

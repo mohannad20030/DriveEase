@@ -41,6 +41,7 @@ export interface BookingItem {
   itemTotal: number
   location: BookingLocation | null
   drivers: BookingDriver[]
+  review: { id: number; rating: number; comment: string | null } | null
 }
 
 export interface Booking {

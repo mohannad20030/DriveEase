@@ -4,7 +4,7 @@ import type { Express } from 'express'
 import type { Pool } from 'pg'
 import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { TEST_JWT_SECRET } from '../auth/testUtils.js'
+import { loginTokenFrom, TEST_JWT_SECRET } from '../auth/testUtils.js'
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL
 const PASSWORD = 'Passw0rd1'
@@ -23,7 +23,7 @@ describe.skipIf(!testDatabaseUrl)('reviewing a document, from the admin to the c
       .post('/api/auth/register')
       .send({ fullName, email, phone: '+96170123456', password: PASSWORD, customerType: 'Individual' })
     expect(res.status).toBe(201)
-    return { id: res.body.user.id as number, token: res.body.token as string }
+    return { id: res.body.user.id as number, token: loginTokenFrom(res) }
   }
 
   async function review(kind: 'user' | 'company', id: number, action: string, notes: string | null) {

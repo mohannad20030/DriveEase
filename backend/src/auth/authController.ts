@@ -8,10 +8,13 @@ import { forgotPasswordSchema, loginSchema, registerSchema, resetPasswordSchema,
 
 export const ACCESS_TOKEN_COOKIE = "access_token";
 
+const isOnline = process.env.NODE_ENV === "production";
+
+// Online, the website and the API have different addresses, so the cookie needs "none" and HTTPS.
 const cookieOptions: CookieOptions = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "lax",
+  secure: isOnline,
+  sameSite: isOnline ? "none" : "lax",
   path: "/",
 };
 
@@ -29,7 +32,7 @@ export async function register(req: Request, res: Response) {
   const result = await registerUser(input);
 
   setLoginCookie(res, result.token);
-  return res.status(201).json(result);
+  return res.status(201).json({ user: result.user });
 }
 
 // Checks the email and password, logs the user in and saves it in the activity logs.
@@ -39,7 +42,7 @@ export async function login(req: Request, res: Response) {
   await logActivity(result.user.id, "LOGGED_IN", "users", result.user.id);
 
   setLoginCookie(res, result.token);
-  return res.status(200).json(result);
+  return res.status(200).json({ user: result.user });
 }
 
 // Deletes the login cookie.

@@ -1862,7 +1862,7 @@ textarea {
 
 .specifications-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -2120,6 +2120,24 @@ textarea {
   .details-container > * {
     min-width: 0;
   }
+
+  /* On small screens, the name, the price and the booking come right after the photo. */
+  .details-left {
+    display: contents;
+  }
+
+  .details-left > *,
+  .details-about {
+    min-width: 0;
+  }
+
+  .details-about {
+    order: 1;
+  }
+
+  .details-container {
+    gap: 32px;
+  }
 }
 
 @media (width <= 900px) {
@@ -2241,4 +2259,166 @@ textarea {
 
 .footer .logo {
   margin-bottom: 14px;
+}
+
+/* ===== Favorites ===== */
+.favorite-btn {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #ffffff40;
+  border-radius: 50%;
+  background: #08080acc;
+  cursor: pointer;
+  transition: border-color 0.3s, transform 0.3s var(--ease);
+}
+
+.favorite-btn svg {
+  width: 21px;
+  height: 21px;
+  fill: transparent;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.favorite-btn:hover {
+  border-color: var(--red-light);
+  transform: scale(1.08);
+}
+
+.favorite-btn.saved svg {
+  fill: var(--red-light);
+  stroke: var(--red-light);
+}
+
+.favorite-btn:disabled {
+  opacity: 0.6;
+}
+
+.car-image-wrap .favorite-btn {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 4;
+}
+
+.details-top .details-brand {
+  margin-bottom: 0;
+}
+
+.details-top {
+  margin-bottom: 14px;
+}
+
+.favorites-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+}
+
+/* ===== Reviews ===== */
+.stars {
+  display: inline-flex;
+  gap: 2px;
+  color: #ffffff30;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.stars .full {
+  color: var(--amber);
+}
+
+.car-rating {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 24px;
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+
+.details-container .car-rating {
+  margin-bottom: 18px;
+  font-size: 16px;
+}
+
+.car-reviews {
+  max-width: 1320px;
+  margin: 56px auto 0;
+}
+
+.car-reviews .car-rating {
+  margin: 0;
+}
+
+.review-list {
+  display: grid;
+  margin-top: 20px;
+  list-style: none;
+}
+
+.review-list li {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 18px 0;
+  border-top: 1px solid var(--border);
+}
+
+.review-list li > .row-between {
+  width: 100%;
+}
+
+.review-list p,
+.rental-review p {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.rental-review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.rental-review p {
+  flex-basis: 100%;
+}
+
+.star-input {
+  border: 0;
+}
+
+.star-input-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.star-input label {
+  position: relative;
+  padding: 4px;
+  color: #ffffff30;
+  font-size: 34px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.star-input label.full {
+  color: var(--amber);
+}
+
+.star-input label:focus-within {
+  outline: 2px solid var(--red-light);
+}
+
+.star-input-row > .muted {
+  margin-left: 8px;
 }

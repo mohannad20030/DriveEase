@@ -4,7 +4,7 @@ import type { Express } from 'express'
 import type { Pool } from 'pg'
 import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { TEST_JWT_SECRET } from '../auth/testUtils.js'
+import { loginTokenFrom, TEST_JWT_SECRET } from '../auth/testUtils.js'
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL
 const PASSWORD = 'Passw0rd1'
@@ -21,7 +21,7 @@ describe.skipIf(!testDatabaseUrl)('suspending a customer, from start to finish',
       .post('/api/auth/register')
       .send({ fullName, email, phone: '+96170123456', password: PASSWORD, customerType: 'Individual' })
     expect(res.status).toBe(201)
-    return { id: res.body.user.id as number, token: res.body.token as string }
+    return { id: res.body.user.id as number, token: loginTokenFrom(res) }
   }
 
   function changeStatusOfSara(accountStatus: string) {
