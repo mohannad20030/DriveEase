@@ -2,7 +2,7 @@ import { HttpError } from '../errors/httpError.js'
 import { isCarAvailable, getCarSchedule, type BusyRange, } from '../maintenance/maintenanceRepository.js'
 import { isForeignKeyViolation, isUniqueViolation } from '../utils/databaseErrors.js'
 import { toOffset, toPaginated, type Paginated } from '../utils/pagination.js'
-import { carHasBookings, countExisting, deleteCarById, findCarById, findCarsByStatus, insertCar, updateCarById, type CarRow, } from './carRepository.js'
+import { carHasBookings, countExisting, deleteCarById, findCarById, findCarsByIds, findCarsByStatus, insertCar, updateCarById, type CarRow, } from './carRepository.js'
 import { findCarPhotoById, insertCarPhoto, type CarPhoto } from './carPhotoRepository.js'
 import type { AdminListCarsQuery, CAR_SORTS, CarAvailabilityQuery, CarInput, ListCarsQuery } from './carValidation.js'
 
@@ -31,6 +31,8 @@ export interface Car {
   mileagePolicy: string | null
   carStatus: string
   createdAt: string
+  averageRating: number | null
+  reviewCount: number
   images: CarRow['images']
   features: CarRow['features']
 }
@@ -66,6 +68,8 @@ export function toCar(row: CarRow): Car {
     mileagePolicy: row.mileage_policy,
     carStatus: row.car_status,
     createdAt: row.created_at.toISOString(),
+    averageRating: decimalToNumber(row.average_rating),
+    reviewCount: row.review_count,
     images: row.images,
     features: row.features,
   }
@@ -97,6 +101,12 @@ export async function getVisibleCar(id: number): Promise<Car> {
     throw new HttpError(404, 'This car does not exist or was removed.')
   }
   return toCar(row)
+}
+
+// Gets these cars, without the ones that customers cannot see.
+export async function getVisibleCars(ids: number[]): Promise<Car[]> {
+  const rows = await findCarsByIds(ids, STATUSES_CUSTOMERS_CAN_SEE)
+  return rows.map(toCar)
 }
 
 const CAR_NOT_FOUND_MESSAGE = 'Car not found.'

@@ -6,7 +6,7 @@ import express from "express";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { makeUser, TEST_JWT_SECRET } from "./testUtils.js";
+import { loginTokenFrom, makeUser, TEST_JWT_SECRET } from "./testUtils.js";
 
 vi.mock("../activityLogs/activityLogRepository.js", () => ({ insertActivityLog: vi.fn() }));
 vi.mock("./authRepository.js", () => ({
@@ -76,12 +76,12 @@ beforeEach(() => {
 });
 
 describe("POST /api/auth/login", () => {
-  it("logs in with the right email and password: 200, a token and the user", async () => {
+  it("logs in with the right email and password: 200, a login cookie and the user", async () => {
     const res = await login({ email: "sara@example.com", password: PASSWORD });
 
     expect(res.status).toBe(200);
     expect(res.body.user).toEqual(makeUser());
-    expect(verifyAccessToken(res.body.token)).toMatchObject({ sub: "7", role: "Customer" });
+    expect(verifyAccessToken(loginTokenFrom(res))).toMatchObject({ sub: "7", role: "Customer" });
   });
 
   it("puts the user's role in the token, so an admin goes to the admin dashboard", async () => {
@@ -90,7 +90,7 @@ describe("POST /api/auth/login", () => {
     const res = await login({ email: "admin@driveease.com", password: PASSWORD });
 
     expect(res.body.user.role).toBe("Admin");
-    expect(verifyAccessToken(res.body.token)).toMatchObject({ sub: "1", role: "Admin" });
+    expect(verifyAccessToken(loginTokenFrom(res))).toMatchObject({ sub: "1", role: "Admin" });
   });
 
   it("finds the account whatever capitals or spaces the email has", async () => {
@@ -110,7 +110,8 @@ describe("POST /api/auth/login", () => {
     const res = await login({ email: "sara@example.com", password: PASSWORD });
 
     const cookie = String(res.headers["set-cookie"]);
-    expect(cookie).toContain(`access_token=${res.body.token}`);
+    expect(cookie).toContain("access_token=");
+    expect(res.body).not.toHaveProperty("token");
     expect(cookie).toMatch(/HttpOnly/i);
     const maxAge = Number(/Max-Age=(\d+)/i.exec(cookie)?.[1]);
     expect(maxAge).toBeGreaterThan(24 * 60 * 60 - 60);
@@ -212,10 +213,10 @@ describe("GET /api/auth/me", () => {
     expect(res.body.id).toBe(7);
   });
 
-  it("logs in, then uses the returned token (the whole flow)", async () => {
-    const { body } = await login({ email: "sara@example.com", password: PASSWORD });
+  it("logs in, then uses the cookie (the whole flow)", async () => {
+    const loggedIn = await login({ email: "sara@example.com", password: PASSWORD });
 
-    const res = await request(app).get("/api/auth/me").set("Authorization", `Bearer ${body.token}`);
+    const res = await request(app).get("/api/auth/me").set("Cookie", `access_token=${loginTokenFrom(loggedIn)}`);
 
     expect(res.body.email).toBe("sara@example.com");
   });

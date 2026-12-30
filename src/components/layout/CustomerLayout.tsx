@@ -4,6 +4,7 @@ import { getMe } from '../../api/authApi'
 import { getUnreadCount } from '../../api/notificationApi'
 import { useAuth } from '../../hooks/useAuth'
 import { useBookingDraft } from '../../hooks/useBookingDraft'
+import { useFavorites } from '../../hooks/useFavorites'
 import { useLiveFetch } from '../../hooks/useLiveFetch'
 import Footer from './Footer'
 import Navbar from './Navbar'
@@ -14,6 +15,7 @@ import Sidebar, { type SidebarGroup } from './Sidebar'
 export default function CustomerLayout() {
   const { user, isCompanyManager, setUser } = useAuth()
   const { items } = useBookingDraft()
+  const favorites = useFavorites()
   const location = useLocation()
   const unread = useLiveFetch(getUnreadCount, [location.pathname])
 
@@ -31,6 +33,7 @@ export default function CustomerLayout() {
         { to: '/dashboard', label: 'Overview', end: true },
         { to: '/dashboard/profile', label: 'Profile' },
         { to: '/dashboard/documents', label: isCompanyManager ? 'Driver documents' : 'Documents' },
+        { to: '/dashboard/favorites', label: `Favorites (${favorites.cars.length})` },
         { to: '/dashboard/notifications', label: 'Notifications', count: unread.data ?? 0 },
       ],
     },

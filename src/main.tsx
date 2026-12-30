@@ -5,6 +5,7 @@ import './index.css'
 import App from './App.tsx'
 import { AuthProvider } from './context/AuthContext'
 import { BookingDraftProvider } from './context/BookingDraftContext'
+import { FavoritesProvider } from './context/FavoritesContext'
 import { ToastProvider } from './context/ToastContext'
 
 createRoot(document.getElementById('root')!).render(
@@ -12,9 +13,11 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
-          <BookingDraftProvider>
-            <App />
-          </BookingDraftProvider>
+          <FavoritesProvider>
+            <BookingDraftProvider>
+              <App />
+            </BookingDraftProvider>
+          </FavoritesProvider>
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>

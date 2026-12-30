@@ -40,6 +40,8 @@ function carRow(overrides: Partial<CarRow> = {}): CarRow {
     mileage_policy: 'Unlimited mileage',
     car_status: 'Active',
     created_at: new Date('2026-12-19T18:00:00.000Z'),
+    average_rating: null,
+    review_count: 0,
     images: [{ id: 10, carId: 1, imageUrl: 'https://example.com/rav4.jpg', imageType: 'Exterior', isPrimary: true }],
     features: [{ id: 3, name: 'GPS', description: null }],
     ...overrides,
@@ -133,6 +135,8 @@ describe('GET /api/cars', () => {
       mileagePolicy: 'Unlimited mileage',
       carStatus: 'Active',
       createdAt: '2026-12-19T18:00:00.000Z',
+      averageRating: null,
+      reviewCount: 0,
       images: [{ id: 10, carId: 1, imageUrl: 'https://example.com/rav4.jpg', imageType: 'Exterior', isPrimary: true }],
       features: [{ id: 3, name: 'GPS', description: null }],
     })

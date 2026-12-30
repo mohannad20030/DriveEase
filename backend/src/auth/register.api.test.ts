@@ -4,7 +4,7 @@
  */
 import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { makeUser, TEST_JWT_SECRET } from "./testUtils.js";
+import { loginTokenFrom, makeUser, TEST_JWT_SECRET } from "./testUtils.js";
 
 vi.mock("./authRepository.js", () => ({
   findPublicUserById: vi.fn(),
@@ -58,12 +58,12 @@ beforeEach(() => {
 });
 
 describe("POST /api/auth/register", () => {
-  it("creates an individual account and answers 201 with a token and the user", async () => {
+  it("creates an individual account and answers 201 with a login cookie and the user", async () => {
     const res = await request(app).post("/api/auth/register").send(individual());
 
     expect(res.status).toBe(201);
     expect(res.body.user).toEqual(makeUser());
-    expect(verifyAccessToken(res.body.token)).toMatchObject({ sub: "7", role: "Customer" });
+    expect(verifyAccessToken(loginTokenFrom(res))).toMatchObject({ sub: "7", role: "Customer" });
   });
 
   it("never sends the password or its hash back", async () => {
@@ -106,11 +106,12 @@ describe("POST /api/auth/register", () => {
     });
   });
 
-  it("sends the token in an httpOnly cookie as well", async () => {
+  it("sends the token only in an httpOnly cookie", async () => {
     const res = await request(app).post("/api/auth/register").send(individual());
 
     const cookie = String(res.headers["set-cookie"]);
-    expect(cookie).toContain(`access_token=${res.body.token}`);
+    expect(cookie).toContain("access_token=");
+    expect(res.body).not.toHaveProperty("token");
     expect(cookie).toMatch(/HttpOnly/i);
     expect(cookie).toMatch(/SameSite=Lax/i);
   });

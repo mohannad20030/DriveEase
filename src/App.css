@@ -7,7 +7,8 @@
   background: var(--stripes), var(--bg-card);
 }
 
-.panel + .panel {
+.panel + .panel,
+.grid-2 + .panel {
   margin-top: 24px;
 }
 

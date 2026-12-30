@@ -4,6 +4,7 @@ import { checkAvailability, getCar, getCarSchedule } from '../../api/carApi'
 import { errorMessage } from '../../api/client'
 import CarGallery from '../../components/cars/CarGallery'
 import CarSpecs from '../../components/cars/CarSpecs'
+import FavoriteButton from '../../components/cars/FavoriteButton'
 import Button from '../../components/common/Button'
 import ErrorMessage from '../../components/common/ErrorMessage'
 import Input from '../../components/common/Input'
@@ -17,6 +18,8 @@ import { calculateRentalPrice } from '../../utils/calculateRentalPrice'
 import { addDays, fromDateTimeInput, toDateTimeInput } from '../../utils/formatDate'
 import { formatPrice } from '../../utils/formatPrice'
 import AvailabilityCalendar from '../../components/cars/AvailabilityCalendar'
+import CarRating from '../../components/reviews/CarRating'
+import CarReviews from '../../components/reviews/CarReviews'
 
 // The first dates that we show: 3 days, starting tomorrow at 10:00.
 function defaultDates() {
@@ -72,19 +75,25 @@ export default function CarDetailsPage() {
   return (
     <div className="details-page">
       <div className="details-container">
-        <div>
+        <div className="details-left">
           <CarGallery car={c} />
-          <p className="details-description" style={{ marginTop: 26 }}>
-            {c.description}
-          </p>
-          <CarSpecs car={c} />
+          <div className="details-about">
+            <p className="details-description" style={{ marginTop: 26 }}>
+              {c.description}
+            </p>
+            <CarSpecs car={c} />
+          </div>
         </div>
 
         <div>
-          <p className="details-brand">{c.brand}</p>
+          <div className="row-between details-top">
+            <p className="details-brand">{c.brand}</p>
+            <FavoriteButton car={c} />
+          </div>
           <h1 className="details-title">
             {c.brand} {c.model}
           </h1>
+          <CarRating car={c} />
           <div className="details-price">
             <span>
               {formatPrice(c.dailyPrice)} <small>/ day</small>
@@ -176,6 +185,7 @@ export default function CarDetailsPage() {
           </div>
         </div>
       </div>
+      <CarReviews key={c.id} car={c} onDeleted={car.refresh} />
     </div>
   )
 }

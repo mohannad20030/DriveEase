@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { paginationQuery } from '../utils/pagination.js'
 
-export const CAR_SORTS = ['newest', 'price-asc', 'price-desc', 'name'] as const
+export const CAR_SORTS = ['newest', 'price-asc', 'price-desc', 'name', 'rating'] as const
 export const TRANSMISSIONS = ['Automatic', 'Manual'] as const
 export const FUEL_TYPES = ['Petrol', 'Diesel', 'Hybrid', 'Electric'] as const
 

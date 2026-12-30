@@ -1,5 +1,7 @@
 
-import { pool } from '../db/database.js'
+import type { PoolClient } from 'pg'
+import { pool, withTransaction } from '../db/database.js'
+import { HttpError } from '../errors/httpError.js'
 import { toSearchPattern } from '../utils/search.js'
 import type { MaintenanceInput, MaintenanceStatus } from './maintenanceValidation.js'
 
@@ -153,26 +155,60 @@ export async function findMaintenanceById(id: number): Promise<Maintenance | nul
   return result.rows[0]
 }
 
+// Stops with 409 if the car is booked on the maintenance dates.
+// It locks the car first, so nobody can book it at the same moment.
+async function checkCarIsNotBooked(client: PoolClient, input: MaintenanceInput): Promise<void> {
+  const isOpen = input.maintenanceStatus === 'Scheduled' || input.maintenanceStatus === 'In Progress'
+  if (!isOpen) return
+
+  await client.query('SELECT id FROM cars WHERE id = $1 FOR UPDATE', [input.carId])
+
+  const result = await client.query<{ bookingId: number }>(
+    `SELECT booking_id AS "bookingId"
+     FROM booking_items
+     WHERE car_id = $1
+       AND item_status IN ('Pending', 'Approved', 'Active')
+       AND start_date < $3
+       AND end_date > $2
+     ORDER BY start_date
+     LIMIT 1`,
+    [input.carId, input.startDate, input.endDate]
+  )
+
+  if (result.rows.length > 0) {
+    const { bookingId } = result.rows[0]
+    throw new HttpError(409, `This car is already booked on these dates (booking #${bookingId}). Choose other dates.`)
+  }
+}
+
 // Saves a new maintenance and returns its id.
 export async function insertMaintenance(input: MaintenanceInput): Promise<number> {
-  const result = await pool.query<{ id: number }>(
-    `INSERT INTO maintenance (car_id, start_date, end_date, description, maintenance_status)
-     VALUES ($1, $2, $3, $4, $5)
-     RETURNING id`,
-    [input.carId, input.startDate, input.endDate, input.description, input.maintenanceStatus]
-  )
-  return result.rows[0].id
+  return withTransaction(async (client) => {
+    await checkCarIsNotBooked(client, input)
+
+    const result = await client.query<{ id: number }>(
+      `INSERT INTO maintenance (car_id, start_date, end_date, description, maintenance_status)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id`,
+      [input.carId, input.startDate, input.endDate, input.description, input.maintenanceStatus]
+    )
+    return result.rows[0].id
+  })
 }
 
 // Updates a maintenance. Returns false if it does not exist.
 export async function updateMaintenanceById(id: number, input: MaintenanceInput): Promise<boolean> {
-  const result = await pool.query(
-    `UPDATE maintenance
-     SET car_id = $2, start_date = $3, end_date = $4, description = $5, maintenance_status = $6
-     WHERE id = $1`,
-    [id, input.carId, input.startDate, input.endDate, input.description, input.maintenanceStatus]
-  )
-  return result.rowCount === 1
+  return withTransaction(async (client) => {
+    await checkCarIsNotBooked(client, input)
+
+    const result = await client.query(
+      `UPDATE maintenance
+       SET car_id = $2, start_date = $3, end_date = $4, description = $5, maintenance_status = $6
+       WHERE id = $1`,
+      [id, input.carId, input.startDate, input.endDate, input.description, input.maintenanceStatus]
+    )
+    return result.rowCount === 1
+  })
 }
 
 // Deletes a maintenance. Returns false if it does not exist.

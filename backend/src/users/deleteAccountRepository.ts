@@ -47,7 +47,7 @@ async function hasOpenBooking(client: PoolClient, userId: number): Promise<boole
   return result.rows.length > 0;
 }
 
-// Deletes the documents, photo, notifications, email and password of the user.
+// Deletes the documents, photo, notifications, favorites, email and password of the user.
 async function deletePrivateData(client: PoolClient, userId: number): Promise<void> {
   await client.query(
     `DELETE FROM verification_reviews
@@ -57,6 +57,7 @@ async function deletePrivateData(client: PoolClient, userId: number): Promise<vo
   await client.query(`DELETE FROM company_documents WHERE company_id IN (${MY_COMPANIES})`, [userId]);
   await client.query("DELETE FROM user_documents WHERE user_id = $1", [userId]);
   await client.query("DELETE FROM notifications WHERE user_id = $1", [userId]);
+  await client.query("DELETE FROM favorites WHERE user_id = $1", [userId]);
   await client.query("DELETE FROM user_avatars WHERE user_id = $1", [userId]);
   await client.query("DELETE FROM password_reset_tokens WHERE user_id = $1", [userId]);
   await client.query("DELETE FROM user_credentials WHERE user_id = $1", [userId]);

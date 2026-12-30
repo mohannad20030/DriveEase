@@ -43,6 +43,8 @@ export interface Car {
   mileagePolicy: string | null
   carStatus: CarStatus
   createdAt: string
+  averageRating: number | null
+  reviewCount: number
   images: CarImage[]
   features: Feature[]
 }
@@ -56,7 +58,7 @@ export interface CarFilters {
   minPrice?: number
   maxPrice?: number
   featureIds?: number[]
-  sort?: 'newest' | 'price-asc' | 'price-desc' | 'name'
+  sort?: 'newest' | 'price-asc' | 'price-desc' | 'name' | 'rating'
   status?: CarStatus | 'All'
   page?: number
   limit?: number

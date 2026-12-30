@@ -25,6 +25,7 @@ export interface BookingItemDetails {
     deliveryFee: number
   } | null
   drivers: { id: number; driverUserId: number; fullName: string }[]
+  review: { id: number; rating: number; comment: string | null } | null
 }
 
 export interface BookingDetails {
@@ -88,6 +89,12 @@ const DRIVERS = `(
   WHERE booking_drivers.booking_item_id = booking_items.id
 )`
 
+const REVIEW = `(
+  SELECT json_build_object('id', reviews.id, 'rating', reviews.rating, 'comment', reviews.comment)
+  FROM reviews
+  WHERE reviews.booking_item_id = booking_items.id
+)`
+
 const ITEMS = `(
   SELECT COALESCE(json_agg(
     json_build_object(
@@ -102,7 +109,8 @@ const ITEMS = `(
       'itemStatus', booking_items.item_status,
       'itemTotal', booking_items.item_total::float,
       'location', ${LOCATION},
-      'drivers', ${DRIVERS}
+      'drivers', ${DRIVERS},
+      'review', ${REVIEW}
     ) ORDER BY booking_items.id
   ), '[]'::json)
   FROM booking_items

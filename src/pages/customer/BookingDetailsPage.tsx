@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { cancelBooking, getBooking } from '../../api/bookingApi'
 import { errorMessage } from '../../api/client'
+import { deleteReview } from '../../api/reviewApi'
 import BookingItemsList from '../../components/bookings/BookingItemsList'
 import BookingStatusTimeline from '../../components/bookings/BookingStatusTimeline'
 import PayBookingModal from '../../components/bookings/PayBookingModal'
@@ -11,9 +12,12 @@ import ErrorMessage from '../../components/common/ErrorMessage'
 import Loader from '../../components/common/Loader'
 import PageTitle from '../../components/common/PageTitle'
 import StatusBadge from '../../components/common/StatusBadge'
+import RentalReview from '../../components/reviews/RentalReview'
+import ReviewModal from '../../components/reviews/ReviewModal'
 import { useAuth } from '../../hooks/useAuth'
 import { useLiveFetch } from '../../hooks/useLiveFetch'
 import { useToast } from '../../hooks/useToast'
+import type { BookingItem } from '../../types/booking'
 import { formatDateTime } from '../../utils/formatDate'
 import { formatPrice } from '../../utils/formatPrice'
 
@@ -42,6 +46,9 @@ export default function BookingDetailsPage() {
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [paying, setPaying] = useState(false)
+  const [itemToReview, setItemToReview] = useState<BookingItem | null>(null)
+  const [reviewIdToDelete, setReviewIdToDelete] = useState<number | null>(null)
+  const [deletingReview, setDeletingReview] = useState(false)
   const countdown = useCountdown(booking.data?.bookingStatus === 'Pending' ? booking.data.holdExpiresAt : null)
 
   if (booking.loading && !booking.data) return <Loader />
@@ -63,6 +70,22 @@ export default function BookingDetailsPage() {
       toast.show(errorMessage(err), 'error')
     } finally {
       setCancelling(false)
+    }
+  }
+
+  // Deletes the customer's review, so they can write a new one.
+  const confirmDeleteReview = async () => {
+    if (reviewIdToDelete === null) return
+    setDeletingReview(true)
+    try {
+      await deleteReview(reviewIdToDelete)
+      toast.show('Review deleted.')
+      setReviewIdToDelete(null)
+      booking.refresh()
+    } catch (err) {
+      toast.show(errorMessage(err), 'error')
+    } finally {
+      setDeletingReview(false)
     }
   }
 
@@ -131,7 +154,18 @@ export default function BookingDetailsPage() {
       <section className="panel">
         <h2 className="panel-title">Cars</h2>
         <div style={{ marginTop: 20 }}>
-          <BookingItemsList booking={b} />
+          <BookingItemsList
+            booking={b}
+            renderActions={(item) =>
+              isMyBooking && (
+                <RentalReview
+                  item={item}
+                  onReview={() => setItemToReview(item)}
+                  onDelete={() => setReviewIdToDelete(item.review?.id ?? null)}
+                />
+              )
+            }
+          />
         </div>
       </section>
 
@@ -155,6 +189,25 @@ export default function BookingDetailsPage() {
         loading={cancelling}
         onConfirm={cancel}
         onCancel={() => setConfirmCancel(false)}
+      />
+      <ConfirmDialog
+        open={reviewIdToDelete !== null}
+        title="Delete your review?"
+        message="You can write a new review for this car after you delete this one."
+        confirmText="Yes, delete"
+        danger
+        loading={deletingReview}
+        onConfirm={confirmDeleteReview}
+        onCancel={() => setReviewIdToDelete(null)}
+      />
+      <ReviewModal
+        item={itemToReview}
+        onClose={() => setItemToReview(null)}
+        onSaved={() => {
+          setItemToReview(null)
+          toast.show('Thank you for your review!')
+          booking.refresh()
+        }}
       />
       <PayBookingModal
         booking={paying ? b : null}
