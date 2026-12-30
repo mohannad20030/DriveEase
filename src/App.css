@@ -2145,3 +2145,27 @@ code {
     display: none;
   }
 }
+
+/* On phones the chat button is smaller, so it covers less of the page. */
+@media (width <= 700px), (height <= 560px) {
+  .assistant-button {
+    right: 10px;
+    bottom: 10px;
+    min-height: 44px;
+    padding: 8px 16px;
+    font-size: 14px;
+    letter-spacing: 1px;
+  }
+}
+
+/* iPhones zoom into the page when the text of an input is smaller than 16px. */
+@media (width <= 1000px) {
+  input,
+  textarea,
+  select,
+  .search-bar input,
+  .search-bar input:hover,
+  .search-bar input:focus {
+    font-size: 16px;
+  }
+}
