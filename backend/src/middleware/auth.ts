@@ -29,8 +29,11 @@ function getCookie(req: Request, cookieName: string): string | null {
   return null;
 }
 
-// Gets the login token from the Authorization header, or from the cookie.
+// Gets the login token from the cookie. Tools like Postman can also send it in the Authorization header.
 function getLoginToken(req: Request): string | null {
+  const cookieToken = getCookie(req, "access_token");
+  if (cookieToken) return cookieToken;
+
   const authorizationHeader = req.headers.authorization;
 
   if (authorizationHeader && authorizationHeader.startsWith("Bearer ")) {
@@ -39,7 +42,7 @@ function getLoginToken(req: Request): string | null {
     return token;
   }
 
-  return getCookie(req, "access_token");
+  return null;
 }
 
 // Checks the token and returns the user id. Sends 401 if the token is wrong or expired.

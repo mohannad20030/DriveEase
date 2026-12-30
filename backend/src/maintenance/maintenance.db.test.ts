@@ -126,4 +126,79 @@ describe.skipIf(!testDatabaseUrl)('maintenance SQL against a real database', () 
       { carId: KIA_ID, maintenanceStatus: 'Scheduled' },
     ])
   })
+
+  describe('when the car is already booked', () => {
+    const ALREADY_BOOKED = {
+      status: 409,
+      message: 'This car is already booked on these dates (booking #1). Choose other dates.',
+    }
+
+    // Books the Kia during the oil change.
+    async function bookKia(status: string) {
+      await pool.query(
+        `INSERT INTO booking_items (booking_id, car_id, start_date, end_date, daily_price_snapshot, item_status)
+         VALUES (1, $1, '2090-01-05T20:00:00Z', '2090-01-08T08:00:00Z', 50, $2)`,
+        [KIA_ID, status],
+      )
+    }
+
+    it.each(['Pending', 'Approved', 'Active'])('refuses maintenance during a booking that is %s', async (status) => {
+      await bookKia(status)
+
+      await expect(repository.insertMaintenance(oilChange)).rejects.toMatchObject(ALREADY_BOOKED)
+      expect((await repository.findMaintenance({}, 10, 0)).total).toBe(0)
+    })
+
+    it('accepts maintenance when the booking was cancelled', async () => {
+      await bookKia('Cancelled')
+
+      expect(await repository.insertMaintenance(oilChange)).toBe(1)
+    })
+
+    it('accepts maintenance that ends when the booking starts', async () => {
+      await bookKia('Approved')
+
+      const endsInTime = { ...oilChange, endDate: '2090-01-05T20:00:00.000Z' }
+
+      expect(await repository.insertMaintenance(endsInTime)).toBe(1)
+    })
+
+    it('accepts maintenance of another car, and maintenance that is finished', async () => {
+      await bookKia('Approved')
+
+      await repository.insertMaintenance({ ...oilChange, carId: BMW_ID })
+      await repository.insertMaintenance({ ...oilChange, maintenanceStatus: 'Completed' })
+
+      expect((await repository.findMaintenance({}, 10, 0)).total).toBe(2)
+    })
+
+    it('refuses to move maintenance onto booked dates, and keeps the old dates', async () => {
+      const oldDates = { startDate: '2090-06-01T08:00:00.000Z', endDate: '2090-06-02T08:00:00.000Z' }
+      const id = await repository.insertMaintenance({ ...oilChange, ...oldDates })
+      await bookKia('Approved')
+
+      await expect(repository.updateMaintenanceById(id, oilChange)).rejects.toMatchObject(ALREADY_BOOKED)
+      expect((await repository.findMaintenanceById(id))?.startDate).toEqual(new Date(oldDates.startDate))
+    })
+
+    it('waits for a customer who is booking the car at the same moment', async () => {
+      const customer = await pool.connect()
+      try {
+        await customer.query('BEGIN')
+        await customer.query('SELECT id FROM cars WHERE id = $1 FOR UPDATE', [KIA_ID])
+        await customer.query(
+          `INSERT INTO booking_items (booking_id, car_id, start_date, end_date, daily_price_snapshot)
+           VALUES (1, $1, '2090-01-05T20:00:00Z', '2090-01-08T08:00:00Z', 50)`,
+          [KIA_ID],
+        )
+        const savingMaintenance = expect(repository.insertMaintenance(oilChange)).rejects.toMatchObject(ALREADY_BOOKED)
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        await customer.query('COMMIT')
+
+        await savingMaintenance
+      } finally {
+        customer.release()
+      }
+    })
+  })
 })

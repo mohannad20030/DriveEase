@@ -22,6 +22,7 @@ import { app } from '../app.js'
 import { findAuthUserById } from '../auth/authRepository.js'
 import { findTestUser, loginTokenFor, TEST_ADMIN, TEST_CUSTOMER, TEST_JWT_SECRET } from '../auth/testUtils.js'
 import { findCarById } from '../cars/carRepository.js'
+import { HttpError } from '../errors/httpError.js'
 import * as maintenanceRepository from './maintenanceRepository.js'
 
 process.env.JWT_SECRET = TEST_JWT_SECRET
@@ -122,6 +123,22 @@ describe('POST /api/maintenance', () => {
 
     expect(res.status).toBe(400)
     expect(res.body.details).toEqual({ carId: 'This car does not exist.' })
+  })
+})
+
+describe('maintenance on dates that are already booked', () => {
+  const alreadyBooked = new HttpError(409, 'This car is already booked on these dates (booking #8). Choose other dates.')
+
+  it('answers 409 and tells the admin which booking it is', async () => {
+    repository.insertMaintenance.mockRejectedValue(alreadyBooked)
+    repository.updateMaintenanceById.mockRejectedValue(alreadyBooked)
+
+    const added = await asAdmin().post('/api/maintenance').send(oilChange)
+    const edited = await asAdmin().put('/api/maintenance/1').send(oilChange)
+
+    expect(added.status).toBe(409)
+    expect(edited.status).toBe(409)
+    expect(JSON.stringify(added.body)).toContain('booking #8')
   })
 })
 

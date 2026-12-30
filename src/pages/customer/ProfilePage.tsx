@@ -98,7 +98,7 @@ export default function ProfilePage() {
     try {
       await changePassword(pw.current, pw.next)
       toast.show('Password changed. Please log in with your new password.')
-      logout()
+      await logout()
     } catch (err) {
       const details = err instanceof ApiError ? err.details : undefined
       if (details?.currentPassword || details?.newPassword) {
@@ -124,7 +124,7 @@ export default function ProfilePage() {
     try {
       await changeEmail(newEmail.trim(), emailPassword)
       toast.show('Email changed. Please log in with your new email.')
-      logout()
+      await logout()
     } catch (err) {
       if (err instanceof ApiError && err.details) {
         setEmailErrors(err.details)

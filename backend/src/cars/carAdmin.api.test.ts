@@ -101,6 +101,8 @@ function savedRow(overrides: Partial<CarRow> = {}): CarRow {
     mileage_policy: 'Unlimited mileage',
     car_status: 'Active',
     created_at: new Date('2026-12-20T10:00:00.000Z'),
+    average_rating: null,
+    review_count: 0,
     images: [],
     features: [],
     ...overrides,

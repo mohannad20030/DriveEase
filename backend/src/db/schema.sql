@@ -381,6 +381,29 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
 );
 CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_user_id ON password_reset_tokens (user_id);
 
+CREATE TABLE IF NOT EXISTS favorites (
+  user_id INTEGER NOT NULL,
+  car_id INTEGER NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT pk_favorites PRIMARY KEY (user_id, car_id),
+  CONSTRAINT fk_favorites_user_id_users FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_favorites_car_id_cars FOREIGN KEY (car_id) REFERENCES cars (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_favorites_car_id ON favorites (car_id);
+
+CREATE TABLE IF NOT EXISTS reviews (
+  id SERIAL PRIMARY KEY,
+  booking_item_id INTEGER NOT NULL,
+  rating SMALLINT NOT NULL,
+  comment VARCHAR(500),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_reviews_booking_item_id UNIQUE (booking_item_id),
+  CONSTRAINT chk_reviews_rating CHECK (rating BETWEEN 1 AND 5),
+  CONSTRAINT fk_reviews_booking_item_id_booking_items
+    FOREIGN KEY (booking_item_id) REFERENCES booking_items (id) ON DELETE CASCADE
+);
+
 -- Indexes on foreign-key columns (PostgreSQL does not create these automatically)
 CREATE INDEX IF NOT EXISTS idx_company_members_user_id ON company_members (user_id);
 CREATE INDEX IF NOT EXISTS idx_cars_category_id ON cars (category_id);

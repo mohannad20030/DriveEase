@@ -36,7 +36,7 @@ export default function DeleteAccount() {
     setDeleting(true)
     try {
       await deleteAccount(password)
-      logout()
+      await logout()
       navigate('/')
       toast.show('Your account was deleted.')
     } catch (err) {

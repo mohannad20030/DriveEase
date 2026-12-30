@@ -32,6 +32,12 @@ export async function findTestUser(id: number): Promise<AuthUser | null> {
   return null;
 }
 
+// Reads the login token from the cookie of an answer.
+export function loginTokenFrom(res: { headers: Record<string, unknown> }): string {
+  const cookie = String(res.headers["set-cookie"]);
+  return /access_token=([^;]+)/.exec(cookie)?.[1] ?? "";
+}
+
 // Makes a login token for a fake user.
 export function loginTokenFor(user: AuthUser): string {
   return signAccessToken({ sub: String(user.id), role: user.role });

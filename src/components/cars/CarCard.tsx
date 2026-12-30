@@ -6,6 +6,8 @@ import { formatPrice } from '../../utils/formatPrice'
 import { useBookingDraft } from '../../hooks/useBookingDraft'
 import { useAuth } from '../../hooks/useAuth'
 import { useToast } from '../../hooks/useToast'
+import CarRating from '../reviews/CarRating'
+import FavoriteButton from './FavoriteButton'
 
 // Gets the main photo of a car, or a default photo if it has none.
 export function primaryImage(car: Car): string {
@@ -38,11 +40,13 @@ export default function CarCard({ car }: { car: Car }) {
           loading="lazy"
           onError={(e) => (e.currentTarget.src = FALLBACK_CAR_IMAGE)}
         />
+        <FavoriteButton car={car} />
       </div>
       <div className="car-info">
         <h3 className="car-name">
           {car.brand} {car.model}
         </h3>
+        <CarRating car={car} />
         <p className="car-price">
           {formatPrice(car.dailyPrice)} <small>/ day</small>
         </p>
