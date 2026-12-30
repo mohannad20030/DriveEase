@@ -52,8 +52,8 @@ export default function DeleteAccount() {
       <section className="panel">
         <h2 className="panel-title">Delete account</h2>
         <p className="muted">
-          This removes your profile, documents and login for good. We only keep your past bookings and invoices, without your
-          name.
+          This deletes your account and everything in it for good: your profile, documents, company, bookings, payments, invoices
+          and reviews.
         </p>
         <div className="form-actions">
           <Button variant="white" size="sm" onClick={() => setIsOpen(true)}>

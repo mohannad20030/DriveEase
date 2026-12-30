@@ -73,21 +73,68 @@ describe.skipIf(!testDatabaseUrl)('deleting an account with a real database', ()
     await pool?.end()
   })
 
-  it('removes the private data and keeps the rental history', async () => {
+  it('deletes the user and all their rows in every table', async () => {
+    await pool.query(`
+      INSERT INTO cars (brand, model, year, license_plate, description, daily_price, transmission, fuel_type, seats, doors)
+      VALUES ('Kia', 'Rio', 2024, 'T-1', 'Small car', 50, 'Automatic', 'Petrol', 5, 5);
+      INSERT INTO booking_items (booking_id, car_id, start_date, end_date, daily_price_snapshot, item_status)
+      VALUES (1, 1, '2090-01-01', '2090-01-03', 50, 'Completed');
+      INSERT INTO booking_drivers (booking_item_id, driver_user_id) VALUES (1, 3);
+      INSERT INTO booking_locations (booking_item_id, pickup_type, pickup_address) VALUES (1, 'Office', 'Beirut');
+      INSERT INTO reviews (booking_item_id, rating) VALUES (1, 5);
+      INSERT INTO payments (booking_id, amount, payment_status) VALUES (1, 100, 'Paid');
+      INSERT INTO invoices (booking_id, invoice_number, total_amount, invoice_status) VALUES (1, 'INV-1', 100, 'Paid');
+      INSERT INTO favorites (user_id, car_id) VALUES (2, 1);
+      INSERT INTO activity_logs (user_id, action, entity, entity_id) VALUES (2, 'BOOKING_CREATED', 'bookings', 1);
+    `)
+
     expect((await deleteAccount(SARA)).status).toBe(204)
 
-    const user = await pool.query('SELECT full_name, phone, account_status FROM users WHERE id = 2')
-    expect(user.rows).toEqual([{ full_name: 'Deleted user', phone: null, account_status: 'Deactivated' }])
+    const users = await pool.query('SELECT full_name FROM users ORDER BY id')
+    expect(users.rows).toEqual([{ full_name: 'Admin' }, { full_name: 'Omar Saad' }])
 
-    const company = await pool.query('SELECT registration_number, contact_email FROM companies')
-    expect(company.rows).toEqual([{ registration_number: null, contact_email: null }])
+    const emptyTables = [
+      'companies',
+      'company_members',
+      'company_documents',
+      'verification_reviews',
+      'bookings',
+      'booking_status_history',
+      'booking_items',
+      'booking_drivers',
+      'booking_locations',
+      'payments',
+      'invoices',
+      'reviews',
+      'favorites',
+    ]
+    for (const table of emptyTables) {
+      expect(await count(table), table).toBe(0)
+    }
 
+    const logs = await pool.query('SELECT user_id, action FROM activity_logs')
+    expect(logs.rows).toEqual([{ user_id: null, action: 'ACCOUNT_DELETED' }])
+  })
+
+  it('keeps the data of other people and the cars', async () => {
+    await pool.query(`
+      INSERT INTO cars (brand, model, year, license_plate, description, daily_price, transmission, fuel_type, seats, doors)
+      VALUES ('Kia', 'Rio', 2024, 'T-1', 'Small car', 50, 'Automatic', 'Petrol', 5, 5);
+      INSERT INTO bookings (user_id, booking_status, reviewed_by) VALUES (3, 'Completed', 2);
+      INSERT INTO booking_items (booking_id, car_id, start_date, end_date, daily_price_snapshot, item_status)
+      VALUES (2, 1, '2090-01-01', '2090-01-03', 50, 'Completed');
+      INSERT INTO booking_drivers (booking_item_id, driver_user_id) VALUES (1, 2);
+    `)
+
+    await deleteAccount(SARA)
+
+    const bookings = await pool.query('SELECT user_id, reviewed_by FROM bookings')
+    expect(bookings.rows).toEqual([{ user_id: 3, reviewed_by: null }])
+    expect(await count('booking_items')).toBe(1)
+    expect(await count('booking_drivers')).toBe(0)
     expect(await count('user_documents')).toBe(1)
-    expect(await count('company_documents')).toBe(0)
-    expect(await count('verification_reviews')).toBe(0)
     expect(await count('notifications')).toBe(1)
-    expect(await count('bookings')).toBe(1)
-    expect(await count("company_members WHERE membership_status = 'Active'")).toBe(0)
+    expect(await count('cars')).toBe(1)
   })
 
   it('logs the person out and frees the email', async () => {

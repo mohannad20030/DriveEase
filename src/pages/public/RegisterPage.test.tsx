@@ -81,7 +81,7 @@ describe('RegisterPage', () => {
     expect(register).toHaveBeenCalledWith({
       fullName: 'Sara Haddad',
       email: 'sara@example.com',
-      phone: '+961 70 123 456',
+      phone: '+96170123456',
       password: 'Secret123',
       customerType: 'Individual',
       companyName: undefined,

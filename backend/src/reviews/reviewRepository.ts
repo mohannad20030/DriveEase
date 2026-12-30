@@ -17,7 +17,7 @@ export interface RentedCar {
 // Everyone can see the reviews, so we show only the first name and the first letter of the last name.
 const SHORT_NAME = `
   CASE
-    WHEN users.account_status = 'Deactivated' OR users.full_name NOT LIKE '% %' THEN users.full_name
+    WHEN users.full_name NOT LIKE '% %' THEN users.full_name
     ELSE split_part(users.full_name, ' ', 1) || ' ' || left(split_part(users.full_name, ' ', -1), 1) || '.'
   END`
 

@@ -4,6 +4,7 @@ import { changeEmail, changePassword, updateProfile, uploadProfilePhoto } from '
 import DeleteAccount from '../../components/account/DeleteAccount'
 import Button from '../../components/common/Button'
 import Input from '../../components/common/Input'
+import PhoneInput from '../../components/common/PhoneInput'
 import PageTitle from '../../components/common/PageTitle'
 import StatusBadge from '../../components/common/StatusBadge'
 import { initials } from '../../components/layout/Sidebar'
@@ -11,7 +12,8 @@ import { useAuth } from '../../hooks/useAuth'
 import { useToast } from '../../hooks/useToast'
 import { formatDate } from '../../utils/formatDate'
 import { shrinkPhoto } from '../../utils/shrinkPhoto'
-import { EMAIL_PATTERN, PHONE_PATTERN, fullNameProblem, passwordProblem } from '../../utils/validation'
+import { isPhoneCorrect } from '../../utils/phone'
+import { EMAIL_PATTERN, fullNameProblem, passwordProblem } from '../../utils/validation'
 
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 const MAX_PHOTO_SIZE_MB = 10
@@ -41,7 +43,7 @@ export default function ProfilePage() {
     const next: Record<string, string> = {}
     const nameProblem = fullNameProblem(form.fullName)
     if (nameProblem) next.fullName = nameProblem
-    if (form.phone && !PHONE_PATTERN.test(form.phone)) next.phone = 'Enter a valid phone number.'
+    if (form.phone && !isPhoneCorrect(form.phone)) next.phone = 'Enter a valid phone number.'
     setErrors(next)
     if (Object.keys(next).length) return
     setSaving(true)
@@ -173,7 +175,7 @@ export default function ProfilePage() {
           <div className="form-grid">
             <Input label="Full name" required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} error={errors.fullName} />
             <Input label="Email" value={user.email} disabled hint="You can change it below." />
-            <Input label="Phone" type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} error={errors.phone} />
+            <PhoneInput label="Phone" value={form.phone} onChange={(phone) => setForm({ ...form, phone })} error={errors.phone} />
           </div>
           <div className="form-actions">
             <Button type="submit" loading={saving}>
