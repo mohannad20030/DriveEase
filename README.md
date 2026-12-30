@@ -2,38 +2,46 @@
 
 A car rental website for customers and companies in Lebanon. Customers book cars online, and admins manage every rental from one dashboard.
 
+**🌐 Live website: https://driveease-lb.onrender.com**
+
+> ⏳ The first visit can take about a minute, because the free server sleeps when nobody uses it.
+
 ## ✨ Features
 
 **👤 Customers**
 
 - 🔎 Search and filter cars by price, category, seats and more
 - 📅 See the free dates and book one or several cars
+- 🚚 Pick up the car at the office or get it delivered
 - 🪪 Upload documents to get verified
 - 💳 Pay by card (demo), cash on pickup or bank transfer
 - 🔔 Get notifications about bookings, documents and payments
+- ❤️ Save favorite cars
+- ⭐ Rate and review a car after returning it
 - 🤖 Ask the AI assistant for help choosing a car
 
 **🏢 Companies**
 
-- 👥 Accept members and see who can drive
-- 🚙 Book cars and choose the drivers
+- ✉️ Invite members by email and see who can drive
+- 🚙 Book cars and choose a driver for each one
 
 **🛠️ Admins**
 
 - ✅ Approve bookings and check documents
 - 🔑 Hand over cars after the payment, and mark them as returned
-- 🔧 Manage cars, categories, features and maintenance
+- 🔧 Manage cars, categories, features, deliveries and maintenance
 - 📊 See reports, payments, invoices and activity logs
 
 ## 🧰 Built with
 
 | Part | Tools |
 | --- | --- |
-| 🎨 Frontend | React, TypeScript, Vite, React Router |
+| 🎨 Frontend | React, TypeScript, Vite, React Router, Anime.js |
 | ⚙️ Backend | Node.js, Express, TypeScript, Zod |
 | 🗄️ Database | PostgreSQL on Neon |
-| 🔒 Security | Argon2 passwords, JWT logins, user roles, limits on login attempts |
+| 🔒 Security | Argon2 passwords, JWT logins in HttpOnly cookies, user roles, limits on login attempts |
 | 🧪 Tests | Vitest, Supertest, Testing Library |
+| ☁️ Hosting | Render |
 
 ## 🚀 Start the project
 
@@ -77,31 +85,8 @@ DriveEase
 │   ├── api             calls to the backend
 │   ├── components      reusable parts, such as buttons and tables
 │   ├── pages           public, customer and admin pages
+│   ├── context         shared data, such as the logged-in user and favorites
 │   ├── hooks           shared React logic
 │   └── types           TypeScript types
 └── backend             the API (Express)
-    ├── scripts         create the admin, the example cars and the tables
-    └── src             one folder for each feature
-```
-
-## 🔄 How a rental works
-
-1. 📝 The customer sends a request, and the car is held for 24 hours.
-2. ✅ The admin approves or rejects it.
-3. 💳 The customer pays.
-4. 🔑 The admin hands over the car.
-5. 🏁 The car comes back, and the booking is completed.
-
-## 🧪 Run the tests
-
-```
-npm test
-cd backend
-npm test
-```
-
-## 🌿 How we work
-
-- `main` is the stable version, and `dev` is where we join our work.
-- Every change gets its own branch and a pull request to `dev`.
-- We plan and follow our tasks in Jira.
+    ├── scripts         create the admin,
